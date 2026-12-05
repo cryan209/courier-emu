@@ -24,7 +24,7 @@ from .panel import (
     USABLE_BOARD_IDS,
 )
 from .images import load_image
-from .dte_framing import DTE_FRAMINGS
+from .dte_framing import DEFAULT_DTE_FRAMING, DTE_FRAMINGS
 from . import imodem_config
 from .isdn import IsdnMachine
 from .bri import (
@@ -256,9 +256,8 @@ def _worker_command(args: argparse.Namespace) -> list[str]:
     if args.io_watch:
         command.extend(("--io-watch", args.io_watch))
     framing = getattr(args, 'dte_framing', None)
-    if framing is None:
-        framing = '8N1' if args.console or args.serial_pty else 'stored'
-    command.extend(('--dte-framing', framing))
+    if framing is not None:
+        command.extend(('--dte-framing', framing))
     if args.real_delays:
         command.append("--real-delays")
     if args.track_executed:
@@ -476,6 +475,8 @@ def _link_side(args: argparse.Namespace, commands: list[str], listen: bool) -> l
         "--board-id",
         args.board_id,
     ]
+    if getattr(args, "dte_framing", None) is not None:
+        command.extend(("--dte-framing", args.dte_framing))
     for entry in getattr(args, "peek", []):
         command.extend(("--peek", entry))
     for entry in getattr(args, "dsp_peek", []):
@@ -1003,14 +1004,14 @@ def build_parser() -> argparse.ArgumentParser:
              "the flash window before the run if the file exists, and written "
              "back after it, so AT&W survives to the next boot (default: "
              f"{imodem_config.DEFAULT_NVRAM_FILE}). --no-flash-nvram runs "
-             "against an erased store and keeps nothing",
+             "with a temporary store and keeps nothing",
     )
     isdn_run.add_argument(
         "--dte-framing",
-        choices=("8N1", "7M1", "7O1", "7E1", "stored"),
-        default="8N1",
-        help="serial format applied to the loaded flash profile (default: "
-             "8N1); stored preserves the profile's existing setting",
+        choices=DTE_FRAMINGS,
+        default=DEFAULT_DTE_FRAMING,
+        help="serial format applied at boot (default: 8N1); stored preserves "
+             "the existing profile or the firmware's erased-store behavior",
     )
     isdn_run.add_argument(
         "--no-flash-nvram",
@@ -1031,6 +1032,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="attach this terminal to SIO0: keystrokes go to the firmware "
              "and its output is printed as it arrives. Ctrl-] detaches",
     )
+    isdn_run.add_argument("--lamps-fd", type=int, help=argparse.SUPPRESS)
     isdn_run.add_argument(
         "--terminal-binary", action="store_true",
         help="binary --terminal pipe: preserve LF/Ctrl-]/high bytes, no local echo; "
@@ -1095,9 +1097,9 @@ def build_parser() -> argparse.ArgumentParser:
         "commands, Ctrl-] to detach. Input may also be piped in",
     )
     run.add_argument(
-        "--dte-framing", choices=DTE_FRAMINGS, default=None,
-        help="terminal format completed by the byte attention adapter; defaults to "
-             "8N1 for console/pty sessions, stored for batch runs",
+        "--dte-framing", choices=DTE_FRAMINGS,
+        help="terminal format completed by the byte attention adapter (default: 8N1); "
+             "stored leaves the firmware's setting untouched",
     )
     run.add_argument(
         "--serial-pty",
@@ -1718,6 +1720,8 @@ def build_parser() -> argparse.ArgumentParser:
         "switch 5 off, so this end calls)",
     )
     link.add_argument("--board-id", type=_board_id, default="auto")
+    link.add_argument("--dte-framing", choices=DTE_FRAMINGS,
+                      help="terminal format on both sides (default: 8N1)")
     link.add_argument("--tick-ms", type=_number, default=None, metavar="MS")
     link.add_argument(
         "--tick-source",
@@ -1854,9 +1858,6 @@ def main(argv: list[str] | None = None) -> int:
                 imodem_config.load_nvram(args.flash_nvram)
                 if args.flash_nvram else None
             )
-            if nvram is not None and args.dte_framing != "stored":
-                nvram = imodem_config.set_dte_framing(
-                    nvram, ("8N1", "7M1", "7O1", "7E1").index(args.dte_framing))
             dipswitches: dict[int, bool] = {}
             for setting in args.dipswitch:
                 number, separator, state = setting.partition("=")
@@ -1962,9 +1963,15 @@ def main(argv: list[str] | None = None) -> int:
                     ready_notice=sys.stderr,
                     binary_io=args.terminal_binary,
                 )
+            panel_output = None
+            if args.lamps_fd is not None:
+                from .imodem_panel import PanelWriter
+                panel_output = PanelWriter(args.lamps_fd, source.data)
+                panel_output.announce()
             machine = IsdnMachine(
                 source, port_values=ports, counter_irq=counter_irq,
                 with_dsp=args.with_dsp, serial_pump=pump,
+                panel_output=panel_output,
                 serial_pace=args.serial_pace,
                 serial_signals=args.serial_signals,
                 product_type=args.product_type,
@@ -1975,6 +1982,7 @@ def main(argv: list[str] | None = None) -> int:
                 line_activate=args.line_activate,
                 flash_overlay=overlay,
                 flash_nvram=nvram,
+                dte_framing=args.dte_framing,
                 bri=bri,
                 dipswitches=dipswitches,
                 offhook_at=args.offhook_at,

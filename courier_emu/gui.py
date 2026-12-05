@@ -16,7 +16,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import webbrowser
 
 from .panel import FRONT_PANEL_LEDS
-from .dte_framing import DTE_FRAMINGS
+from .imodem_panel import PANEL_NAMES as IMODEM_PANEL_NAMES, parse_snapshot
+from .dte_framing import DEFAULT_DTE_FRAMING, DTE_FRAMINGS
 
 
 def parse_lamps(line):
@@ -48,19 +49,26 @@ class Session:
         self.image = ""
         self.connection = {"mode": "simulated"}
         self.lamps = {led.name: None for led in FRONT_PANEL_LEDS}
+        self.lamp_blinks = {}
+        self.panel_status = "waiting"
 
-    def _read_lamps(self, stream, process):
+    def _read_lamps(self, stream, process, analog=True):
         try:
             pending = b""
             while chunk := os.read(stream.fileno(), 4096):
                 pending += chunk
                 while b"\n" in pending:
                     line, pending = pending.split(b"\n", 1)
-                    states = parse_lamps(line.decode("ascii", "replace"))
-                    if states is not None:
+                    text = line.decode("ascii", "replace")
+                    if analog:
+                        states = parse_lamps(text)
+                        snapshot = None if states is None else (states, {}, "mapped")
+                    else:
+                        snapshot = parse_snapshot(text)
+                    if snapshot is not None:
                         with self.lock:
                             if self.process is process:
-                                self.lamps = states
+                                self.lamps, self.lamp_blinks, self.panel_status = snapshot
                 # A corrupt/incomplete record must not grow memory indefinitely.
                 if len(pending) > 4096:
                     pending = b""
@@ -207,7 +215,7 @@ class Session:
             board = {}
         if not isinstance(board, dict) or board.keys() - {"id", "nvram_fixture", "tick_source", "dte_framing"}:
             raise ValueError("Invalid board settings")
-        if not analog and board:
+        if not analog and board.keys() - {"dte_framing"}:
             raise ValueError("Analog board settings do not apply to NAC images")
         options = []
         identity = board.get("id", "auto")
@@ -224,10 +232,10 @@ class Session:
             raise ValueError("Invalid tick source")
         if tick:
             options += ["--tick-source", tick]
-        framing = board.get("dte_framing", "8N1")
+        framing = board.get("dte_framing", DEFAULT_DTE_FRAMING)
         if framing not in DTE_FRAMINGS:
             raise ValueError("Invalid DTE framing")
-        if analog:
+        if framing != DEFAULT_DTE_FRAMING:
             options += ["--dte-framing", framing]
         return options
 
@@ -248,7 +256,7 @@ class Session:
             needs_dsp = dsp or public["mode"] != "simulated" or (analog and line != "disconnected")
             command = [sys.executable, "-u", "-m", "courier_emu"]
             if not analog:
-                command += ["isdn-run", str(path), "--terminal"]
+                command += ["isdn-run", str(path), "--terminal", *board_options]
             else:
                 command += ["run", str(path), "--console", "--summary"]
                 if public["mode"] == "simulated" and needs_dsp:
@@ -259,13 +267,14 @@ class Session:
             if needs_dsp:
                 command.append("--with-dsp")
             self.output = self.log = ""
-            self.lamps = {led.name: None for led in FRONT_PANEL_LEDS}
+            names = (led.name for led in FRONT_PANEL_LEDS) if analog else IMODEM_PANEL_NAMES
+            self.lamps = dict.fromkeys(names)
+            self.lamp_blinks = {}
+            self.panel_status = "waiting"
             self.image = image
             self.connection = public
-            lamps_read = lamps_write = None
-            if path.suffix.lower() != ".nac":
-                lamps_read, lamps_write = os.pipe()
-                command += ["--lamps-fd", str(lamps_write)]
+            lamps_read, lamps_write = os.pipe()
+            command += ["--lamps-fd", str(lamps_write)]
             try:
                 self.process = subprocess.Popen(
                     command, cwd=self.root, env={**os.environ, **environment} if environment else None,
@@ -282,7 +291,7 @@ class Session:
                     os.close(lamps_write)
             if lamps_read is not None:
                 threading.Thread(target=self._read_lamps,
-                                 args=(os.fdopen(lamps_read, "rb"), self.process),
+                                 args=(os.fdopen(lamps_read, "rb"), self.process, analog),
                                  daemon=True).start()
             for stream, field in [(self.process.stdout, "output"), (self.process.stderr, "log")]:
                 threading.Thread(target=self._read, args=(stream, field, self.process), daemon=True).start()
@@ -383,7 +392,8 @@ class Session:
                     "exit_code": code, "image": self.image, "stopping": self.stopping,
                     "connection": dict(self.connection),
                     "output": self.output, "log": self.log,
-                    "lamps": dict(self.lamps)}
+                    "lamps": dict(self.lamps), "lamp_blinks": dict(self.lamp_blinks),
+                    "panel_status": self.panel_status}
 
 
 def serve(root: Path, port=8765, open_browser=True):

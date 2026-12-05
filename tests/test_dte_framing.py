@@ -1,5 +1,8 @@
 """DTE defaults are active firmware configuration, not seven-bit text masking."""
 from pathlib import Path
+import json
+import subprocess
+import sys
 from unittest.mock import MagicMock
 
 import pytest
@@ -67,16 +70,27 @@ def test_8n1_console_preserves_every_byte_including_bit_seven(online):
     assert bytes(call.args[0] for call in console.write.call_args_list) == bytes(range(256))
 
 
-@pytest.mark.parametrize('flags,expected', [(['--console'], '8N1'),
-                                           (['--serial-pty'], '8N1'),
-                                           ([], 'stored'),
-                                           (['--console', '--dte-framing', 'stored'], 'stored')])
-def test_cli_selects_and_forwards_console_defaults(flags, expected):
+@pytest.mark.parametrize('flags', [[], ['--console'], ['--serial-pty']])
+def test_cli_all_run_modes_use_the_worker_default(flags):
     from courier_emu.cli import _worker_command, build_parser
     firmware('main211.xmf')
     args = build_parser().parse_args(['run', str(ROOT / 'main211.xmf'), *flags])
-    command = _worker_command(args)
-    assert command[command.index('--dte-framing') + 1] == expected
+    assert '--dte-framing' not in _worker_command(args)
+
+
+@pytest.mark.parametrize('args,parity,width', [
+    ([], 'N', 8), (['--dte-framing', 'stored'], 'E', 7),
+])
+def test_batch_launcher_reports_actual_dte_format(args, parity, width):
+    firmware('main211.xmf')
+    run = subprocess.run(
+        [sys.executable, '-m', 'courier_emu', 'run', 'main211.xmf',
+         '--at', 'ATI4', '--instructions', '4000000', '--summary', *args],
+        capture_output=True, text=True, check=True, cwd=ROOT,
+    )
+    report = json.loads(run.stdout)
+    assert report['error'] is None
+    assert f'PARITY={parity}  WORDLEN={width}' in report['serial_text']
 
 
 def test_stored_selection_does_not_write_firmware_setting():

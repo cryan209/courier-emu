@@ -3,7 +3,7 @@
 <title>Courier Emu</title>
 <style>
 :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#11161d;color:#e0e6ed}body{max-width:1120px;margin:40px auto;padding:0 24px}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}h1{font-size:26px;margin:0}header p,.muted{color:#99a8b9;font-size:14px}section{background:#1a222d;border:1px solid #303d4e;border-radius:12px;padding:22px;margin-bottom:20px}.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}label{font-size:14px;color:#acbacb}select,button,input{font:inherit;border:1px solid #43546a;border-radius:6px;padding:10px;background:#111923;color:#e0e6ed}button{cursor:pointer;background:#28496b}button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:default}#stop{background:#61363c}#status{font-size:14px;color:#b9c6d5}#dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#6e7c8d;margin-right:8px}#dot.on{background:#56d791;box-shadow:0 0 10px #56d79166}pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;font:14px/1.5 ui-monospace,monospace;background:#0c1117;padding:18px;border-radius:6px;margin:15px 0;color:#b8e5cb;height:340px}form{display:flex;gap:10px}form input{flex:1;min-width:0;font-family:monospace}h2{font-size:16px;margin:0}#error{color:#ffa5a5;min-height:22px;font-size:14px}details pre{height:150px;color:#b4c0cf}a{color:#9ac8ff}fieldset{border:1px solid #354356;border-radius:8px;margin:18px 0;padding:16px}legend{color:#b9c6d5;font-size:14px}.fields{display:flex;gap:16px;flex-wrap:wrap;align-items:end}.fields label{display:flex;flex-direction:column;gap:6px}.fields input{min-width:0;max-width:100%;box-sizing:border-box}.fields .check{display:block;max-width:650px}.wide{width:330px}.small{width:105px}.warning{color:#e9c78c;font-size:14px}[hidden]{display:none!important}details{margin-top:16px}#call-note{min-height:20px}@media(max-width:600px){body{margin:20px auto;padding:0 12px}section{padding:15px}header{align-items:start;gap:15px}pre{height:300px}.wide{width:100%}}
-.panel{display:flex;gap:24px;flex-wrap:wrap;margin-top:20px;padding:20px;background:#10151c;border:1px solid #344153;border-radius:8px}.lamp{display:flex;align-items:center;flex-direction:column;gap:9px;font:12px ui-monospace,monospace;color:#aab7c6}.bulb{width:14px;height:14px;border-radius:50%;background:#361b20;border:1px solid #69343b;box-shadow:inset 0 1px 3px #000}.lamp.on .bulb{background:#ff493f;border-color:#ff8a78;box-shadow:0 0 12px #ff493f99,inset 0 1px 2px #ffccc0}.lamp.on{color:#ffd0c7}.lamp.unknown .bulb{background:#28303b;border-color:#526071;box-shadow:none}.lamp.unknown .bulb:after{content:'?';display:block;text-align:center;font:11px/14px monospace;color:#aab7c6}
+.panel{display:flex;gap:24px;flex-wrap:wrap;margin-top:20px;padding:20px;background:#10151c;border:1px solid #344153;border-radius:8px}.lamp{display:flex;align-items:center;flex-direction:column;gap:9px;font:12px ui-monospace,monospace;color:#aab7c6}.bulb{width:14px;height:14px;border-radius:50%;background:#361b20;border:1px solid #69343b;box-shadow:inset 0 1px 3px #000}.lamp.on .bulb{background:#ff493f;border-color:#ff8a78;box-shadow:0 0 12px #ff493f99,inset 0 1px 2px #ffccc0}.lamp.on{color:#ffd0c7}.lamp.blink-slow .bulb,.lamp.blink-fast .bulb{animation-name:panel-blink;animation-timing-function:step-end;animation-iteration-count:infinite}.lamp.blink-slow .bulb{animation-duration:2s}.lamp.blink-fast .bulb{animation-duration:.6s}@keyframes panel-blink{50%{background:#361b20;border-color:#69343b;box-shadow:none}}@media(prefers-reduced-motion:reduce){.lamp.blink-slow .bulb,.lamp.blink-fast .bulb{animation:none}}.lamp.unknown .bulb{background:#28303b;border-color:#526071;box-shadow:none}.lamp.unknown .bulb:after{content:'?';display:block;text-align:center;font:11px/14px monospace;color:#aab7c6}
 </style>
 <header><div><h1>Courier Emu</h1><p>USRobotics firmware · local modem console</p></div><span id="status"><i id="dot"></i><span id="state">Disconnected</span></span></header>
 <section>
@@ -48,14 +48,14 @@
 <p class="warning">Not a general USB/serial modem driver. Requires macOS audio permission, libusb, the Apple A1082, and the built hardware-only helper (tools/build_apple_line.py). An FXO must not be connected directly to another unpowered modem. Use the qualified firmware/board settings; main211 call training is not qualified.</p>
 <p class="muted">Stop normally requests worker cleanup and hook release. Verify the helper's on-hook readback in Worker diagnostics; if it fails or the process crashes, check the line and unplug the modem if necessary. No software can guarantee hook release after a host crash.</p>
 </fieldset>
+<label>DTE format<select id="dte-framing"><option value="8N1" selected>8N1 (default)</option><option value="stored">Preserve stored framing</option><option>7E1</option><option>7O1</option><option>7M1</option></select></label>
 <details id="board-settings"><summary>Analog board settings (firmware-dependent)</summary>
 <div class="fields">
 <label>Board ID<select id="board-id"><option value="auto">Auto</option><option value="none">Floating inputs</option></select></label>
 <label>EEPROM fixture<select id="nvram-fixture"><option value="">None (default)</option><option>idsdl302</option><option>idsdl403</option></select></label>
-<label>DTE format<select id="dte-framing"><option value="8N1" selected>8N1 (default)</option><option value="stored">Preserve stored framing</option><option>7E1</option><option>7O1</option><option>7M1</option></select></label>
 <label>Tick source<select id="tick-source"><option value="">Default timer</option><option value="dsp">DSP frame</option></select></label>
 </div>
-<p class="muted">Do not apply a fixture blindly. The documented captured 4.03 physical-line setup uses board 7, idsdl403, and the default timer. Select its directory with --directory to use the captured ROM. DTE format defaults to 8N1 at the byte attention adapter; it changes the modem's active serial format, not just its display. Preserve stored framing leaves that setting untouched. These options do not load or persist your hardware EEPROM.</p>
+<p class="muted">Do not apply a fixture blindly. The documented captured 4.03 physical-line setup uses board 7, idsdl403, and the default timer. Select its directory with --directory to use the captured ROM. These options do not load or persist your hardware EEPROM.</p>
 </details>
 </div>
 <p id="mode-note" class="muted">XMF / ROM: analog console · NAC: ISDN terminal. External line controls apply to analog only.</p>
@@ -71,10 +71,35 @@
 <script>
 const $=id=>document.getElementById(id);
 let output='',hidden=0,lastImage='',running=false,guarding=false,escapeGeneration=0,starting=false,stopping=false;
-const lampNames=['HS','AA','CD','OH','RD','SD','MR','CS','SYN','ARQ'];
+const analogLamps=['HS','AA','CD','OH','RD','SD','MR','CS','SYN','ARQ'];
+const imodemLamps=['B1','B2','AA','CD','NS','RD','SD','DTR','MR','RTS','CTS','SYNC','ARQ/FAX'];
+let displayedPanel=null;
 for(let i=0;i<16;i++){const option=document.createElement('option');option.value=option.textContent=String(i);$('board-id').append(option)}
-for(const name of lampNames){const lamp=document.createElement('div');lamp.id='lamp-'+name;lamp.className='lamp unknown';const bulb=document.createElement('span');bulb.className='bulb';bulb.setAttribute('aria-hidden','true');const label=document.createElement('span');label.textContent=name==='ARQ'?'ARQ/FAX':name;lamp.append(bulb,label);$('panel').append(lamp)}
-function showLamps(s){for(const name of lampNames){const value=s.running?s.lamps?.[name]:null;const state=value===true?'on':value===false?'off':'unknown';const lamp=$('lamp-'+name);lamp.className='lamp '+state;lamp.title=name+': '+state;lamp.setAttribute('aria-label',name+': '+state)}$('panel-note').textContent=!s.running?'Panel idle. Start a modem to receive live lamp states.':s.image.toLowerCase().endsWith('.nac')?'Panel telemetry is not available for the ISDN terminal.':'Live panel · grey ? = unknown; dark red = off; bright red = on. HS, RD and SD are not mapped by the current panel model.';}
+function showLamps(s){
+ const imodem=(s.running?s.image:($('image').value||s.image)).toLowerCase().endsWith('.nac'), names=imodem?imodemLamps:analogLamps;
+ if(displayedPanel!==names){
+    displayedPanel=names;$('panel').replaceChildren();
+    for(const name of names){
+        const lamp=document.createElement('div');lamp.id='lamp-'+name;
+        const bulb=document.createElement('span');bulb.className='bulb';bulb.setAttribute('aria-hidden','true');
+        const label=document.createElement('span');label.textContent=name==='ARQ'?'ARQ/FAX':name;
+        lamp.append(bulb,label);$('panel').append(lamp);
+    }
+ }
+ for(const name of names){
+    const value=s.running?s.lamps?.[name]:null, blink=s.running?s.lamp_blinks?.[name]:null;
+    const blinking=value!==null&&(blink==='slow'||blink==='fast');
+    const state=blinking?'on blink-'+blink:value===true?'on':value===false?'off':'unknown';
+    const description=name+': '+(blinking?blink+' blink':state), lamp=$('lamp-'+name);
+    if(lamp.className!=='lamp '+state)lamp.className='lamp '+state;
+    lamp.title=description;lamp.setAttribute('aria-label',description);
+ }
+ $('panel-note').textContent=!s.running?'Panel idle. Start a modem to receive live lamp states.':
+    !imodem?'Live panel · grey ? = unknown; dark red = off; bright red = on. HS, RD and SD are not mapped by the current panel model.':
+    s.panel_status==='unmapped'?'Lamp mapping is not verified for this I-Modem firmware or board revision.':
+    s.panel_status!=='mapped'?'Waiting for the I-Modem firmware’s first panel write.':
+    'I-Modem panel · B1, B2, AA and NS are mapped. Other lamps are unknown; colours and blink rates are illustrative.';
+}
 async function api(path,body){const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',headers:{'X-Courier-Token':'__TOKEN__','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error);return data}
 function error(e){$('error').textContent=e.message}
 async function action(path,body){$('error').textContent='';try{await api(path,body);return true}catch(e){error(e);return false}}
@@ -103,7 +128,7 @@ function connection(){
 }
 $('start').onclick=async()=>{
  starting=true;updateControls();
- try{const nac=$('image').value.toLowerCase().endsWith('.nac');if(await action('start',{image:$('image').value,dsp:$('dsp').checked,line:$('line').value,connection:connection(),board:nac?{}:{id:$('board-id').value,nvram_fixture:$('nvram-fixture').value,tick_source:$('tick-source').value,dte_framing:$('dte-framing').value}})){hidden=0;output='';lastImage='';running=true;$('sip-password').value='';$('physical-confirmed').checked=false}}
+ try{const nac=$('image').value.toLowerCase().endsWith('.nac');if(await action('start',{image:$('image').value,dsp:$('dsp').checked,line:$('line').value,connection:connection(),board:nac?{dte_framing:$('dte-framing').value}:{id:$('board-id').value,nvram_fixture:$('nvram-fixture').value,tick_source:$('tick-source').value,dte_framing:$('dte-framing').value}})){hidden=0;output='';lastImage='';running=true;$('sip-password').value='';$('physical-confirmed').checked=false}}
  finally{starting=false;updateControls()}
 };
 $('stop').onclick=async()=>{escapeGeneration++;guarding=false;stopping=true;updateControls();try{if(await action('stop',{})){running=false;$('call-note').textContent='Session stopped. Check Worker diagnostics for cleanup and physical on-hook readback, if applicable.'}}finally{stopping=false;updateControls()}};

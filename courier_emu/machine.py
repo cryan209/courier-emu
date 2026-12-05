@@ -52,7 +52,7 @@ from .uart import (
 )
 from .rom_serial import locate_rom_serial
 from .rom import CourierRom
-from .dte_framing import DTE_FRAMINGS, locate_dte_framing
+from .dte_framing import DEFAULT_DTE_FRAMING, DTE_FRAMINGS, locate_dte_framing
 from .x86_clock import NativeX86Clock
 from .machine_map import courier_machine_map
 from .timebase import Timebase
@@ -517,7 +517,7 @@ class CourierMachine:
         serial_input: bytes = b"",
         serial_input_on_ring: bool = False,
         terminal_dtr: bool | None = None,
-        dte_framing: str = "stored",
+        dte_framing: str | None = None,
         serial_input_after_connect: list[bytes] | None = None,
         serial_input_after_connect_delay_ms: int = 0,
         serial_input_schedule: list[tuple[int, bytes]] | None = None,
@@ -560,9 +560,10 @@ class CourierMachine:
             raise ValueError(f"unknown x86 engine {cpu_engine!r}")
         self.cpu_engine = cpu_engine
         self.image = image
-        if dte_framing not in DTE_FRAMINGS:
+        if dte_framing is not None and dte_framing not in DTE_FRAMINGS:
             raise ValueError("Invalid DTE framing")
-        self.dte_framing = dte_framing
+        self._dte_framing_override = dte_framing
+        self.dte_framing = dte_framing or DEFAULT_DTE_FRAMING
         self._dte_framing_address = locate_dte_framing(image.data)
         self._dte_attention_seen = False
         if dte_framing != "stored" and self._dte_framing_address is None:
@@ -3619,7 +3620,7 @@ class CourierMachine:
             self.image = image
             self._dte_framing_address = locate_dte_framing(image.data)
             self._dte_attention_seen = False
-            if self.dte_framing != "stored" and self._dte_framing_address is None:
+            if self._dte_framing_override not in (None, "stored") and self._dte_framing_address is None:
                 raise ValueError("Cannot identify switched supervisor's active DTE framing")
             self.hardware_map = courier_machine_map(image)
             self._profile3453 = profile

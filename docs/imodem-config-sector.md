@@ -72,17 +72,20 @@ pokes RAM to do that; the firmware loads it.
 ```sh
 # run once and keep what the updater wrote
 .venv/bin/python -m courier_emu isdn-run Ie030002.nac \
-    --instructions 20000000 --flash-save flash.bin
+    --instructions 20000000 --no-flash-nvram --dte-framing stored --flash-save flash.bin
 dd if=flash.bin of=config.bin bs=1 skip=$((0x78000)) count=$((0x2000))
 
 # boot again with it in place
 .venv/bin/python -m courier_emu isdn-run Ie030002.nac \
-    --instructions 140000000 --flash-overlay 0xf8000=config.bin \
+    --instructions 140000000 --no-flash-nvram --dte-framing stored --flash-overlay 0xf8000=config.bin \
     --send AT --send AT --send ATI12
 ```
 
 `--flash-overlay ADDR=FILE` lays a file over the window before the firmware
 runs, reaching both what the CPU reads and what the part's own array holds;
+the normal launcher then applies 8N1 to the sealed profiles. Use
+`--dte-framing stored` for an unchanged raw overlay or to reproduce the
+original erased-store behavior.
 `--flash-save FILE` writes the window out afterwards.
 
 ## The seal is a reflected CRC-16-CCITT

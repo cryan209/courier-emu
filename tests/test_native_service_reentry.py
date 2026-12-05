@@ -100,3 +100,33 @@ def test_boundary_port_io_keeps_original_path(monkeypatch):
         results.append((events, list(cpu.regs), cpu.retired))
     assert results[0] == results[1]
     assert results[0][0] == [('out', 0x14, 0, i) for i in range(0, 10, 2)]
+
+
+@pytest.mark.parametrize('native', [False, True])
+@pytest.mark.parametrize('control, expected', [
+    (b'\x9d', (0x102, 0)),  # POPF exposes the pending IRQ immediately.
+    (b'\xfb', (0x103, 1)),  # STI delays IRQ through the following INC AX.
+])
+def test_irq_retry_delivers_between_timer_polls(native, control, expected):
+    cpu = x86.Uc(0, 0, profile='386ex')
+    cpu.native_enabled = native
+    cpu.mem_map(0, len(cpu.memory))
+    cpu.mem_write(0x100, b'\xfa' + control + b'\x40\xeb\xfe')
+    cpu.reg_write(x86.UC_X86_REG_SP, 0x800)
+    cpu.mem_write(0x800, b'\x02\x02')  # POPF restores IF=1.
+    delivered = []
+    polls = []
+
+    def retry():
+        delivered.append((cpu.reg_read(x86.UC_X86_REG_IP), cpu.reg_read(x86.UC_X86_REG_AX)))
+        return True
+
+    def tick(uc, instruction, _):
+        polls.append(instruction)
+        if instruction == 2:
+            uc.retry_interrupt_at_instruction_boundary(retry)
+
+    cpu.instruction_clock_add(2, tick)
+    cpu.emu_start(0x100, 0, count=8)
+    assert delivered == [expected]
+    assert polls == [2, 4, 6, 8]

@@ -1170,14 +1170,22 @@ class BriNetwork:
                    f"{' ' + CAUSE_NAMES[value] if value in CAUSE_NAMES else ''}")
         self._note(f"{message.name} call reference "
                    f"{message.call_reference}{because}")
-        # Any layer 3 answer at all means the SETUP was taken, so T303 stops.
-        self._t303_expiry = None
         reference = message.call_reference
-        if message.message_type == SETUP or (
-                self.call_reference is not None
-                and reference == self.call_reference):
-            # Whichever link the terminal answers or originates on is the
-            # call's from here on.
+        if message.message_type in (
+            CALL_PROCEEDING, ALERTING, CONNECT, CONNECT_ACKNOWLEDGE,
+            DISCONNECT, RELEASE, RELEASE_COMPLETE,
+        ):
+            # A global RELEASE COMPLETE (reference 0) can arrive during SPID
+            # setup for a second TEI. It does not clear an unrelated bearer
+            # or acknowledge its SETUP. In early calls this otherwise cuts
+            # off the network's B-channel while the guest still has carrier.
+            if not reference or reference != self.call_reference:
+                return
+            self._t303_expiry = None
+            # For a broadcast SETUP, learn the first responding TEI here.
+            self.call_tei = tei
+        elif message.message_type == SETUP:
+            self._t303_expiry = None
             self.call_tei = tei
         if message.message_type == SETUP:
             # The modem is placing a call. Take the number it dialled, accept

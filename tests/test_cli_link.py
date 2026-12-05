@@ -49,3 +49,10 @@ def test_link_holds_answer_until_ring_for_a_dialed_pair():
     answer = _link_side(args, args.b_at, listen=False)
 
     assert "--serial-input-on-ring" in answer
+
+
+def test_link_can_override_the_8n1_default_for_both_sides():
+    args = _link_args("--dte-framing", "7E1")
+    for listen in (True, False):
+        command = _link_side(args, [], listen=listen)
+        assert command[command.index("--dte-framing") + 1] == "7E1"

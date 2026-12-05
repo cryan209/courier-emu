@@ -1,5 +1,42 @@
 # Courier XMF emulator harness
 
+## Quick start: get an AT reply without a phone line
+
+Use Python 3.10+ on macOS or Linux and your own Courier **I-Modem**
+`Ie030002.nac` firmware image. This demo does not download firmware or
+install Python packages. A SIP server, modem hardware and a live line are
+not needed.
+
+```sh
+./courier quickstart /path/to/Ie030002.nac
+```
+
+A successful run prints the firmware's replies to `AT` and `ATI3`:
+
+```text
+AT
+OK
+ATI3
+USRobotics Courier I-Modem with ISDN/V.34
+OK
+```
+
+To type commands yourself, add `--terminal`, wait for
+`[command port ready]`, then type `AT` or `ATI3` and press Return. Press
+Ctrl-] to quit. Both modes use a fresh modem configuration and do not write
+NVRAM. If `Ie030002.nac` is in your current directory, you can leave out the
+path. On a machine with an older default Python, use
+`PYTHON=python3.13 ./courier quickstart …` (substitute your installed version).
+
+This checks the command interface, not a dial-up connection. The quickstart
+is **not** for analogue Courier XMF images: for those, use the
+[3453 flash boot guide](docs/3453-flash-boot.md). For a live I-Modem setup,
+see [I-Modem inbound SIP](docs/imodem-inbound-sip-call.md). The [offline 64k clear-channel
+probe](docs/imodem-eicon-clear-peer.md#clocked-dte-qualification) tests exact
+bytes in both directions against an Eicon profile 8 software peer.
+
+## Hardware and research notes
+
 The captured **3453 B/C and C normal firmware and bootmodem now boot and answer
 AT commands**. The loader accepts split bootmodem transfers and private 1 MiB
 whole-flash images; `--power-on` executes the real reset loader and its CRC checks,
@@ -266,21 +303,27 @@ simulated line, **Enable DSP** is optional.
 The analog panel displays live AA, CD, OH, MR, CS, SYN, and ARQ/FAX states
 from the emulator's existing latch model. Bright red means on, dark red means
 off, and a grey `?` means unknown. HS, RD, and SD are not mapped yet and remain
-unknown; NAC/ISDN sessions do not currently provide panel telemetry. Stopped
+unknown. For the verified I-Modem NAC build the GUI uses a separate panel:
+B1, B2, AA and NS are live, other indicators remain unknown, and blink modes
+are shown independently of the instantaneous bit. See
+[I-Modem front-panel I/O](docs/imodem-front-panel.md) for the supported
+firmware and offline probe. Stopped
 sessions show an idle panel rather than stale lit LEDs. The terminal's **Text
 display** defaults to **8-bit text (Latin-1)**, preserving all eight bits.
 **7-bit text (strip parity, opt-in)** is available for inspecting a known 7E1
-stream, but masking the display is not a fix for UART framing. Separately, the
-GUI now defaults the actual **DTE format** to **8N1**: its byte-oriented attention
-adapter publishes the selected format to the firmware's active setting when AT
-is accepted, after startup/profile loading. `ATI4` therefore reports
-`PARITY=N WORDLEN=8` (spacing varies). Choose **Preserve stored framing** under
-Analog board settings to leave that setting untouched. This does not emulate
-raw-pin autobaud timing or replace other EEPROM settings.
-This changes only the display and Save transcript conversion, not the firmware's
-UART settings or transmitted input; original console bytes remain in the bounded
-session buffer, so switching views also works on existing output. Binary terminal
-sessions are not exposed yet.
+stream. Display conversion doesn't change the modem's serial format.
+The actual DTE default is **8N1** for analog and I-Modem sessions, including
+batch runs, the console, the GUI, and quickstart. The analog byte attention
+adapter applies it when the guest accepts AT; the I-Modem loads it at boot,
+even in a temporary session. Check with `ATI4`: `PARITY=N  WORDLEN=8`.
+Use **DTE format** in the GUI or `--dte-framing 7E1` (also `7O1` and `7M1`
+where supported) to override it. Select `stored` to leave firmware framing
+alone, including when reproducing an erased-store I-Modem boot with
+`--no-flash-nvram`. On analog firmware whose active format cannot be
+identified, the implicit default leaves the firmware untouched.
+The display setting also applies to saved transcripts; original console
+bytes remain in the bounded session buffer, so you can switch views later.
+Binary terminal sessions are not exposed in the GUI.
 
 The GUI lists `.xmf`, `.rom`, and `.nac` files directly in the current directory.
 Use `./courier gui --directory /path/to/firmware --port 8765 --no-browser` to
@@ -349,7 +392,7 @@ qualified firmware/settings. This is not a generic USB/serial modem driver.
 Connect the A1082 FXO to a powered FXS/PBX analog line, not directly to another
 unpowered modem. Dial may place a real, billable call; the GUI requires explicit
 confirmation each start. **Analog board settings** exposes board ID, EEPROM
-fixture, DTE format and tick source. For the documented captured 4.03 setup, use its ROM
+fixture and tick source. For the documented captured 4.03 setup, use its ROM
 directory with `--directory`, board 7, `idsdl403`, and the default timer. Do not
 apply that fixture to unrelated firmware. Stop first requests normal console
 cleanup; helper safety messages and final on-hook readback appear in Worker

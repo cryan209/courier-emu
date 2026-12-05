@@ -1,5 +1,12 @@
 # V.120 on the B channel, and how far it gets
 
+**Current result:** the offline Eicon profile 6 software peer establishes
+acknowledged V.120 and passes exact binary data in both directions with
+[8N1, the probe default](#8n1-binary-qualification).
+[UART interrupt timing and qualification](#uart-interrupt-timing-and-qualification)
+covers the fix. The earlier flag-only and partial-delivery results below
+are retained as controls.
+
 [imodem-b-channel-silence.md](imodem-b-channel-silence.md) ends with a bearer
 that works: the modem answers a call, synchronises its HDLC receiver, and idles
 the B channel with flags of its own.  Then it clears the call, because flags
@@ -125,3 +132,98 @@ Three threads, in the order they are worth pulling:
 What is *not* open is whether the bearer works.  Frames go out, framed and
 checked; flags come back, counted.  The link this page cannot finish is a
 protocol question now, not a hardware one.
+
+## Eicon profile 6 software cross-check
+
+An inbound test using the independent Eicon profile 6 backend and the
+captured LLC `48763bc0c2e2` now gets past SABME. With forced `AT*V2=1`
+and octet bit reversal at the virtual DS0 boundary, the peer sends
+`08 01 7f` and the firmware returns the FCS-valid UA `0a 01 73`.
+The Eicon's acknowledged link reports `up` and the Courier returns
+`CONNECT 64000/ARQ`. Without reversing the wire octets, the Eicon
+peer only retransmits SABME. The built-in Courier peer also still
+times out with either bit order on this forced-profile fixture; its
+network-side command uses `0a 01 7f`, a separate address-bit difference
+from the Eicon peer. Do not equate the two controls.
+
+Two independent calls forwarded all 64 upstream UART octets unchanged
+to the Eicon. With this erased configuration the UART uses 7E1, and the
+parity bit is visible in the V.120 payload. The check compares the actual
+framed octets rather than simply masking the eighth bit. Downstream, the
+same tests gave only 54 and 56 consecutive bytes of the 64-byte witness
+at the Courier terminal. Shorter I-frame chunks did not fix delivery in
+a separate control. This is progress on link establishment and upstream
+transfer, **not a bidirectional qualification**.
+
+```sh
+.venv/bin/python -m tools.probe_imodem_eicon_v120 Ie030002.nac \
+  --eicon ../modem-dsp-emu --dte-framing 7e1 --seed first
+```
+
+The tool exits 1 on a payload mismatch and reports link establishment
+separately. Add `--no-bit-reversal` for the negative link control.
+This does not touch the physical card, live PPP service, or on-disk
+NVRAM. Start downstream diagnosis at the guest's buffer-to-UART path,
+because accepting an I frame and returning RR does not prove all of
+its user bytes made it to the terminal.
+
+## UART interrupt timing and qualification
+
+The ten missing downstream bytes on the first witness were intact in
+the unmodified firmware's terminal transmit ring. The producer was at
+`8540h`, the consumer at `8536h`, and the remaining stored bytes
+matched the witness tail exactly. The guest had written only 54 bytes
+to the UART, all of which the terminal received. The UART holding and
+shift registers drained without overwrite and THRE was pending on IRQ3.
+
+The blocked run repeatedly sampled the CPU at `a5f95h` (`POPF`),
+where IF was still clear. The stack held `0202h`; stepping the
+instruction re-enabled interrupts. The old scheduler only tried
+interrupt delivery on the fixed peripheral polling grid. It repeatedly
+landed inside the short interrupt-disabled window, leaving a real
+pending request stuck even though the guest enabled interrupts between
+ticks. Moving the sampling phase with diagnostic hooks could make the
+same firmware transfer pass, but was not a fix.
+
+When the interpreter's poll sees an eligible IRQ while IF is clear,
+it now retries delivery at an instruction boundary, independently of
+the periodic peripheral poll. The retry gives `STI` its normal
+one-instruction delay, and does not add a timer tick or consume a guest
+instruction. No payload is forwarded around the guest, and neither
+firmware nor on-disk flash is modified.
+
+The fixed path passed two fresh calls with different 64-byte witnesses
+and a third with **4,096 exact bytes in each direction**. These are
+printable witnesses through the original 7E1 UART, including parity
+in the upstream wire comparison; they do not qualify arbitrary 8-bit
+V.120 terminal data. All three runs captured a valid UA and remained
+connected through the test. The hardware Eicon and its PPP service
+were not used.
+
+```sh
+.venv/bin/python -m tools.probe_imodem_eicon_v120 Ie030002.nac \
+  --eicon ../modem-dsp-emu --dte-framing 7e1 --payload-bytes 4096 --seed long
+```
+
+## 8N1 binary qualification
+
+The same Eicon profile 6 **incoming** call also works with an 8N1
+terminal. The probe defaults to 8N1 with 256 binary bytes per direction.
+It opens a second firmware boot with a
+disposable, in-memory profile from the original guest's AT&W writer.
+The probe sets 8N1, V.120 and the simulated NI-1 settings in the
+sealed profile. That profile's data directory number is 7349196;
+offering its other number instead returned Q.931 cause 88. No local
+profile file is written.
+
+The guest printed `PARITY=N  WORDLEN=8` and its active framing was
+8N1 at injection and at the end of all three calls. Two fresh calls
+passed 256 exact octets each way, and a third passed **4,096 exact
+binary bytes each way**. Each full block is a different permutation
+of all 256 octet values, including NUL and high-bit bytes. These are
+still offline software-peer results, not physical-card tests.
+
+```sh
+.venv/bin/python -m tools.probe_imodem_eicon_v120 Ie030002.nac \
+  --eicon ../modem-dsp-emu --payload-bytes 4096 --seed long
+```

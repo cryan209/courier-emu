@@ -148,7 +148,8 @@ PC_AT_UART_CLOCK_HZ = 1_843_200
 # One clock for both puts that right.
 CPU_INSTRUCTIONS_PER_SECOND = INSTRUCTIONS_PER_SECOND
 
-# The link the firmware comes up in is 7E1: start, seven data bits, even
+# An erased external firmware boot with stored framing uses 7E1: start,
+# seven data bits, even
 # parity, stop. It produces that frame from a transmitter it has programmed
 # 8N1 (``LCR = 0x03``), which works because the two frames are the same bits
 # in the same order - an 8N1 frame's eighth data bit sits exactly where a 7E1

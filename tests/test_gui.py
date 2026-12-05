@@ -28,15 +28,21 @@ def test_images_and_validation(tmp_path):
 
 @pytest.mark.parametrize('image,mode,console', [('main.xmf', 'run', '--console'),
                                                ('isdn.nac', 'isdn-run', '--terminal')])
-def test_launch_and_send(tmp_path, image, mode, console):
+@pytest.mark.parametrize('framing', [None, '7E1', 'stored'])
+def test_launch_and_send(tmp_path, image, mode, console, framing):
     (tmp_path / image).touch()
     session = Session(tmp_path)
     process = MagicMock()
     process.poll.return_value = None
     with patch('courier_emu.gui.subprocess.Popen', return_value=process) as spawn, \
          patch('courier_emu.gui.threading.Thread') as thread:
-        session.start(image, dsp=True)
+        board = {"dte_framing": framing} if framing else None
+        session.start(image, dsp=True, board=board)
         command = spawn.call_args.args[0]
+        if framing:
+            assert command[command.index("--dte-framing") + 1] == framing
+        else:
+            assert "--dte-framing" not in command
         assert command[5] == str(tmp_path / image)
         assert command[4] == mode
         assert console in command and '--with-dsp' in command
@@ -48,14 +54,12 @@ def test_launch_and_send(tmp_path, image, mode, console):
         with pytest.raises(ValueError):
             session.send('\x1d')
         assert session.state()['running']
-        if image.endswith('.xmf'):
-            assert '--lamps-fd' in command
-            assert spawn.call_args.kwargs['pass_fds']
-            # The mocked reader thread never takes ownership of this stream.
-            thread.call_args_list[0].kwargs['args'][0].close()
-        else:
-            assert '--lamps-fd' not in command
-            assert not spawn.call_args.kwargs['pass_fds']
+        assert '--lamps-fd' in command
+        assert spawn.call_args.kwargs['pass_fds']
+        # The mocked reader thread never takes ownership of this stream.
+        lamp_reader = thread.call_args_list[0].kwargs['args']
+        lamp_reader[0].close()
+        assert lamp_reader[2] is image.endswith('.xmf')
 
 
 def test_output_is_bounded_and_old_readers_are_ignored(tmp_path):

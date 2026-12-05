@@ -270,6 +270,8 @@ class Uc:
         # A watched write can schedule device updates after the instruction
         # commits, before another native batch reads the affected memory.
         self._after_instruction: Callable[[], None] | None = None
+        self._irq_retry: Callable[[], bool] | None = None
+        self._irq_inhibit_until = 0
         self.native_enabled = os.environ.get("COURIER_X86_NATIVE", "1") != "0"
 
     def native_out_batch_add(
@@ -287,6 +289,18 @@ class Uc:
         self._native_out_batch_callback = callback
         self._native_neutral_out_ports = tuple(int(port) & 0xFFFF for port in neutral_ports)
 
+
+    def retry_interrupt_at_instruction_boundary(self, callback: Callable[[], bool]) -> None:
+        """Retry an already-pending IRQ once the guest allows it.
+
+        Peripheral clocks still run at their normal cadence. Only instruction
+        retirement is narrowed while an IRQ waits behind IF=0.
+        """
+        self._irq_retry = callback
+
+    @property
+    def interrupt_shadow_active(self) -> bool:
+        return self.retired < self._irq_inhibit_until
 
     def instruction_clock_add(
         self,
@@ -898,8 +912,16 @@ class Uc:
         native_service_reentry = os.environ.get('COURIER_X86_SERVICE_REENTRY', '1') != '0'
         retired = 0
         while self.running and (not count or retired < count):
+            retry = self._irq_retry
+            if retry is not None and cpu_regs[UC_X86_REG_FLAGS] & 0x0200 and not self.interrupt_shadow_active:
+                self._irq_retry = None
+                if retry():
+                    # Recognition is between instructions; don't charge an
+                    # instruction or move a periodic device-clock deadline.
+                    continue
+                retry = None
             if native is not None:
-                budget = 65536
+                budget = 1 if retry is not None else 65536
                 if count and count - retired < budget:
                     budget = count - retired
                 if clock_callback is not None and self.native_poll is None:
@@ -907,12 +929,18 @@ class Uc:
                     if room < budget:
                         budget = room
                 if budget > 0:
+                    stepping_sti = (retry is not None and cpu_memory[
+                        (cpu_regs[UC_X86_REG_CS] * 16 + cpu_regs[REG_IP]) & address_mask] == 0xfb)
                     done = native.execute(self, budget)
                     retired += done
                     self.retired += done
                     clock_next = self._clock_next
                     if count and retired >= count:
                         break
+                    if done and retry is not None:
+                        if stepping_sti:
+                            self._irq_inhibit_until = self.retired + 1
+                        continue
                     if native.handled_io:
                         continue
             start_ip = cpu_regs[REG_IP]
@@ -1636,6 +1664,8 @@ class Uc:
                 raise UcError(f"unsupported opcode {opcode:02x} ({self.profile}) at {physical:#x}")
             retired += 1
             self.retired += 1
+            if opcode == 0xfb and self._irq_retry is not None:
+                self._irq_inhibit_until = self.retired + 1
             if self._after_instruction is not None:
                 callback, self._after_instruction = self._after_instruction, None
                 callback()

@@ -10,10 +10,15 @@ from .nac import NacImage
 from . import am79c30
 from .am79c30 import Am79C30
 from .flash_device import FLASH_BASE, FLASH_SIZE, FlashDevice
-from .imodem_config import NVRAM_BASE
+from .dte_framing import DEFAULT_DTE_FRAMING, DTE_FRAMINGS
+from .imodem_config import (
+    NVRAM_BASE, PAGE_SIZE, TERMINAL_SETTINGS, nvram_from_flash,
+    page_is_sealed, prepare_dte_nvram,
+)
 from .bri import BriNetwork
 from .timebase import ASIC_DSP_CLOCK_HZ
 from . import imodem_trace
+from .imodem_panel import PANEL_PORT
 from .peripheral_clock import PeripheralClock
 from .poll_state import MAX_ASSERTED, PollState, native_monotonic_ns
 from .pic import PORTS as PIC_PORTS, InterruptControllers
@@ -436,6 +441,9 @@ class IsdnRunResult:
 class IsdnMachine:
     """A 386 real-mode harness for the ISDN Courier, with its PC-AT peripherals."""
 
+    timer_poll_instructions = TIMER_POLL_INSTRUCTIONS
+    allow_native_poll_elision = True
+
     def __init__(
         self,
         image: NacImage | XmpImage,
@@ -455,9 +463,11 @@ class IsdnMachine:
         serial_pace: int | None = None,
         serial_irq: int | None = UART_A_IRQ,
         serial_pump: "Callable[[IsdnMachine], None] | None" = None,
+        panel_output: "Callable[[int, IsdnMachine], None] | None" = None,
         line_activate: int | None = None,
         flash_overlay: tuple[int, bytes] | None = None,
         flash_nvram: bytes | None = None,
+        dte_framing: str = DEFAULT_DTE_FRAMING,
         bri: BriNetwork | None = None,
         dipswitches: dict[int, bool] | None = None,
         offhook_at: int | None = None,
@@ -517,6 +527,9 @@ class IsdnMachine:
         # makes settings survive a run: the firmware writes the configuration
         # sector with AT&W, and the store carries those sectors back in.
         self.flash_nvram = flash_nvram
+        if dte_framing not in DTE_FRAMINGS:
+            raise ValueError("Invalid DTE framing")
+        self._dte_framing_override = dte_framing
         if product_type not in BOARD_LATCH_WIRING:
             raise ValueError(
                 "product type must be one of "
@@ -615,13 +628,14 @@ class IsdnMachine:
                 self.counter_irq = dict(INTERNAL_COUNTER_IRQ)
         self._dte_opened = False
         self.serial_pump = serial_pump
+        self.panel_output = panel_output
         self.machine: Any = None
         self.download = bytearray()
         self.pc_counts: Counter[int] = Counter()
         self.recent: deque[int] = deque(maxlen=32)
         self.error: str | None = None
         self._stop_reason: str | None = None
-        self._next_poll = TIMER_POLL_INSTRUCTIONS
+        self._next_poll = self.timer_poll_instructions
 
     # Counters the poll keeps, in the state it shares with the native port model.
     @property
@@ -703,7 +717,8 @@ class IsdnMachine:
         first few million instructions.
         """
         if self.machine is None:
-            return framing_of(EVEN, internal=False)
+            return (EVEN if self._dte_framing_override == "stored"
+                    else DTE_FRAMINGS.index(self._dte_framing_override))
         # Through mem_read, not the interpreter's own buffer: both CPU
         # engines answer this, and only one of them has a buffer to index.
         setting = self.machine.mem_read(PARITY_MODE_ADDRESS, 1)[0]
@@ -775,6 +790,8 @@ class IsdnMachine:
         return self.port_values.get(port, 0)
 
     def write_port(self, port: int, value: int) -> None:
+        if port == PANEL_PORT and self.panel_output is not None:
+            self.panel_output(value & 0xFF, self)
         # The 40h..5eh lanes only stage a download word in the host-side
         # bridge. The C5x cannot observe it until a later 18h/1eh strobe, so
         # advancing before every staged byte adds thousands of scheduler
@@ -1145,7 +1162,7 @@ class IsdnMachine:
             return
         # The last polls of a run are Python's, so what the engine defers
         # (the B channel's bookkeeping) is settled when the run ends.
-        deadlines = [until, self._run_end - 2 * TIMER_POLL_INSTRUCTIONS]
+        deadlines = [until, self._run_end - 2 * self.timer_poll_instructions]
         if self.offhook_at is not None and not self._offhook_done:
             deadlines.append(self.offhook_at)
         if self.serial_pump is not None:
@@ -1211,6 +1228,21 @@ class IsdnMachine:
             self.dsc.set_liu_state(self._line_walk.pop(0))
 
     # -- execution ---------------------------------------------------------
+
+    def _factory_terminal_settings(self) -> bytes:
+        """Ask a disposable, erased boot to pack its own factory settings."""
+        from .isdn_console import scripted_pump
+
+        factory = IsdnMachine(
+            self.image, cpu_engine=self.cpu_engine, dte_framing="stored",
+            serial_pump=scripted_pump(["AT&W"]),
+        )
+        result = factory.run(10_000_000)
+        page = nvram_from_flash(factory.flash.contents)[:PAGE_SIZE]
+        if result.error or not page_is_sealed(page):
+            raise ValueError("Cannot initialise this I-Modem's factory profile; "
+                             "use --dte-framing stored or provide a saved profile")
+        return page[TERMINAL_SETTINGS]
 
     def run(self, instructions: int) -> IsdnRunResult:
         if self.cpu_engine == "interpreter":
@@ -1302,6 +1334,19 @@ class IsdnMachine:
             if 0 <= offset < FLASH_SIZE:
                 self.flash.contents[offset:offset + len(data)] = data
 
+        if self._dte_framing_override != "stored":
+            # Apply the terminal setting after both overlays. Seed a blank
+            # store in memory, even when persistence is disabled. Existing
+            # profiles keep their other fields and get fresh page checksums.
+            nvram = prepare_dte_nvram(
+                nvram_from_flash(self.flash.contents),
+                DTE_FRAMINGS.index(self._dte_framing_override),
+                self._factory_terminal_settings,
+            )
+            uc.mem_write(NVRAM_BASE, nvram)
+            offset = NVRAM_BASE - FLASH_BASE
+            self.flash.contents[offset:offset + len(nvram)] = nvram
+
         flash_dirty = [False]
         applying_flash = [False]
 
@@ -1388,6 +1433,24 @@ class IsdnMachine:
         recent_append = self.recent.append
         pc_counts = self.pc_counts
 
+        def deliver_pending_irq() -> bool:
+            vector = self.pic.pending_vector()
+            if vector is None or not push_far(vector):
+                return False
+            self.hardware_interrupts += 1
+            return True
+
+        def retry_pending_irq() -> bool:
+            self.instructions = instruction_base + uc.retired
+            return deliver_pending_irq()
+
+        def check_polled_irq() -> None:
+            if (uc.reg_read(UC_X86_REG_FLAGS) & 0x0200
+                    and not (self.cpu_engine == "interpreter" and uc.interrupt_shadow_active)):
+                deliver_pending_irq()
+            elif (self.cpu_engine == "interpreter" and self.pic.would_deliver(())):
+                uc.retry_interrupt_at_instruction_boundary(retry_pending_irq)
+
         def on_code(_uc: Any, address: int, _size: int, _data: Any) -> None:
             instructions = self.instructions + 1
             self.instructions = instructions
@@ -1402,13 +1465,9 @@ class IsdnMachine:
             recent_append(address)
             if instructions < self._next_poll:
                 return
-            self._next_poll = instructions + TIMER_POLL_INSTRUCTIONS
+            self._next_poll = instructions + self.timer_poll_instructions
             self.poll_timers()
-            if not uc.reg_read(UC_X86_REG_FLAGS) & 0x0200:
-                return
-            vector = self.pic.pending_vector()
-            if vector is not None and push_far(vector):
-                self.hardware_interrupts += 1
+            check_polled_irq()
 
         def sync_instruction() -> None:
             if self.cpu_engine == "interpreter":
@@ -1564,14 +1623,11 @@ class IsdnMachine:
             def service(_uc: Any, retired: int, _data: Any, resume: int = 0) -> None:
                 self.instructions = instruction_base + retired
                 self._pace_live_cpu()
-                self._next_poll = self.instructions + TIMER_POLL_INSTRUCTIONS
+                self._next_poll = self.instructions + self.timer_poll_instructions
                 self.poll_timers(resume)
                 if self._native_io is not None:
                     self._refresh_native_io()
-                if uc.reg_read(UC_X86_REG_FLAGS) & 0x0200:
-                    vector = self.pic.pending_vector()
-                    if vector is not None and push_far(vector):
-                        self.hardware_interrupts += 1
+                check_polled_irq()
                 if self._elision:
                     self._update_elision()
 
@@ -1583,8 +1639,8 @@ class IsdnMachine:
                 sync_instruction()
                 patch_at(address)
 
-            uc.instruction_clock_add(TIMER_POLL_INSTRUCTIONS, service)
-            if (self._native_io is not None
+            uc.instruction_clock_add(self.timer_poll_instructions, service)
+            if (self.allow_native_poll_elision and self._native_io is not None
                     and getattr(self.mailbox, "_nb", None) is not None
                     and os.environ.get("COURIER_POLL_ELISION", "1") != "0"
                     and (self.serial_pump is None
@@ -1592,7 +1648,7 @@ class IsdnMachine:
                 self._native_io.set_bearer(self.mailbox._nb)
                 self._ledger.clock_frame = LINE_FRAME_SAMPLES
                 for channel in self.channels.values():
-                    channel.poll_period = TIMER_POLL_INSTRUCTIONS
+                    channel.poll_period = self.timer_poll_instructions
                 uc.native_poll = (self._native_io.poll_function, self._native_io.context)
                 uc.native_poll_resume = service_resume
                 self._elision = True

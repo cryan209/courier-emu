@@ -11,7 +11,8 @@ board's DTE front-end then routes each line through the firmware's attention
 receiver, which consumes AT and resets the command buffer before handing the
 body to the parser. See docs/imodem-terminal-framing.md.
 
-The link is usually 7E1, and the firmware generates the parity bit itself
+CourierEmu defaults to 8N1; an unconfigured external firmware boot with
+framing preserved uses 7E1. The firmware generates the parity bit itself
 rather than asking the part for it - see the framing section of
 courier_emu/sio.py for why a transmitter programmed 8N1 emits exactly that
 frame.  Which framing it is on any given run comes from the firmware's own

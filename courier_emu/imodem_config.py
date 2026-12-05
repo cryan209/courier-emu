@@ -43,6 +43,7 @@ addresses.  The pages written by the firmware verify against `page_crc`, too.
 from __future__ import annotations
 
 import struct
+from collections.abc import Callable
 from pathlib import Path
 
 from .flash_device import FLASH_BASE
@@ -79,6 +80,7 @@ DEFAULT_NVRAM_FILE = "flashnvram.sav"
 # profile byte 0x254. Zero means eight data bits with no parity; the upper
 # five bits select the DTE rate and must remain unchanged.
 DTE_FORMAT_OFFSET = 0x254
+TERMINAL_SETTINGS = slice(0x24D, 0x2A4)
 
 # A useful emulated unit needs the factory-programmed header that an update
 # image deliberately does not contain.  The first five values come from the
@@ -117,8 +119,6 @@ def load_nvram(path: Path | str) -> bytes | None:
     # any other store gets its bytes exactly as supplied.
     if file.name == DEFAULT_NVRAM_FILE and _factory_header_is_erased(data):
         data = _seed_factory_header(data)
-    if file.name == DEFAULT_NVRAM_FILE:
-        return set_dte_framing(data, 0)
     return data
 
 
@@ -195,6 +195,36 @@ def _seed_factory_header(nvram: bytes) -> bytes:
 def default_nvram() -> bytes:
     """Return the I-modem's default 32 KiB non-volatile flash region."""
     return set_dte_framing(_seed_factory_header(b"\xff" * NVRAM_SIZE), 0)
+
+
+def prepare_dte_nvram(
+    nvram: bytes, framing: int, factory_settings: Callable[[], bytes],
+) -> bytes:
+    """Complete factory-header-only pages before selecting terminal framing.
+
+    A sealed header-only page is accepted as a full profile by the guest.
+    Its erased settings include S3 (command terminator), so just patching
+    its DTE format can report 8N1 without accepting AT at all.
+    """
+    config_size = CONFIGURATION_PAGES * PAGE_SIZE
+    if nvram[:config_size] == b"\xff" * config_size:
+        nvram = default_nvram()[:config_size] + nvram[config_size:]
+    out = bytearray(nvram)
+    settings = None
+    for base in range(0, config_size, PAGE_SIZE):
+        page = nvram[base:base + PAGE_SIZE]
+        fields = page[TERMINAL_SETTINGS]
+        format_index = DTE_FORMAT_OFFSET - TERMINAL_SETTINGS.start
+        if (fields[:format_index] + fields[format_index + 1:]
+                != b"\xff" * (TERMINAL_SETTINGS.stop - TERMINAL_SETTINGS.start - 1)
+                or not page_is_sealed(page)):
+            continue
+        if settings is None:
+            settings = factory_settings()
+        out[base + TERMINAL_SETTINGS.start:base + TERMINAL_SETTINGS.stop] = settings
+        struct.pack_into("<H", out, base + CRC_OFFSET,
+                         page_crc(bytes(out[base:base + PAGE_SIZE])))
+    return set_dte_framing(bytes(out), framing)
 
 
 def set_dte_framing(nvram: bytes, framing: int) -> bytes:
