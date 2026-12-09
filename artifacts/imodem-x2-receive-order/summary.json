@@ -1,0 +1,527 @@
+{
+  "rom": "dumps/courier-board-21210-capture-403/courier-board.rom",
+  "rom_sha256": "f1c91621fbf14aad34547056feb4425e64fcf0b38ec5d57f86c9f432ca999db6",
+  "runs": [
+    {
+      "run": "prior-failure",
+      "input": "/tmp/courier-pushed-x2.JN91hd/run/result.json",
+      "input_sha256": "c9d3bcffdf3ee05924eaf7ed4ec2976692c9e7649ecf96f223ba99c12fa95946",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_receive_order",
+        "/tmp/courier-pushed-x2.JN91hd/run/result.json",
+        "--rom",
+        "dumps/courier-board-21210-capture-403/courier-board.rom"
+      ],
+      "rate_request_line_frame": 2955,
+      "line_frame_samples": 160,
+      "traffic_verified": false,
+      "diagnostics_verified": true,
+      "crc_arrival_gap": {
+        "seconds": 5.82,
+        "before": {
+          "relative_line_frame": 0,
+          "header_hex": "01f8702939c10f68",
+          "type": "I",
+          "address": 1,
+          "ns": 124,
+          "nr": 56,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 291,
+          "header_hex": "01faa86049c94353",
+          "type": "I",
+          "address": 1,
+          "ns": 125,
+          "nr": 84,
+          "pf": 0
+        }
+      },
+      "analog_order_counts": {
+        "confirmed": 84,
+        "out_of_order": 0,
+        "uncertain": 0
+      },
+      "longest_receive_advance_gap": {
+        "seconds_between_confirmed_advances": 5.82,
+        "before": {
+          "line_frame": 2955,
+          "cpu_retired": 206247788,
+          "ns": 124,
+          "expected_ns": 124,
+          "frame_sha256": "29a5eee1ee3f716d06c2933d53ffed4adfe230261075b29ee39209da0c89da0f",
+          "vr_write_retired": 206248152,
+          "vr_write_line_frame": 2955
+        },
+        "after": {
+          "line_frame": 3246,
+          "cpu_retired": 226026398,
+          "ns": 125,
+          "expected_ns": 125,
+          "frame_sha256": "68b6130543090200a23781be27d00e406c5a5f3553a3ba55c921a5cde13e41e8",
+          "vr_write_retired": 226027064,
+          "vr_write_line_frame": 3246
+        },
+        "out_of_order_in_gap": [],
+        "uncertain_in_gap": []
+      },
+      "interpretation": "Confirmed V(R) advance is protocol receive progress, not verified DTE delivery. A CRC-valid out-of-order frame does not end that gap. Unconfirmed arrivals are retained rather than treated as dropped."
+    },
+    {
+      "run": "10ms-window2",
+      "input": "/tmp/courier-x2-line-grid.wj4ysA/10ms-window2/result.json",
+      "input_sha256": "d88815cc653e27265760f3bdbe3f011dc3ee37221903a7dc41093a4f6a816022",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_receive_order",
+        "/tmp/courier-x2-line-grid.wj4ysA/10ms-window2/result.json",
+        "--rom",
+        "dumps/courier-board-21210-capture-403/courier-board.rom"
+      ],
+      "rate_request_line_frame": 5981,
+      "line_frame_samples": 80,
+      "traffic_verified": true,
+      "diagnostics_verified": false,
+      "crc_arrival_gap": {
+        "seconds": 0.8,
+        "before": {
+          "relative_line_frame": -2,
+          "header_hex": "01d03cb0060400a2",
+          "type": "I",
+          "address": 1,
+          "ns": 104,
+          "nr": 30,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 78,
+          "header_hex": "01e052a499f4ef4e",
+          "type": "I",
+          "address": 1,
+          "ns": 112,
+          "nr": 41,
+          "pf": 0
+        }
+      },
+      "analog_order_counts": {
+        "confirmed": 448,
+        "out_of_order": 2,
+        "uncertain": 1
+      },
+      "longest_receive_advance_gap": {
+        "seconds_between_confirmed_advances": 1.17,
+        "before": {
+          "line_frame": 5979,
+          "cpu_retired": 208539106,
+          "ns": 104,
+          "expected_ns": 104,
+          "frame_sha256": "1f2d7911267a83adb10641c82ba858ba33cffd06b9c00aa3422247d07c6423c8",
+          "vr_write_retired": 208539350,
+          "vr_write_line_frame": 5979
+        },
+        "after": {
+          "line_frame": 6096,
+          "cpu_retired": 212543340,
+          "ns": 105,
+          "expected_ns": 105,
+          "frame_sha256": "a9be782f8ec3a8cab6af2c66d62f98786699ec1a700be04aa8a73d5f34c8fdce",
+          "vr_write_retired": 212543897,
+          "vr_write_line_frame": 6096
+        },
+        "out_of_order_in_gap": [
+          {
+            "line_frame": 6059,
+            "cpu_retired": 211285406,
+            "ns": 112,
+            "expected_ns": 105,
+            "frame_sha256": "036e78e27e38918e8291c239d0e11a3d907cad6f283039b3dabb045c9ae5de19"
+          },
+          {
+            "line_frame": 6060,
+            "cpu_retired": 211291806,
+            "ns": 113,
+            "expected_ns": 105,
+            "frame_sha256": "d9b17e6103f05ca6ae72022ed964dbf4c95f135675ab18491624b612830c86ec"
+          }
+        ],
+        "uncertain_in_gap": []
+      },
+      "interpretation": "Confirmed V(R) advance is protocol receive progress, not verified DTE delivery. A CRC-valid out-of-order frame does not end that gap. Unconfirmed arrivals are retained rather than treated as dropped."
+    },
+    {
+      "run": "0ms",
+      "input": "/tmp/courier-x2-mailbox-delay.GM3Smq/0ms/result.json",
+      "input_sha256": "8bf5447088437a4de608388128a6e954ab04f515af9b4b9fb0b45e00c89e5b1b",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_receive_order",
+        "/tmp/courier-x2-mailbox-delay.GM3Smq/0ms/result.json",
+        "--rom",
+        "dumps/courier-board-21210-capture-403/courier-board.rom"
+      ],
+      "rate_request_line_frame": 2955,
+      "line_frame_samples": 160,
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "crc_arrival_gap": {
+        "seconds": 3.94,
+        "before": {
+          "relative_line_frame": -1,
+          "header_hex": "01f856e41700f71a",
+          "type": "I",
+          "address": 1,
+          "ns": 124,
+          "nr": 43,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 196,
+          "header_hex": "01fa78930a005a04",
+          "type": "I",
+          "address": 1,
+          "ns": 125,
+          "nr": 60,
+          "pf": 0
+        }
+      },
+      "analog_order_counts": {
+        "confirmed": 246,
+        "out_of_order": 0,
+        "uncertain": 1
+      },
+      "longest_receive_advance_gap": {
+        "seconds_between_confirmed_advances": 3.94,
+        "before": {
+          "line_frame": 2954,
+          "cpu_retired": 206151088,
+          "ns": 124,
+          "expected_ns": 124,
+          "frame_sha256": "71e58b1cea2a3b3ca241ec71828d0e6a63e2f1f3465180fe87e7d5160ed7af46",
+          "vr_write_retired": 206151548,
+          "vr_write_line_frame": 2954
+        },
+        "after": {
+          "line_frame": 3151,
+          "cpu_retired": 219552208,
+          "ns": 125,
+          "expected_ns": 125,
+          "frame_sha256": "3178f32da7f9c0173922251a890ec0b03a72324292c940c6c869b77d897f3cd8",
+          "vr_write_retired": 219552880,
+          "vr_write_line_frame": 3151
+        },
+        "out_of_order_in_gap": [],
+        "uncertain_in_gap": []
+      },
+      "interpretation": "Confirmed V(R) advance is protocol receive progress, not verified DTE delivery. A CRC-valid out-of-order frame does not end that gap. Unconfirmed arrivals are retained rather than treated as dropped."
+    },
+    {
+      "run": "12ms",
+      "input": "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms/result.json",
+      "input_sha256": "5bf077142a1a28223e72504cf665d5be7ab819c64c45418760a3fd9113a255d0",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_receive_order",
+        "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms/result.json",
+        "--rom",
+        "dumps/courier-board-21210-capture-403/courier-board.rom"
+      ],
+      "rate_request_line_frame": 3030,
+      "line_frame_samples": 160,
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "crc_arrival_gap": {
+        "seconds": 0.8,
+        "before": {
+          "relative_line_frame": 1,
+          "header_hex": "01b25e4c1700b0bb",
+          "type": "I",
+          "address": 1,
+          "ns": 89,
+          "nr": 47,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 41,
+          "header_hex": "01c2681ee76d0cf4",
+          "type": "I",
+          "address": 1,
+          "ns": 97,
+          "nr": 52,
+          "pf": 0
+        }
+      },
+      "analog_order_counts": {
+        "confirmed": 473,
+        "out_of_order": 2,
+        "uncertain": 2
+      },
+      "longest_receive_advance_gap": {
+        "seconds_between_confirmed_advances": 1.18,
+        "before": {
+          "line_frame": 3031,
+          "cpu_retired": 211397228,
+          "ns": 89,
+          "expected_ns": 89,
+          "frame_sha256": "b355b60352a3fd92999474a5db806902867fc975dd71399a4e762fda6fec4413",
+          "vr_write_retired": 211397879,
+          "vr_write_line_frame": 3031
+        },
+        "after": {
+          "line_frame": 3090,
+          "cpu_retired": 215444894,
+          "ns": 90,
+          "expected_ns": 90,
+          "frame_sha256": "6de78cf71d78b5168490417e4d38a67b07829ccd499b3c3806b059d06f085607",
+          "vr_write_retired": 215445323,
+          "vr_write_line_frame": 3090
+        },
+        "out_of_order_in_gap": [
+          {
+            "line_frame": 3071,
+            "cpu_retired": 214154092,
+            "ns": 97,
+            "expected_ns": 90,
+            "frame_sha256": "0b44f77bf5dbb9d3eb402b234c4c524a6e0ba731246f3a94fc72d1f5cc0756b0"
+          },
+          {
+            "line_frame": 3071,
+            "cpu_retired": 214159468,
+            "ns": 98,
+            "expected_ns": 90,
+            "frame_sha256": "770b1d3823f80c8ac3449c3347f49071aec1b6db8060b31cebfad58923700abd"
+          }
+        ],
+        "uncertain_in_gap": []
+      },
+      "interpretation": "Confirmed V(R) advance is protocol receive progress, not verified DTE delivery. A CRC-valid out-of-order frame does not end that gap. Unconfirmed arrivals are retained rather than treated as dropped."
+    },
+    {
+      "run": "48ms",
+      "input": "/tmp/courier-x2-mailbox-delay.GM3Smq/48ms/result.json",
+      "input_sha256": "b0e9b8b3d360bbbd184795d9c040a977f78eac4984c193045fb18d7d218ab68a",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_receive_order",
+        "/tmp/courier-x2-mailbox-delay.GM3Smq/48ms/result.json",
+        "--rom",
+        "dumps/courier-board-21210-capture-403/courier-board.rom"
+      ],
+      "rate_request_line_frame": 2468,
+      "line_frame_samples": 160,
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "crc_arrival_gap": {
+        "seconds": 0.82,
+        "before": {
+          "relative_line_frame": 2,
+          "header_hex": "0136e8280b00ee6c",
+          "type": "I",
+          "address": 1,
+          "ns": 27,
+          "nr": 116,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 43,
+          "header_hex": "0146f4d248c25a11",
+          "type": "I",
+          "address": 1,
+          "ns": 35,
+          "nr": 122,
+          "pf": 0
+        }
+      },
+      "analog_order_counts": {
+        "confirmed": 483,
+        "out_of_order": 3,
+        "uncertain": 0
+      },
+      "longest_receive_advance_gap": {
+        "seconds_between_confirmed_advances": 1.18,
+        "before": {
+          "line_frame": 2470,
+          "cpu_retired": 173259440,
+          "ns": 27,
+          "expected_ns": 27,
+          "frame_sha256": "396dd727e80449a274213340598b059b7760a1fd31a388fe24bf813d06ebfb8a",
+          "vr_write_retired": 173259668,
+          "vr_write_line_frame": 2470
+        },
+        "after": {
+          "line_frame": 2529,
+          "cpu_retired": 177275294,
+          "ns": 28,
+          "expected_ns": 28,
+          "frame_sha256": "b758a9f14391dbd04004fb159c5ec6826fc146fb24d941728fb4392d9d6ef3ce",
+          "vr_write_retired": 177275656,
+          "vr_write_line_frame": 2529
+        },
+        "out_of_order_in_gap": [
+          {
+            "line_frame": 2511,
+            "cpu_retired": 176039838,
+            "ns": 35,
+            "expected_ns": 28,
+            "frame_sha256": "0225bc66035743a45107894be8d8340e6ad38bc36e62519e5c2fb95149612e38"
+          },
+          {
+            "line_frame": 2511,
+            "cpu_retired": 176049410,
+            "ns": 36,
+            "expected_ns": 28,
+            "frame_sha256": "2d977b4fcaf2dfd61ee8245cd4f54325cc12e0719f076eca8dec5c921083d586"
+          },
+          {
+            "line_frame": 2511,
+            "cpu_retired": 176056784,
+            "ns": 37,
+            "expected_ns": 28,
+            "frame_sha256": "26dd5539ebb3c8cf8745846a7eee9f68b195c9e1574dbc0acb82a02a8c451bd9"
+          }
+        ],
+        "uncertain_in_gap": []
+      },
+      "interpretation": "Confirmed V(R) advance is protocol receive progress, not verified DTE delivery. A CRC-valid out-of-order frame does not end that gap. Unconfirmed arrivals are retained rather than treated as dropped."
+    },
+    {
+      "run": "12ms-upstream-repeat",
+      "input": "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-upstream-repeat/result.json",
+      "input_sha256": "6173c1a4064535ddf65a058b288a21632eb43f6c0b2d39d1d52beee3f6597136",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_receive_order",
+        "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-upstream-repeat/result.json",
+        "--rom",
+        "dumps/courier-board-21210-capture-403/courier-board.rom"
+      ],
+      "rate_request_line_frame": 2993,
+      "line_frame_samples": 160,
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "crc_arrival_gap": {
+        "seconds": 3.86,
+        "before": {
+          "relative_line_frame": 0,
+          "header_hex": "0148d41f92f8ff41",
+          "type": "I",
+          "address": 1,
+          "ns": 36,
+          "nr": 106,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 193,
+          "header_hex": "014ab0cda4ba0cda",
+          "type": "I",
+          "address": 1,
+          "ns": 37,
+          "nr": 88,
+          "pf": 0
+        }
+      },
+      "analog_order_counts": {
+        "confirmed": 250,
+        "out_of_order": 0,
+        "uncertain": 0
+      },
+      "longest_receive_advance_gap": {
+        "seconds_between_confirmed_advances": 3.86,
+        "before": {
+          "line_frame": 2993,
+          "cpu_retired": 208804972,
+          "ns": 36,
+          "expected_ns": 36,
+          "frame_sha256": "e0ec10da06604eb9f3dd1ec5f5247aae9ce66d5fa5083ccc4a20cd9af896ad16",
+          "vr_write_retired": 208805429,
+          "vr_write_line_frame": 2993
+        },
+        "after": {
+          "line_frame": 3186,
+          "cpu_retired": 221977758,
+          "ns": 37,
+          "expected_ns": 37,
+          "frame_sha256": "253f199917ef53e86be376ee71b71cf46c462146cc0688c565c4a129e37ffcb1",
+          "vr_write_retired": 221978285,
+          "vr_write_line_frame": 3186
+        },
+        "out_of_order_in_gap": [],
+        "uncertain_in_gap": []
+      },
+      "interpretation": "Confirmed V(R) advance is protocol receive progress, not verified DTE delivery. A CRC-valid out-of-order frame does not end that gap. Unconfirmed arrivals are retained rather than treated as dropped."
+    },
+    {
+      "run": "12ms-lapm-only",
+      "input": "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-lapm-only/result.json",
+      "input_sha256": "14478cfcf589c88aebfea35b516aa82c00e2dc4bc42b95d63a701c30dd7f9ed8",
+      "command": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_receive_order",
+        "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-lapm-only/result.json",
+        "--rom",
+        "dumps/courier-board-21210-capture-403/courier-board.rom"
+      ],
+      "rate_request_line_frame": 2955,
+      "line_frame_samples": 160,
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "crc_arrival_gap": {
+        "seconds": 3.92,
+        "before": {
+          "relative_line_frame": 0,
+          "header_hex": "01ea1e3762353937",
+          "type": "I",
+          "address": 1,
+          "ns": 117,
+          "nr": 15,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 196,
+          "header_hex": "01ecf43332393131",
+          "type": "I",
+          "address": 1,
+          "ns": 118,
+          "nr": 122,
+          "pf": 0
+        }
+      },
+      "analog_order_counts": {
+        "confirmed": 231,
+        "out_of_order": 0,
+        "uncertain": 1
+      },
+      "longest_receive_advance_gap": {
+        "seconds_between_confirmed_advances": 3.92,
+        "before": {
+          "line_frame": 2955,
+          "cpu_retired": 206250860,
+          "ns": 117,
+          "expected_ns": 117,
+          "frame_sha256": "642dfd99975dd9b91e760ccbd6f30ee320e473e8e18e755652f343d8f975d224",
+          "vr_write_retired": 206251422,
+          "vr_write_line_frame": 2955
+        },
+        "after": {
+          "line_frame": 3151,
+          "cpu_retired": 219596908,
+          "ns": 118,
+          "expected_ns": 118,
+          "frame_sha256": "71c3a47d1bcbe8b5ba9ea7b93c985ea1e7611016121371e2d9a87dda7b4bf357",
+          "vr_write_retired": 219597274,
+          "vr_write_line_frame": 3151
+        },
+        "out_of_order_in_gap": [],
+        "uncertain_in_gap": []
+      },
+      "interpretation": "Confirmed V(R) advance is protocol receive progress, not verified DTE delivery. A CRC-valid out-of-order frame does not end that gap. Unconfirmed arrivals are retained rather than treated as dropped."
+    }
+  ]
+}

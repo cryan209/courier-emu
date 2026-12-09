@@ -1,6 +1,17 @@
 import pytest
 
-from tools.audit_x2_promotion_bearer import _anchor_offset, _compare, _upstream_ack
+from tools.audit_x2_promotion_bearer import _anchor_offset, _compare, _upstream_ack, resume_sequence
+
+
+def test_ack_target_uses_confirmed_receive_progress_not_first_post_gate_arrival():
+    arrival_gap = dict(after=dict(ns=7))
+    advance = dict(seconds_between_confirmed_advances=1.18, before=dict(ns=127), after=dict(ns=0),
+                   uncertain_in_gap=[])
+    order = dict(longest_receive_advance_gap=advance)
+    assert resume_sequence(arrival_gap) == (7, 'crc_arrival_gap_end_unverified')
+    assert resume_sequence(arrival_gap, order) == (0, 'verified_vr_advance')
+    advance['uncertain_in_gap'].append(dict(ns=0))
+    assert resume_sequence(arrival_gap, order) == (None, 'no_qualified_receive_advance_gap')
 
 
 def test_unique_fixed_offset_flags_insertion_instead_of_realigning():

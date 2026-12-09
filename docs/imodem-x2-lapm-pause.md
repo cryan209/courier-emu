@@ -1233,6 +1233,31 @@ original frames, not just make one ACK or the recovery path more favorable.
 
 [Lab patch, commands and exact witnesses](../artifacts/imodem-x2-mailbox-delay/summary.json).
 
+### The first good CRC is not necessarily delivery of the missing sequence
+
+The original 403 receive path compares `N(S)` with `V(R)` at `8D612`,
+branches away on a mismatch, and increments `0B78` modulo 128 at `8D621`
+only on the in-order path (write observer `8D624`). The new
+`tools/audit_x2_receive_order.py` verifies those instructions against the
+ROM and requires the associated `V(R)` write strictly after the CRC hook
+and before the next packet hook. A CRC-valid out-of-order frame can elicit
+REJ but is not receive progress; a missing or ambiguously ordered state
+write is not treated as proof of delivery.
+
+| Capture | Gap between good CRC arrivals | Gap between verified `V(R)` advances | First out-of-order → first in-order after the gap |
+| --- | ---: | ---: | --- |
+| 12 ms command hold | 0.80 s | **1.18 s** | 97 → 90 |
+| 48 ms command hold | 0.82 s | **1.18 s** | 35 → 28 |
+| 10 ms line / window 2 | 0.80 s | **1.17 s** | 112 → 105 |
+| Clean 5.9 s record-gap failure | 5.82 s | **5.82 s** | none → 125 |
+
+The fast trials still recovered earlier, but the older CRC-only reports
+could pick the wrong target for the ACK audit (`N(R)=97` instead of 90,
+for example). `tools/audit_x2_promotion_bearer.py --order-rom` now uses the
+verified in-order sequence instead; without the ROM it labels the fallback
+as unverified. This changes no traffic verdict, guest behavior, or retry
+timer. [Checked sequence reports](../artifacts/imodem-x2-receive-order/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \

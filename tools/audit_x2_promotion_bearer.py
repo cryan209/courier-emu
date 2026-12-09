@@ -8,9 +8,11 @@ from pathlib import Path
 import sys
 import wave
 
+from courier_emu.rom import CourierRom
 from courier_emu.sip import linear_to_ulaw, ulaw_to_linear
 from courier_emu.v120 import crc16
 from tools.analyze_upstream_gate import analyze as decode_native
+from tools.audit_x2_receive_order import audit as audit_receive_order
 from tools.compare_lapm_promotion import promotion_window
 from tools.correlate_lapm_downstream import correlate
 from tools.decode_imodem_startup import inspect
@@ -141,7 +143,17 @@ def audit_transport(folder, bridge, frame, *, frame_samples=160):
     return {'line_sample_window': [start, end], 'downstream': down, 'upstream': up}
 
 
-def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=None):
+def resume_sequence(gap, receive_order=None):
+    if receive_order is None:
+        return (gap['after'].get('ns') if gap else None), 'crc_arrival_gap_end_unverified'
+    advance = receive_order['longest_receive_advance_gap']
+    if (not advance or advance['seconds_between_confirmed_advances'] < .5 or advance['uncertain_in_gap']
+            or advance['after']['ns'] != ((advance['before']['ns'] + 1) & 127)):
+        return None, 'no_qualified_receive_advance_gap'
+    return advance['after']['ns'], 'verified_vr_advance'
+
+
+def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=None, order_rom=None):
     result = json.loads((folder / 'result.json').read_text())
     trace = correlate(result, native_source=native_source)
     frame = trace['rate_request_line_frame']
@@ -157,7 +169,8 @@ def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=No
     for row in trace['analog_pre_gate_i_frames']:
         by_hash[row['frame_sha256']].append(row)
     gap = trace['analog_rx_gap']
-    resumed = gap['after'].get('ns') if gap else None
+    receive_order = audit_receive_order(result, order_rom) if order_rom is not None else None
+    resumed, sequence_basis = resume_sequence(gap, receive_order)
     cpu_exact = defaultdict(list)
     cpu = result['analog']['rom_link_errors']['lapm_trace']['packets']
     for p in cpu:
@@ -198,6 +211,8 @@ def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=No
     return {'rate_request_line_frame': frame, 'line_frame_samples': samples, **transport,
             'traffic_verified': trace['traffic_verified'], 'diagnostics_verified': trace['diagnostics_verified'],
             'analog_rx_gap': gap,
+            'analog_receive_order': receive_order,
+            'resuming_sequence_basis': sequence_basis,
             'startup_decode_source_window': [decoded['first_sample'], decoded['end_sample']],
             'analog_pre_request_snapshots': trace['analog_pre_request_snapshots'],
             'analog_pre_gate_capture_runs': trace['analog_pre_gate_capture_runs'],
@@ -216,6 +231,8 @@ def main():
     parser.add_argument('folder', type=Path, help='pair output directory containing result and PCM')
     parser.add_argument('--startup-after', type=int, default=1280,
                         help='startup decode stop, samples relative to the request frame in source audio')
+    parser.add_argument('--order-rom', type=Path,
+                        help='verify the original 403 LAPM V(R) writer and distinguish arrival from receive progress')
     capture = parser.add_mutually_exclusive_group()
     capture.add_argument('--native-source', action='store_true',
                          help='match imodem-downstream-source.jsonl by full hash')
@@ -230,7 +247,8 @@ def main():
                 source = decode_native(json.loads(line) for line in stream)
         report = audit(args.folder, startup_after=args.startup_after,
                        native_source=source if args.native_source else None,
-                       upstream_capture=source if args.upstream_gate else None)
+                       upstream_capture=source if args.upstream_gate else None,
+                       order_rom=CourierRom.load(args.order_rom) if args.order_rom else None)
     except (OSError, KeyError, ValueError, wave.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(report, indent=2))
