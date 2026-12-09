@@ -33,6 +33,7 @@ OCW3_READ_ISR = 0x0B
 OCW2_EOI = 0x20
 OCW2_SPECIFIC = 0x40
 ICW4_AUTO_EOI = 0x02
+ICW4_SPECIAL_FULLY_NESTED = 0x10
 
 
 class Pic8259:
@@ -48,6 +49,7 @@ class Pic8259:
     irr = shared_field("irr")
     isr = shared_field("isr")
     auto_eoi = shared_field("auto_eoi", bool)
+    special_fully_nested = shared_field("special_fully_nested", bool)
     read_isr = shared_field("read_isr", bool)
     # Remaining ICW words expected: 0 means the chip is initialised.
     init_words = shared_field("init_words")
@@ -57,12 +59,14 @@ class Pic8259:
     def __init__(self, name: str, vector_base: int = 0, mask: int = 0xFF,
                  irr: int = 0, isr: int = 0, auto_eoi: bool = False,
                  read_isr: bool = False, init_words: int = 0,
-                 expect_icw4: bool = False, single: bool = False) -> None:
+                 expect_icw4: bool = False, single: bool = False,
+                 special_fully_nested: bool = False) -> None:
         self.name = name
         self._s = PicChip()
         self.vector_base, self.mask, self.irr, self.isr = vector_base, mask, irr, isr
         self.auto_eoi, self.read_isr, self.init_words = auto_eoi, read_isr, init_words
         self.expect_icw4, self.single = expect_icw4, single
+        self.special_fully_nested = special_fully_nested
 
     def bind(self, chip: PicChip) -> None:
         """Carry on in `chip`, which takes over this one's registers."""
@@ -76,6 +80,7 @@ class Pic8259:
             self.expect_icw4 = bool(value & ICW1_NEEDS_ICW4)
             self.single = bool(value & ICW1_SINGLE)
             self.init_words = 1  # ICW2 next
+            self.special_fully_nested = False
             self.isr = 0
             self.irr = 0
             return
@@ -110,6 +115,7 @@ class Pic8259:
             return
         if self.init_words == 3:  # ICW4
             self.auto_eoi = bool(value & ICW4_AUTO_EOI)
+            self.special_fully_nested = bool(value & ICW4_SPECIAL_FULLY_NESTED)
             self.init_words = 0
             return
         self.mask = value & 0xFF
@@ -123,14 +129,21 @@ class Pic8259:
     def raise_line(self, line: int) -> None:
         self.irr |= 1 << line
 
-    def pending(self, irr: int | None = None) -> int | None:
-        """Highest-priority unmasked request not already being serviced."""
+    def pending(self, irr: int | None = None, *, nested_cascade: bool = False) -> int | None:
+        """Highest-priority request, optionally backed by an eligible slave.
+
+        SFNM permits the cascade to interrupt itself for a higher-priority
+        slave request. It must not bypass a masked cascade, a higher master
+        ISR bit, or the slave's own in-service priority checks.
+        """
         ready = (self.irr if irr is None else irr) & ~self.mask
         if not ready:
             return None
         for line in range(8):
             bit = 1 << line
-            if self.isr & bit:
+            if self.isr & bit and not (
+                    nested_cascade and self.special_fully_nested
+                    and line == CASCADE_LINE and ready & bit):
                 # A lower-priority request waits behind one in service.
                 return None
             if ready & bit:
@@ -216,13 +229,14 @@ class InterruptControllers:
             else:
                 slave_irr |= 1 << (irq - 8)
                 master_irr |= 1 << CASCADE_LINE
-        if self.slave.pending(slave_irr) is not None:
+        slave_line = self.slave.pending(slave_irr)
+        if slave_line is not None:
             master_irr |= 1 << CASCADE_LINE
-        line = self.master.pending(master_irr)
+        line = self.master.pending(master_irr, nested_cascade=slave_line is not None)
         if line is None:
             return False
         if line == CASCADE_LINE:
-            return self.slave.pending(slave_irr) is not None
+            return slave_line is not None
         return True
 
     def pending_vector(self) -> int | None:
@@ -231,13 +245,13 @@ class InterruptControllers:
         # raise_irq: a request that waited behind one in service asks again
         # once that one's EOI unblocks it. Without this an IRQ13 raised with
         # IRQ11 was stranded until the next IRQ13 re-asserted the cascade.
-        if self.slave.pending() is not None:
+        slave_line = self.slave.pending()
+        if slave_line is not None:
             self.master.irr |= 1 << CASCADE_LINE
-        line = self.master.pending()
+        line = self.master.pending(nested_cascade=slave_line is not None)
         if line is None:
             return None
         if line == CASCADE_LINE:
-            slave_line = self.slave.pending()
             if slave_line is None:
                 # The cascade is asserted with nothing behind it; drop it so the
                 # master does not spin on a request that cannot resolve.
@@ -260,6 +274,7 @@ class InterruptControllers:
                 "irr": self.master.irr,
                 "isr": self.master.isr,
                 "auto_eoi": self.master.auto_eoi,
+                "special_fully_nested": self.master.special_fully_nested,
             },
             "slave": {
                 "vector_base": self.slave.vector_base,
@@ -267,5 +282,6 @@ class InterruptControllers:
                 "irr": self.slave.irr,
                 "isr": self.slave.isr,
                 "auto_eoi": self.slave.auto_eoi,
+                "special_fully_nested": self.slave.special_fully_nested,
             },
         }

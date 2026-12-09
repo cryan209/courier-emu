@@ -30,7 +30,7 @@ class PicChip(ctypes.Structure):
     _fields_ = [
         ("vector_base", U8), ("mask", U8), ("irr", U8), ("isr", U8),
         ("auto_eoi", U8), ("read_isr", U8), ("expect_icw4", U8), ("single", U8),
-        ("init_words", U8),
+        ("init_words", U8), ("special_fully_nested", U8),
     ]
 
 

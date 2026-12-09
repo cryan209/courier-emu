@@ -322,6 +322,7 @@ namespace {
 // counters the poll keeps: the layout of PollState in poll_state.py.
 struct PicChip {
     uint8_t vector_base, mask, irr, isr, auto_eoi, read_isr, expect_icw4, single, init_words;
+    uint8_t special_fully_nested;
 };
 struct PitSlot {
     uint64_t next_due, origin, reported;
@@ -384,6 +385,7 @@ inline void command(PicChip &c, uint8_t value)
         c.expect_icw4 = value & 1;
         c.single = (value & 2) != 0;
         c.init_words = 1;
+        c.special_fully_nested = 0;
         c.isr = 0;
         c.irr = 0;
         return;
@@ -411,16 +413,22 @@ inline void data(PicChip &c, uint8_t value)
         return;
     }
     if (c.init_words == 2) { c.init_words = c.expect_icw4 ? 3 : 0; return; }
-    if (c.init_words == 3) { c.auto_eoi = (value & 2) != 0; c.init_words = 0; return; }
+    if (c.init_words == 3) {
+        c.auto_eoi = (value & 2) != 0;
+        c.special_fully_nested = (value & 0x10) != 0;
+        c.init_words = 0;
+        return;
+    }
     c.mask = value;
 }
-inline int pending(const PicChip &c, uint8_t irr)
+inline int pending(const PicChip &c, uint8_t irr, bool nested_cascade = false)
 {
     const uint8_t ready = irr & uint8_t(~c.mask);
     if (!ready) return -1;
     for (unsigned line = 0; line < 8; ++line) {
         const uint8_t bit = uint8_t(1u << line);
-        if (c.isr & bit) return -1;
+        if ((c.isr & bit) && !(nested_cascade && c.special_fully_nested
+                && line == CASCADE && (ready & bit))) return -1;
         if (ready & bit) return int(line);
     }
     return -1;
@@ -445,11 +453,11 @@ inline int pending_vector(PollState &s)
     PicChip &master = s.pic[0], &slave = s.pic[1];
     // IR2 is the slave's INT output: asserted again once an EOI unblocks a
     // request that waited behind the one in service (pic.py).
-    if (pending(slave, slave.irr) >= 0) master.irr |= uint8_t(1u << CASCADE);
-    const int line = pending(master, master.irr);
+    const int slave_line = pending(slave, slave.irr);
+    if (slave_line >= 0) master.irr |= uint8_t(1u << CASCADE);
+    const int line = pending(master, master.irr, slave_line >= 0);
     if (line < 0) return -1;
     if (line == int(CASCADE)) {
-        const int slave_line = pending(slave, slave.irr);
         if (slave_line < 0) {
             master.irr &= uint8_t(~(1u << CASCADE));
             return -1;
