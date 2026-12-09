@@ -1189,6 +1189,50 @@ means recovery within the limit, not payload continuity across the
 handoff or evidence to change default batching.
 [Line-grid reports and replay commands](../artifacts/imodem-x2-line-grid/summary.json).
 
+### Delaying delivery of the native rate command can change recovery, not prevent loss
+
+A disposable checkout held only the committed `0054:000c` mailbox word,
+kept the host slot busy, then passed the word and the normal ASIC response
+through the original paths. The native rate handler, receive gate, training,
+LAPM timers, and 90-second record checks were unchanged. The actual holds
+were 115 and 461 codec frames at 9,600 Hz (about 12 and 48 ms). This is an
+experiment in when the command and its response are delivered, not a claim
+that real hardware has either delay. The patch is not in the shipped bridge.
+
+At the default 20 ms line cadence, the zero-hold control passed traffic and
+diagnostics with a **4.0 s** downstream record gap. The first 12 and 48 ms
+calls also passed both, at **1.2 s**. The 48 ms run had four original
+I-frames (`N(S)=24..27`) with exact framer, waveform and pre-gate hashes and
+CRC-valid CPU observations strictly between the bracketed request and gate
+close. It still lost original frames `28..34`. The first 12 ms run likewise
+lost original frames `90..96`, with the gate closed through their closing
+flags. Both PCM directions matched all 56,000 compared samples in all
+three calls.
+
+The faster runs followed a different, observable recovery path. The first
+post-switch I-frame acknowledging the last intact downstream frame
+advanced `V(A)` **88→90** at +21 line frames (12 ms hold) or **24→28** at
++22 (48 ms hold). The control's analogous ACK at +19 was a duplicate; its
+`V(A)` was already 125. In the delayed runs, fresh out-of-order downstream
+I-frames reached the analog CPU after reopening. The analog staged a REJ
+for the missing sequence at +54, the I-modem saw it CRC-valid at +58/+59,
+and the original sequence was retransmitted successfully at +60/+61 with
+a different full hash. The shorter user gap was therefore not uninterrupted
+original-frame delivery. These are different calls, not counterfactual
+replays of one identical trace.
+
+The compressed 12 ms repeat and a separate LAPM-only 12 ms control both
+passed traffic and diagnostics at **4.0 s**. In the compressed repeat,
+the RR for `N(R)=37/P=0` staged at the request arrived intact at the I-modem
+pre-gate and CPU at +4 and advanced `V(A)` **36→37**. Its delivery was not
+sufficient to prevent the stall: downstream originals `37..39` still
+missed the analog CPU, and no REJ for `37` reached the I-modem. A blind
+mailbox delay is therefore not a repair. The remaining handoff needs to
+keep the downstream source and receiver in data mode long enough to finish
+original frames, not just make one ACK or the recovery path more favorable.
+
+[Lab patch, commands and exact witnesses](../artifacts/imodem-x2-mailbox-delay/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \

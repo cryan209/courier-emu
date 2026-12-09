@@ -1,0 +1,4036 @@
+{
+  "run_base_commit": "6779a50b3b6c17a6d2dc7bdbf659a906e3dd2d69",
+  "lab_patch_apply": [
+    "git",
+    "apply",
+    "--unidiff-zero",
+    "bridge.patch"
+  ],
+  "runs": [
+    {
+      "run": "0ms",
+      "raw_capture": "/tmp/courier-x2-mailbox-delay.GM3Smq/0ms",
+      "command": [
+        ".venv/bin/python",
+        "tools/probe_imodem_analog_pair.py",
+        "--wallclock",
+        "--traffic-seconds",
+        "90",
+        "--link-diagnostics",
+        "--analog-settings",
+        "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+        "--imodem-settings",
+        "S54=0S58=48&A3&B1Q0",
+        "--imodem-nvram",
+        "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+        "--instructions",
+        "3000000000",
+        "--analog-instructions",
+        "2000000000",
+        "--output",
+        "0ms",
+        "--trace-link-errors",
+        "--analog-tx-level",
+        "8",
+        "--analog-link-diagnostics",
+        "--analog-trace-link-errors",
+        "--analog-frame-source",
+        "dsp-xf",
+        "--clock-mode",
+        "coupled",
+        "--analog-trace-lapm",
+        "--trace-lapm",
+        "--analog-dsp-write-watch",
+        "006f",
+        "--trace-downstream-source"
+      ],
+      "environment": {
+        "COURIER_LINE_FRAME_MS": 20,
+        "COURIER_LINE_WINDOW": 1,
+        "COURIER_LAB_RATE_COMMAND_DELAY_MS": 0
+      },
+      "replay_bearer": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_promotion_bearer",
+        "0ms",
+        "--native-source"
+      ],
+      "replay_gate": [
+        ".venv/bin/python",
+        "-m",
+        "tools.analyze_rate_gate",
+        "0ms/analog-result.json",
+        "--output",
+        "0ms-gate.json"
+      ],
+      "exit_status": 0,
+      "record_gap_deciseconds": {
+        "analog": 40,
+        "imodem": 17
+      },
+      "diagnostic_errors": {
+        "analog": null,
+        "imodem": null
+      },
+      "native_request_count": 1,
+      "asic_ack_delivered": 1,
+      "hold_codec_frames": [],
+      "input_sha256": {
+        "result.json": "8bf5447088437a4de608388128a6e954ab04f515af9b4b9fb0b45e00c89e5b1b",
+        "analog-result.json": "c6bd264e69905c162347472c1b310556386baa506c6e521521a29428425efb17",
+        "imodem-tx.g711": "65129f05122d3acd6b33b9ac6315c63e218380b43c9c5650692ff007d7f092d0",
+        "imodem-rx.g711": "6a102f227fd9911dce57b95981905b2ce930b6cc778436533d42e993c6984961",
+        "analog-rx.wav": "f5fa38809e93b2d5996e65f00512af0db4d2e941232b8874d5ae34edf621b1e2",
+        "analog-tx.wav": "ffab10a3e0d654356d8494751310f4b255c5f8355eef060da9cdf2c6f6be6201",
+        "imodem-downstream-source.jsonl": "d2dd776fb6932a70aa59ac05f400fdd5a93133a9c99ab725e1ce2b75daf34092",
+        "analog-stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "rate_request_line_frame": 2955,
+      "line_frame_samples": 160,
+      "line_sample_window": [
+        468800,
+        524800
+      ],
+      "downstream": {
+        "source_sample_window": [
+          268401,
+          324401
+        ],
+        "destination_sample_window": [
+          468800,
+          524800
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 441404,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          468800,
+          524800
+        ],
+        "destination_sample_window": [
+          268640,
+          324640
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 541680,
+        "fixed_destination_offset_samples": -200160
+      },
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "analog_rx_gap": {
+        "seconds": 3.94,
+        "before": {
+          "relative_line_frame": -1,
+          "header_hex": "01f856e41700f71a",
+          "type": "I",
+          "address": 1,
+          "ns": 124,
+          "nr": 43,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 196,
+          "header_hex": "01fa78930a005a04",
+          "type": "I",
+          "address": 1,
+          "ns": 125,
+          "nr": 60,
+          "pf": 0
+        }
+      },
+      "startup_decode_source_window": [
+        260406,
+        273678
+      ],
+      "analog_pre_request_snapshots": 16,
+      "analog_pre_gate_capture_runs": 1,
+      "analog_pre_gate_unverified_snapshots": 0,
+      "analog_pre_gate_unsupported_rows": 0,
+      "upstream_ack_evidence": null,
+      "interpretation": "Exact fixed-offset comparisons between archived line recordings only; not verification of later delivery inside either DSP. Frame hashes include FCS; matching the resumption sequence alone does not match payload.",
+      "codec_sample_rate": 9600.0,
+      "clock_order": {
+        "request_line_frame": 2955,
+        "core_epoch": 3,
+        "request_clock": {
+          "lower": {
+            "cpu_instructions": 206263615,
+            "dsp_instructions": 1658160875,
+            "dsp_cycles": 2001143533,
+            "codec_primary_frames": 428207,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 206324287,
+            "dsp_instructions": 1658726684,
+            "dsp_cycles": 2001863103,
+            "codec_primary_frames": 428378,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "request_to_gate_close_seconds": {
+          "lower": 0,
+          "upper": 0.0178125
+        },
+        "valid_rx_definitely_between_request_and_close": [],
+        "rx_in_reopen_bracket": [],
+        "close_write": {
+          "address": 111,
+          "instruction": 1658176636,
+          "pc": 63457,
+          "value": 2279
+        },
+        "reopen_write": {
+          "address": 111,
+          "instruction": 1683255246,
+          "pc": 35996,
+          "value": 3279
+        },
+        "close_clock": {
+          "lower": {
+            "cpu_instructions": 206263615,
+            "dsp_instructions": 1658160875,
+            "dsp_cycles": 2001143533,
+            "codec_primary_frames": 428207,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 206324287,
+            "dsp_instructions": 1658726684,
+            "dsp_cycles": 2001863103,
+            "codec_primary_frames": 428378,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "reopen_clock": {
+          "lower": {
+            "cpu_instructions": 208928063,
+            "dsp_instructions": 1682817635,
+            "dsp_cycles": 2032743891,
+            "codec_primary_frames": 435731,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 208988735,
+            "dsp_instructions": 1683375786,
+            "dsp_cycles": 2033463456,
+            "codec_primary_frames": 435902,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "gate_closed_seconds": {
+          "lower": 0.7659375,
+          "upper": 0.8015625
+        },
+        "first_valid_rx_definitely_after_reopen": {
+          "line_frame": 2995,
+          "decoded": {
+            "address": 3,
+            "control": 9,
+            "nr": 59,
+            "pf": 0,
+            "type": "REJ"
+          },
+          "cpu_instructions": 208990912,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 208988735,
+              "dsp_instructions": 1683375786,
+              "dsp_cycles": 2033463456,
+              "codec_primary_frames": 435902,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 209049407,
+              "dsp_instructions": 1683925688,
+              "dsp_cycles": 2034183026,
+              "codec_primary_frames": 436073,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 0,
+            "upper": 0.035625
+          }
+        },
+        "first_I_definitely_after_reopen": {
+          "line_frame": 3151,
+          "decoded": {
+            "address": 1,
+            "control": 250,
+            "nr": 60,
+            "ns": 125,
+            "pf": 0,
+            "type": "I"
+          },
+          "cpu_instructions": 219552192,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 219525439,
+              "dsp_instructions": 1778695417,
+              "dsp_cycles": 2158428776,
+              "codec_primary_frames": 465656,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 219586175,
+              "dsp_instructions": 1779242905,
+              "dsp_cycles": 2159148343,
+              "codec_primary_frames": 465827,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 3.099375,
+            "upper": 3.135
+          }
+        }
+      },
+      "rej_recovery_evidence": {
+        "next_expected_ns": 125,
+        "analog_staged_rej": [],
+        "imodem_verified_rej_rx": [],
+        "analog_first_good_rx_for_ns": {
+          "relative_line_frame": 196,
+          "header_hex": "01fa78930a005a04",
+          "decoded": {
+            "address": 1,
+            "control": 250,
+            "nr": 60,
+            "ns": 125,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "3178f32da7f9c0173922251a890ec0b03a72324292c940c6c869b77d897f3cd8"
+        },
+        "first_post_switch_verified_ack_for_expected_ns": {
+          "relative_line_frame": 19,
+          "decoded": {
+            "address": 3,
+            "control": 124,
+            "nr": 125,
+            "ns": 62,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "e5b30d5a491ee86bd93ea3ba3d3aa9b053b4b7c29ab3840b52401597d3f35045",
+          "cpu_retired": 298261609,
+          "prior_retained_va": 125,
+          "va_writes_before_next_packet": []
+        }
+      },
+      "exact_wire_i_frames_at_cpu_between_request_and_close": [],
+      "missing_and_resuming_sequence_wire_witnesses": [
+        {
+          "decoded": {
+            "address": 1,
+            "control": 250,
+            "type": "I",
+            "ns": 125,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "63b93a3caddbf51509c4aa77fa8abfd2b46282bda46506db9f904c7ed8e26bf2",
+          "first_group_sample": 272430,
+          "end_group_sample": 272454,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              0,
+              0
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": true,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 250,
+                "type": "I",
+                "ns": 125,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "63b93a3caddbf51509c4aa77fa8abfd2b46282bda46506db9f904c7ed8e26bf2",
+              "analog_first_group_instruction": 1659151178,
+              "analog_last_group_instruction": 1659220638,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1659220590,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 0,
+                  "last_relative_line_frame": 0,
+                  "first_instruction": 2128669427,
+                  "last_instruction": 2128766130
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 252,
+            "type": "I",
+            "ns": 126,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "f71d0cbca61328e674bc82b4e03e9e73ca7451c739fbbe9b593e944efec1a06d",
+          "first_group_sample": 272448,
+          "end_group_sample": 272490,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              0,
+              0
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 252,
+                "type": "I",
+                "ns": 126,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "f71d0cbca61328e674bc82b4e03e9e73ca7451c739fbbe9b593e944efec1a06d",
+              "analog_first_group_instruction": 1659220590,
+              "analog_last_group_instruction": 1659366468,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1659339893,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 0,
+                  "last_relative_line_frame": 0,
+                  "first_instruction": 2128742130,
+                  "last_instruction": 2128888826
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 254,
+            "type": "I",
+            "ns": 127,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "bdbf8d59a670500368215cfd722b55f01b2c7d1c4bec9144ef354c75237b7803",
+          "first_group_sample": 272484,
+          "end_group_sample": 272544,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              0,
+              0
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 254,
+                "type": "I",
+                "ns": 127,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "bdbf8d59a670500368215cfd722b55f01b2c7d1c4bec9144ef354c75237b7803",
+              "analog_first_group_instruction": 1659366468,
+              "analog_last_group_instruction": 1659578256,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1659578256,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 0,
+                  "last_relative_line_frame": 0,
+                  "first_instruction": 2128888826,
+                  "last_instruction": 2129133151
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 0,
+            "type": "I",
+            "ns": 0,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "428e85beed587e09865e102a11e1d1c9d574d7fa734a18057dc2ee8d7bcc1a9e",
+          "first_group_sample": 272538,
+          "end_group_sample": 272628,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              0,
+              1
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 0,
+                "type": "I",
+                "ns": 0,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "428e85beed587e09865e102a11e1d1c9d574d7fa734a18057dc2ee8d7bcc1a9e",
+              "analog_first_group_instruction": 1659578256,
+              "analog_last_group_instruction": 1659912156,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1659889205,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 0,
+                  "last_relative_line_frame": 1,
+                  "first_instruction": 2129133151,
+                  "last_instruction": 2129452930
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 2,
+            "type": "I",
+            "ns": 1,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "4f80dc86bc4fefd7347b45123dadea1d999a285c96f7ded654f21184fe348640",
+          "first_group_sample": 272622,
+          "end_group_sample": 272742,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              1,
+              2
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 2,
+                "type": "I",
+                "ns": 1,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "4f80dc86bc4fefd7347b45123dadea1d999a285c96f7ded654f21184fe348640",
+              "analog_first_group_instruction": 1659912156,
+              "analog_last_group_instruction": 1660364113,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1660364065,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 1,
+                  "last_relative_line_frame": 2,
+                  "first_instruction": 2129452930,
+                  "last_instruction": 2129941617
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 4,
+            "type": "I",
+            "ns": 2,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "b9b043c82e9224c70c80fb74d0b528991168a33606954cbfba3518b259b5def4",
+          "first_group_sample": 272736,
+          "end_group_sample": 272898,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              2,
+              3
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 4,
+                "type": "I",
+                "ns": 2,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "b9b043c82e9224c70c80fb74d0b528991168a33606954cbfba3518b259b5def4",
+              "analog_first_group_instruction": 1660364065,
+              "analog_last_group_instruction": 1660981733,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1660958777,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 2,
+                  "last_relative_line_frame": 3,
+                  "first_instruction": 2129920474,
+                  "last_instruction": 2130554344
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 6,
+            "type": "I",
+            "ns": 3,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "1bc18f34681493ab7fbf783c8c42a058f5464c9f95804884823d776e8f45189f",
+          "first_group_sample": 272892,
+          "end_group_sample": 273102,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              3,
+              4
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 6,
+                "type": "I",
+                "ns": 3,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "1bc18f34681493ab7fbf783c8c42a058f5464c9f95804884823d776e8f45189f",
+              "analog_first_group_instruction": 1660981733,
+              "analog_last_group_instruction": 1661791769,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1661791721,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 3,
+                  "last_relative_line_frame": 4,
+                  "first_instruction": 2130554344,
+                  "last_instruction": 2131407965
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 8,
+            "type": "I",
+            "ns": 4,
+            "nr": 57,
+            "pf": 0
+          },
+          "frame_sha256": "6304367e9d36dc2fa8d62412bc6a6d4ab07f4990c644739c954ed64352fdd3e6",
+          "first_group_sample": 273096,
+          "end_group_sample": 273162,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              4,
+              4
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 8,
+                "type": "I",
+                "ns": 4,
+                "nr": 57,
+                "pf": 0
+              },
+              "frame_sha256": "6304367e9d36dc2fa8d62412bc6a6d4ab07f4990c644739c954ed64352fdd3e6",
+              "analog_first_group_instruction": 1661791721,
+              "analog_last_group_instruction": 1662029997,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1662029997,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 4,
+                  "last_relative_line_frame": 4,
+                  "first_instruction": 2131386813,
+                  "last_instruction": 2131650601
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 10,
+            "type": "I",
+            "ns": 5,
+            "nr": 59,
+            "pf": 0
+          },
+          "frame_sha256": "2dc6d347d3e92add5570de831fb32e214e82df3cc98fedb9ee076c5481d18ee2",
+          "first_group_sample": 273162,
+          "end_group_sample": 273180,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              4,
+              4
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 10,
+                "type": "I",
+                "ns": 5,
+                "nr": 59,
+                "pf": 0
+              },
+              "frame_sha256": "2dc6d347d3e92add5570de831fb32e214e82df3cc98fedb9ee076c5481d18ee2",
+              "analog_first_group_instruction": 1662052960,
+              "analog_last_group_instruction": 1662102878,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1662102878,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658176636,
+                  "relative_to_request_dsp_instruction": 15761,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 4,
+                  "last_relative_line_frame": 4,
+                  "first_instruction": 2131650704,
+                  "last_instruction": 2131727376
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": "12ms",
+      "raw_capture": "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms",
+      "command": [
+        ".venv/bin/python",
+        "tools/probe_imodem_analog_pair.py",
+        "--wallclock",
+        "--traffic-seconds",
+        "90",
+        "--link-diagnostics",
+        "--analog-settings",
+        "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+        "--imodem-settings",
+        "S54=0S58=48&A3&B1Q0",
+        "--imodem-nvram",
+        "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+        "--instructions",
+        "3000000000",
+        "--analog-instructions",
+        "2000000000",
+        "--output",
+        "12ms",
+        "--trace-link-errors",
+        "--analog-tx-level",
+        "8",
+        "--analog-link-diagnostics",
+        "--analog-trace-link-errors",
+        "--analog-frame-source",
+        "dsp-xf",
+        "--clock-mode",
+        "coupled",
+        "--analog-trace-lapm",
+        "--trace-lapm",
+        "--analog-dsp-write-watch",
+        "006f",
+        "--trace-downstream-source"
+      ],
+      "environment": {
+        "COURIER_LINE_FRAME_MS": 20,
+        "COURIER_LINE_WINDOW": 1,
+        "COURIER_LAB_RATE_COMMAND_DELAY_MS": 12
+      },
+      "replay_bearer": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_promotion_bearer",
+        "12ms",
+        "--native-source"
+      ],
+      "replay_gate": [
+        ".venv/bin/python",
+        "-m",
+        "tools.analyze_rate_gate",
+        "12ms/analog-result.json",
+        "--output",
+        "12ms-gate.json"
+      ],
+      "exit_status": 0,
+      "record_gap_deciseconds": {
+        "analog": 12,
+        "imodem": 16
+      },
+      "diagnostic_errors": {
+        "analog": null,
+        "imodem": null
+      },
+      "native_request_count": 1,
+      "asic_ack_delivered": 1,
+      "hold_codec_frames": [
+        {
+          "actual": 115,
+          "target": 115
+        }
+      ],
+      "input_sha256": {
+        "result.json": "5bf077142a1a28223e72504cf665d5be7ab819c64c45418760a3fd9113a255d0",
+        "analog-result.json": "e905cd17c296341a9249e2bd86cf973d0fe8e871cf67b971d7f0844e556c19ef",
+        "imodem-tx.g711": "1aead0bcfa182b066aac940495ae8630f7dcd729fcf7dc13e4278fa10f2006ed",
+        "imodem-rx.g711": "3e870f1ca655e33ca6384d672377d518ff0a12775dff72ab9a5e1ffec7fbb237",
+        "analog-rx.wav": "1bd5b5be88102998ee1f209fa95f5c594c29266a3b517473b1fa954b11d06649",
+        "analog-tx.wav": "dcf3dee2c8ee5cacc1fe351c46a312927ece4149187b3be3c31a32b0138cba40",
+        "imodem-downstream-source.jsonl": "7717705e26968108d79e0ee84417d105c6b23ffe46fc0ddda5bd01feb94084cd",
+        "analog-stderr.log": "cc973f36455f41526f21394dfa645152220db773f0cce760fa099ba3f23884c8"
+      },
+      "rate_request_line_frame": 3030,
+      "line_frame_samples": 160,
+      "line_sample_window": [
+        480800,
+        536800
+      ],
+      "downstream": {
+        "source_sample_window": [
+          280401,
+          336401
+        ],
+        "destination_sample_window": [
+          480800,
+          536800
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 442204,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          480800,
+          536800
+        ],
+        "destination_sample_window": [
+          280640,
+          336640
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 542480,
+        "fixed_destination_offset_samples": -200160
+      },
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "analog_rx_gap": {
+        "seconds": 0.8,
+        "before": {
+          "relative_line_frame": 1,
+          "header_hex": "01b25e4c1700b0bb",
+          "type": "I",
+          "address": 1,
+          "ns": 89,
+          "nr": 47,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 41,
+          "header_hex": "01c2681ee76d0cf4",
+          "type": "I",
+          "address": 1,
+          "ns": 97,
+          "nr": 52,
+          "pf": 0
+        }
+      },
+      "startup_decode_source_window": [
+        272406,
+        285678
+      ],
+      "analog_pre_request_snapshots": 16,
+      "analog_pre_gate_capture_runs": 1,
+      "analog_pre_gate_unverified_snapshots": 0,
+      "analog_pre_gate_unsupported_rows": 0,
+      "upstream_ack_evidence": null,
+      "interpretation": "Exact fixed-offset comparisons between archived line recordings only; not verification of later delivery inside either DSP. Frame hashes include FCS; matching the resumption sequence alone does not match payload.",
+      "codec_sample_rate": 9600.0,
+      "clock_order": {
+        "request_line_frame": 3030,
+        "core_epoch": 3,
+        "request_clock": {
+          "lower": {
+            "cpu_instructions": 211350335,
+            "dsp_instructions": 1704674083,
+            "dsp_cycles": 2061472032,
+            "codec_primary_frames": 442571,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 211411007,
+            "dsp_instructions": 1705229554,
+            "dsp_cycles": 2062191602,
+            "codec_primary_frames": 442742,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "request_to_gate_close_seconds": {
+          "lower": 0,
+          "upper": 0.0178125
+        },
+        "valid_rx_definitely_between_request_and_close": [],
+        "rx_in_reopen_bracket": [],
+        "close_write": {
+          "address": 111,
+          "instruction": 1705180152,
+          "pc": 63457,
+          "value": 2279
+        },
+        "reopen_write": {
+          "address": 111,
+          "instruction": 1730282355,
+          "pc": 35996,
+          "value": 3279
+        },
+        "close_clock": {
+          "lower": {
+            "cpu_instructions": 211350335,
+            "dsp_instructions": 1704674083,
+            "dsp_cycles": 2061472032,
+            "codec_primary_frames": 442571,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 211411007,
+            "dsp_instructions": 1705229554,
+            "dsp_cycles": 2062191602,
+            "codec_primary_frames": 442742,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "reopen_clock": {
+          "lower": {
+            "cpu_instructions": 214075455,
+            "dsp_instructions": 1729884222,
+            "dsp_cycles": 2093791956,
+            "codec_primary_frames": 450266,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 214136127,
+            "dsp_instructions": 1730442228,
+            "dsp_cycles": 2094511525,
+            "codec_primary_frames": 450437,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "gate_closed_seconds": {
+          "lower": 0.78375,
+          "upper": 0.819375
+        },
+        "first_valid_rx_definitely_after_reopen": {
+          "line_frame": 3071,
+          "decoded": {
+            "address": 1,
+            "control": 194,
+            "nr": 52,
+            "ns": 97,
+            "pf": 0,
+            "type": "I"
+          },
+          "cpu_instructions": 214154047,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 214136127,
+              "dsp_instructions": 1730442228,
+              "dsp_cycles": 2094511525,
+              "codec_primary_frames": 450437,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 214196543,
+              "dsp_instructions": 1730989774,
+              "dsp_cycles": 2095228062,
+              "codec_primary_frames": 450608,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 0,
+            "upper": 0.035625
+          }
+        },
+        "first_I_definitely_after_reopen": {
+          "line_frame": 3071,
+          "decoded": {
+            "address": 1,
+            "control": 194,
+            "nr": 52,
+            "ns": 97,
+            "pf": 0,
+            "type": "I"
+          },
+          "cpu_instructions": 214154047,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 214136127,
+              "dsp_instructions": 1730442228,
+              "dsp_cycles": 2094511525,
+              "codec_primary_frames": 450437,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 214196543,
+              "dsp_instructions": 1730989774,
+              "dsp_cycles": 2095228062,
+              "codec_primary_frames": 450608,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 0,
+            "upper": 0.035625
+          }
+        }
+      },
+      "rej_recovery_evidence": {
+        "next_expected_ns": 90,
+        "analog_staged_rej": [
+          {
+            "relative_line_frame": 54,
+            "header_hex": "0109b4",
+            "decoded": {
+              "address": 1,
+              "control": 9,
+              "nr": 90,
+              "pf": 0,
+              "type": "REJ"
+            },
+            "frame_sha256": null
+          }
+        ],
+        "imodem_verified_rej_rx": [
+          {
+            "relative_line_frame": 58,
+            "header_hex": "0109b4a7b8",
+            "decoded": {
+              "address": 1,
+              "control": 9,
+              "nr": 90,
+              "pf": 0,
+              "type": "REJ"
+            },
+            "frame_sha256": "8a33f3022c1799e9872969720c41dd958e36b192cd13a36a7bf9a7e0ec9fe900"
+          }
+        ],
+        "analog_first_good_rx_for_ns": {
+          "relative_line_frame": 60,
+          "header_hex": "01b4685d0b003864",
+          "decoded": {
+            "address": 1,
+            "control": 180,
+            "nr": 52,
+            "ns": 90,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "6de78cf71d78b5168490417e4d38a67b07829ccd499b3c3806b059d06f085607"
+        },
+        "first_post_switch_verified_ack_for_expected_ns": {
+          "relative_line_frame": 21,
+          "decoded": {
+            "address": 3,
+            "control": 102,
+            "nr": 90,
+            "ns": 51,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "d065ab68f5dab36b0e66f823660d82529cfc65146970ffeba90d877009af5193",
+          "cpu_retired": 305939613,
+          "prior_retained_va": 88,
+          "va_writes_before_next_packet": [
+            {
+              "old": 88,
+              "new": 90,
+              "pc": 717006,
+              "retired": 305939968
+            }
+          ]
+        }
+      },
+      "exact_wire_i_frames_at_cpu_between_request_and_close": [],
+      "missing_and_resuming_sequence_wire_witnesses": [
+        {
+          "decoded": {
+            "address": 1,
+            "control": 180,
+            "type": "I",
+            "ns": 90,
+            "nr": 51,
+            "pf": 0
+          },
+          "frame_sha256": "36960a5eb9eb19452400c982e38ef570708c91b7dcaac24a106b738d4aa0f34a",
+          "first_group_sample": 284748,
+          "end_group_sample": 284772,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              2,
+              2
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 180,
+                "type": "I",
+                "ns": 90,
+                "nr": 51,
+                "pf": 0
+              },
+              "frame_sha256": "36960a5eb9eb19452400c982e38ef570708c91b7dcaac24a106b738d4aa0f34a",
+              "analog_first_group_instruction": 1707037851,
+              "analog_last_group_instruction": 1707110458,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1707110458,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 2,
+                  "last_relative_line_frame": 2,
+                  "first_instruction": 2178983313,
+                  "last_instruction": 2179062097
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 182,
+            "type": "I",
+            "ns": 91,
+            "nr": 51,
+            "pf": 0
+          },
+          "frame_sha256": "8aa10ff0114dea6edecad8ff296ab5c82ba0f9281d7552020da76486e9e95d27",
+          "first_group_sample": 284766,
+          "end_group_sample": 284808,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              2,
+              2
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 182,
+                "type": "I",
+                "ns": 91,
+                "nr": 51,
+                "pf": 0
+              },
+              "frame_sha256": "8aa10ff0114dea6edecad8ff296ab5c82ba0f9281d7552020da76486e9e95d27",
+              "analog_first_group_instruction": 1707110458,
+              "analog_last_group_instruction": 1707252499,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1707229546,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 2,
+                  "last_relative_line_frame": 2,
+                  "first_instruction": 2179062097,
+                  "last_instruction": 2179205336
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 184,
+            "type": "I",
+            "ns": 92,
+            "nr": 51,
+            "pf": 0
+          },
+          "frame_sha256": "e6335061b62aa99337a8995a58455c5817bb8a08ae9bb2e3c4de2aa53d068e6c",
+          "first_group_sample": 284802,
+          "end_group_sample": 284862,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              2,
+              2
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 184,
+                "type": "I",
+                "ns": 92,
+                "nr": 51,
+                "pf": 0
+              },
+              "frame_sha256": "e6335061b62aa99337a8995a58455c5817bb8a08ae9bb2e3c4de2aa53d068e6c",
+              "analog_first_group_instruction": 1707252499,
+              "analog_last_group_instruction": 1707467591,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1707467543,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 2,
+                  "last_relative_line_frame": 2,
+                  "first_instruction": 2179205336,
+                  "last_instruction": 2179449540
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 186,
+            "type": "I",
+            "ns": 93,
+            "nr": 51,
+            "pf": 0
+          },
+          "frame_sha256": "3f82ef833565eceb51e2cd7b0ab52d9264b09e4bdec2bed2849ee38bcdaf55b5",
+          "first_group_sample": 284856,
+          "end_group_sample": 284940,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              2,
+              3
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 186,
+                "type": "I",
+                "ns": 93,
+                "nr": 51,
+                "pf": 0
+              },
+              "frame_sha256": "3f82ef833565eceb51e2cd7b0ab52d9264b09e4bdec2bed2849ee38bcdaf55b5",
+              "analog_first_group_instruction": 1707467543,
+              "analog_last_group_instruction": 1707778460,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1707778412,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 2,
+                  "last_relative_line_frame": 3,
+                  "first_instruction": 2179428439,
+                  "last_instruction": 2179765327
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 188,
+            "type": "I",
+            "ns": 94,
+            "nr": 51,
+            "pf": 0
+          },
+          "frame_sha256": "063014526554432180a870be04586b4a60c73c468d12aa003ffbb965a46b5e7b",
+          "first_group_sample": 284940,
+          "end_group_sample": 285060,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              3,
+              4
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 188,
+                "type": "I",
+                "ns": 94,
+                "nr": 51,
+                "pf": 0
+              },
+              "frame_sha256": "063014526554432180a870be04586b4a60c73c468d12aa003ffbb965a46b5e7b",
+              "analog_first_group_instruction": 1707801539,
+              "analog_last_group_instruction": 1708254496,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1708254448,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 3,
+                  "last_relative_line_frame": 4,
+                  "first_instruction": 2179765429,
+                  "last_instruction": 2180254185
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 190,
+            "type": "I",
+            "ns": 95,
+            "nr": 51,
+            "pf": 0
+          },
+          "frame_sha256": "ab4c734ea83ba65e404f490465036d696bbd567563e2bb8e8f8adada54152527",
+          "first_group_sample": 285054,
+          "end_group_sample": 285216,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              3,
+              4
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 190,
+                "type": "I",
+                "ns": 95,
+                "nr": 51,
+                "pf": 0
+              },
+              "frame_sha256": "ab4c734ea83ba65e404f490465036d696bbd567563e2bb8e8f8adada54152527",
+              "analog_first_group_instruction": 1708254448,
+              "analog_last_group_instruction": 1708872917,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1708849786,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 3,
+                  "last_relative_line_frame": 4,
+                  "first_instruction": 2180229484,
+                  "last_instruction": 2180865400
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 192,
+            "type": "I",
+            "ns": 96,
+            "nr": 51,
+            "pf": 0
+          },
+          "frame_sha256": "c0e2c8f482d43552118b729cf4cbd13001d60c89d4b0aa7664d230908c6e5fd9",
+          "first_group_sample": 285210,
+          "end_group_sample": 285420,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              4,
+              6
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 192,
+                "type": "I",
+                "ns": 96,
+                "nr": 51,
+                "pf": 0
+              },
+              "frame_sha256": "c0e2c8f482d43552118b729cf4cbd13001d60c89d4b0aa7664d230908c6e5fd9",
+              "analog_first_group_instruction": 1708872917,
+              "analog_last_group_instruction": 1709684120,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1709684072,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1705180152,
+                  "relative_to_request_dsp_instruction": 389281,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 4,
+                  "last_relative_line_frame": 6,
+                  "first_instruction": 2180865400,
+                  "last_instruction": 2181747204
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": "48ms",
+      "raw_capture": "/tmp/courier-x2-mailbox-delay.GM3Smq/48ms",
+      "command": [
+        ".venv/bin/python",
+        "tools/probe_imodem_analog_pair.py",
+        "--wallclock",
+        "--traffic-seconds",
+        "90",
+        "--link-diagnostics",
+        "--analog-settings",
+        "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+        "--imodem-settings",
+        "S54=0S58=48&A3&B1Q0",
+        "--imodem-nvram",
+        "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+        "--instructions",
+        "3000000000",
+        "--analog-instructions",
+        "2000000000",
+        "--output",
+        "48ms",
+        "--trace-link-errors",
+        "--analog-tx-level",
+        "8",
+        "--analog-link-diagnostics",
+        "--analog-trace-link-errors",
+        "--analog-frame-source",
+        "dsp-xf",
+        "--clock-mode",
+        "coupled",
+        "--analog-trace-lapm",
+        "--trace-lapm",
+        "--analog-dsp-write-watch",
+        "006f",
+        "--trace-downstream-source"
+      ],
+      "environment": {
+        "COURIER_LINE_FRAME_MS": 20,
+        "COURIER_LINE_WINDOW": 1,
+        "COURIER_LAB_RATE_COMMAND_DELAY_MS": 48
+      },
+      "replay_bearer": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_promotion_bearer",
+        "48ms",
+        "--native-source"
+      ],
+      "replay_gate": [
+        ".venv/bin/python",
+        "-m",
+        "tools.analyze_rate_gate",
+        "48ms/analog-result.json",
+        "--output",
+        "48ms-gate.json"
+      ],
+      "exit_status": 0,
+      "record_gap_deciseconds": {
+        "analog": 12,
+        "imodem": 14
+      },
+      "diagnostic_errors": {
+        "analog": null,
+        "imodem": null
+      },
+      "native_request_count": 1,
+      "asic_ack_delivered": 1,
+      "hold_codec_frames": [
+        {
+          "actual": 461,
+          "target": 461
+        }
+      ],
+      "input_sha256": {
+        "result.json": "b0e9b8b3d360bbbd184795d9c040a977f78eac4984c193045fb18d7d218ab68a",
+        "analog-result.json": "c60e2e6bb1f60e85616f58f2a6fb77379fbf833d3f05b107e538850fb83e6070",
+        "imodem-tx.g711": "a70ddfd82ba8493300252d1be31c250acb69d76d904090643541c175c16a3acd",
+        "imodem-rx.g711": "80f2b732ca41bd7df6eca177248e7837dd2942ce5ad2ba251e0908769241868b",
+        "analog-rx.wav": "402b48acb1ecc0a4403e49e3a7847ef800a25f5b8b5ea0b1814fc9d632c7e144",
+        "analog-tx.wav": "783de32e8c48cadb1586792b513fffb6a6c0ab774be08244452635d1f7f023fb",
+        "imodem-downstream-source.jsonl": "365aa86a73ec8bf86c2f938271533d071ae029a7eb93b05c2f407cebc5a14e3c",
+        "analog-stderr.log": "ddd9e211cb0d8c27bb3a2a0f43cf2af52267e5f6127fc7a0b5819f7102953edf"
+      },
+      "rate_request_line_frame": 2468,
+      "line_frame_samples": 160,
+      "line_sample_window": [
+        390880,
+        446880
+      ],
+      "downstream": {
+        "source_sample_window": [
+          190481,
+          246481
+        ],
+        "destination_sample_window": [
+          390880,
+          446880
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 441484,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          390880,
+          446880
+        ],
+        "destination_sample_window": [
+          190720,
+          246720
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 541760,
+        "fixed_destination_offset_samples": -200160
+      },
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "analog_rx_gap": {
+        "seconds": 0.82,
+        "before": {
+          "relative_line_frame": 2,
+          "header_hex": "0136e8280b00ee6c",
+          "type": "I",
+          "address": 1,
+          "ns": 27,
+          "nr": 116,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 43,
+          "header_hex": "0146f4d248c25a11",
+          "type": "I",
+          "address": 1,
+          "ns": 35,
+          "nr": 122,
+          "pf": 0
+        }
+      },
+      "startup_decode_source_window": [
+        182484,
+        195756
+      ],
+      "analog_pre_request_snapshots": 16,
+      "analog_pre_gate_capture_runs": 1,
+      "analog_pre_gate_unverified_snapshots": 0,
+      "analog_pre_gate_unsupported_rows": 0,
+      "upstream_ack_evidence": null,
+      "interpretation": "Exact fixed-offset comparisons between archived line recordings only; not verification of later delivery inside either DSP. Frame hashes include FCS; matching the resumption sequence alone does not match payload.",
+      "codec_sample_rate": 9600.0,
+      "clock_order": {
+        "request_line_frame": 2468,
+        "core_epoch": 3,
+        "request_clock": {
+          "lower": {
+            "cpu_instructions": 173078847,
+            "dsp_instructions": 1354704296,
+            "dsp_cycles": 1607572185,
+            "codec_primary_frames": 334499,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 173139263,
+            "dsp_instructions": 1355255267,
+            "dsp_cycles": 1608288718,
+            "codec_primary_frames": 334670,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "request_to_gate_close_seconds": {
+          "lower": 0.035625,
+          "upper": 0.07125
+        },
+        "valid_rx_definitely_between_request_and_close": [
+          {
+            "line_frame": 2469,
+            "cpu_instructions": 173175359,
+            "decoded": {
+              "address": 1,
+              "control": 48,
+              "nr": 115,
+              "ns": 24,
+              "pf": 0,
+              "type": "I"
+            },
+            "frame_sha256": "f7208c52fa9be308dfe59805bf551945d5919c9504201cbb2c8f91f713a845c6"
+          },
+          {
+            "line_frame": 2469,
+            "cpu_instructions": 173233856,
+            "decoded": {
+              "address": 1,
+              "control": 50,
+              "nr": 115,
+              "ns": 25,
+              "pf": 0,
+              "type": "I"
+            },
+            "frame_sha256": "07bb168bcf9f5b12684c3e9f724cb8855d931a4f28a799c19a9f9590953c2386"
+          },
+          {
+            "line_frame": 2470,
+            "cpu_instructions": 173252016,
+            "decoded": {
+              "address": 1,
+              "control": 52,
+              "nr": 116,
+              "ns": 26,
+              "pf": 0,
+              "type": "I"
+            },
+            "frame_sha256": "ebb480d267974e11e19b0fc3d64854dad44ca3d61c0efe41f8b4c75fa1bf1a4c"
+          },
+          {
+            "line_frame": 2470,
+            "cpu_instructions": 173259440,
+            "decoded": {
+              "address": 1,
+              "control": 54,
+              "nr": 116,
+              "ns": 27,
+              "pf": 0,
+              "type": "I"
+            },
+            "frame_sha256": "396dd727e80449a274213340598b059b7760a1fd31a388fe24bf813d06ebfb8a"
+          }
+        ],
+        "rx_in_reopen_bracket": [
+          {
+            "line_frame": 2511,
+            "cpu_instructions": 176039808,
+            "decoded": {
+              "address": 1,
+              "control": 70,
+              "nr": 122,
+              "ns": 35,
+              "pf": 0,
+              "type": "I"
+            }
+          }
+        ],
+        "close_write": {
+          "address": 111,
+          "instruction": 1356549734,
+          "pc": 63457,
+          "value": 2279
+        },
+        "reopen_write": {
+          "address": 111,
+          "instruction": 1381615051,
+          "pc": 35996,
+          "value": 3279
+        },
+        "close_clock": {
+          "lower": {
+            "cpu_instructions": 173260351,
+            "dsp_instructions": 1356363721,
+            "dsp_cycles": 1609724823,
+            "codec_primary_frames": 335012,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 173321023,
+            "dsp_instructions": 1356926683,
+            "dsp_cycles": 1610444392,
+            "codec_primary_frames": 335183,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "reopen_clock": {
+          "lower": {
+            "cpu_instructions": 175985471,
+            "dsp_instructions": 1381576628,
+            "dsp_cycles": 1642044745,
+            "codec_primary_frames": 342707,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 176045887,
+            "dsp_instructions": 1382125398,
+            "dsp_cycles": 1642761291,
+            "codec_primary_frames": 342878,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "gate_closed_seconds": {
+          "lower": 0.78375,
+          "upper": 0.819375
+        },
+        "first_valid_rx_definitely_after_reopen": {
+          "line_frame": 2511,
+          "decoded": {
+            "address": 1,
+            "control": 72,
+            "nr": 122,
+            "ns": 36,
+            "pf": 0,
+            "type": "I"
+          },
+          "cpu_instructions": 176049408,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 176045887,
+              "dsp_instructions": 1382125398,
+              "dsp_cycles": 1642761291,
+              "codec_primary_frames": 342878,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 176106559,
+              "dsp_instructions": 1382675708,
+              "dsp_cycles": 1643480849,
+              "codec_primary_frames": 343049,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 0,
+            "upper": 0.035625
+          }
+        },
+        "first_I_definitely_after_reopen": {
+          "line_frame": 2511,
+          "decoded": {
+            "address": 1,
+            "control": 72,
+            "nr": 122,
+            "ns": 36,
+            "pf": 0,
+            "type": "I"
+          },
+          "cpu_instructions": 176049408,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 176045887,
+              "dsp_instructions": 1382125398,
+              "dsp_cycles": 1642761291,
+              "codec_primary_frames": 342878,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 176106559,
+              "dsp_instructions": 1382675708,
+              "dsp_cycles": 1643480849,
+              "codec_primary_frames": 343049,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 0,
+            "upper": 0.035625
+          }
+        }
+      },
+      "rej_recovery_evidence": {
+        "next_expected_ns": 28,
+        "analog_staged_rej": [
+          {
+            "relative_line_frame": 54,
+            "header_hex": "010938",
+            "decoded": {
+              "address": 1,
+              "control": 9,
+              "nr": 28,
+              "pf": 0,
+              "type": "REJ"
+            },
+            "frame_sha256": null
+          }
+        ],
+        "imodem_verified_rej_rx": [
+          {
+            "relative_line_frame": 59,
+            "header_hex": "010938c3f6",
+            "decoded": {
+              "address": 1,
+              "control": 9,
+              "nr": 28,
+              "pf": 0,
+              "type": "REJ"
+            },
+            "frame_sha256": "c30a3ea1e0541c1ea5e85ed979bd6af798055afca264548cc3283beba7bba315"
+          }
+        ],
+        "analog_first_good_rx_for_ns": {
+          "relative_line_frame": 61,
+          "header_hex": "0138f47e0900493f",
+          "decoded": {
+            "address": 1,
+            "control": 56,
+            "nr": 122,
+            "ns": 28,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "b758a9f14391dbd04004fb159c5ec6826fc146fb24d941728fb4392d9d6ef3ce"
+        },
+        "first_post_switch_verified_ack_for_expected_ns": {
+          "relative_line_frame": 22,
+          "decoded": {
+            "address": 3,
+            "control": 242,
+            "nr": 28,
+            "ns": 121,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "d917e55e0b9e168d2f1f343adc9b61318d4e0952a676d17c4dd12aaa44bfd5c1",
+          "cpu_retired": 249889897,
+          "prior_retained_va": 24,
+          "va_writes_before_next_packet": [
+            {
+              "old": 24,
+              "new": 28,
+              "pc": 717006,
+              "retired": 249890168
+            }
+          ]
+        }
+      },
+      "exact_wire_i_frames_at_cpu_between_request_and_close": [
+        {
+          "decoded": {
+            "address": 1,
+            "control": 48,
+            "type": "I",
+            "ns": 24,
+            "nr": 115,
+            "pf": 0
+          },
+          "frame_sha256": "f7208c52fa9be308dfe59805bf551945d5919c9504201cbb2c8f91f713a845c6",
+          "first_group_sample": 194172,
+          "end_group_sample": 194322,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              -3,
+              -2
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [
+            1
+          ],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 50,
+            "type": "I",
+            "ns": 25,
+            "nr": 115,
+            "pf": 0
+          },
+          "frame_sha256": "07bb168bcf9f5b12684c3e9f724cb8855d931a4f28a799c19a9f9590953c2386",
+          "first_group_sample": 194316,
+          "end_group_sample": 194460,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              -2,
+              -1
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [
+            1
+          ],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 52,
+            "type": "I",
+            "ns": 26,
+            "nr": 116,
+            "pf": 0
+          },
+          "frame_sha256": "ebb480d267974e11e19b0fc3d64854dad44ca3d61c0efe41f8b4c75fa1bf1a4c",
+          "first_group_sample": 194460,
+          "end_group_sample": 194502,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              -1,
+              0
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [
+            2
+          ],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 54,
+            "type": "I",
+            "ns": 27,
+            "nr": 116,
+            "pf": 0
+          },
+          "frame_sha256": "396dd727e80449a274213340598b059b7760a1fd31a388fe24bf813d06ebfb8a",
+          "first_group_sample": 194496,
+          "end_group_sample": 194520,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              0,
+              0
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [
+            2
+          ],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1
+        }
+      ],
+      "missing_and_resuming_sequence_wire_witnesses": [
+        {
+          "decoded": {
+            "address": 1,
+            "control": 56,
+            "type": "I",
+            "ns": 28,
+            "nr": 116,
+            "pf": 0
+          },
+          "frame_sha256": "bbc0bc527d5ecac9069d5f227bd3aaf572f00a4c28c3f3dbb32df70e39a6dad6",
+          "first_group_sample": 194976,
+          "end_group_sample": 195000,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              2,
+              3
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 56,
+                "type": "I",
+                "ns": 28,
+                "nr": 116,
+                "pf": 0
+              },
+              "frame_sha256": "bbc0bc527d5ecac9069d5f227bd3aaf572f00a4c28c3f3dbb32df70e39a6dad6",
+              "analog_first_group_instruction": 1358179942,
+              "analog_last_group_instruction": 1358252871,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1358252823,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 2,
+                  "last_relative_line_frame": 3,
+                  "first_instruction": 1812508100,
+                  "last_instruction": 1812601105
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 58,
+            "type": "I",
+            "ns": 29,
+            "nr": 116,
+            "pf": 0
+          },
+          "frame_sha256": "b1e5c880141ea6c8d9b196dd48284036742139e3496327e18b417dce5ae7c245",
+          "first_group_sample": 194994,
+          "end_group_sample": 195036,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              3,
+              3
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 58,
+                "type": "I",
+                "ns": 29,
+                "nr": 116,
+                "pf": 0
+              },
+              "frame_sha256": "b1e5c880141ea6c8d9b196dd48284036742139e3496327e18b417dce5ae7c245",
+              "analog_first_group_instruction": 1358252823,
+              "analog_last_group_instruction": 1358394907,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1358371838,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 3,
+                  "last_relative_line_frame": 3,
+                  "first_instruction": 1812576387,
+                  "last_instruction": 1812724076
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 60,
+            "type": "I",
+            "ns": 30,
+            "nr": 116,
+            "pf": 0
+          },
+          "frame_sha256": "2fcefcb8ab70e38878b146dd9f0581aa3ffdaef815a233dc9656f1361fc5dfa8",
+          "first_group_sample": 195030,
+          "end_group_sample": 195090,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              3,
+              3
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 60,
+                "type": "I",
+                "ns": 30,
+                "nr": 116,
+                "pf": 0
+              },
+              "frame_sha256": "2fcefcb8ab70e38878b146dd9f0581aa3ffdaef815a233dc9656f1361fc5dfa8",
+              "analog_first_group_instruction": 1358394907,
+              "analog_last_group_instruction": 1358609511,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1358609463,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 3,
+                  "last_relative_line_frame": 3,
+                  "first_instruction": 1812724076,
+                  "last_instruction": 1812968365
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 62,
+            "type": "I",
+            "ns": 31,
+            "nr": 117,
+            "pf": 0
+          },
+          "frame_sha256": "9f2bd3606624f33cca825d1666a7eef831974c925cc291032627343c0c1e9b60",
+          "first_group_sample": 195084,
+          "end_group_sample": 195174,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              3,
+              4
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 62,
+                "type": "I",
+                "ns": 31,
+                "nr": 117,
+                "pf": 0
+              },
+              "frame_sha256": "9f2bd3606624f33cca825d1666a7eef831974c925cc291032627343c0c1e9b60",
+              "analog_first_group_instruction": 1358609463,
+              "analog_last_group_instruction": 1358939709,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1358916538,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 3,
+                  "last_relative_line_frame": 4,
+                  "first_instruction": 1812943545,
+                  "last_instruction": 1813285657
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 64,
+            "type": "I",
+            "ns": 32,
+            "nr": 120,
+            "pf": 0
+          },
+          "frame_sha256": "2c64563b1e86f4c41bb9b612d1fc3fd40e5c9fe0ff649bff93dc0bbb6c8f5cd8",
+          "first_group_sample": 195168,
+          "end_group_sample": 195288,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              4,
+              4
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 64,
+                "type": "I",
+                "ns": 32,
+                "nr": 120,
+                "pf": 0
+              },
+              "frame_sha256": "2c64563b1e86f4c41bb9b612d1fc3fd40e5c9fe0ff649bff93dc0bbb6c8f5cd8",
+              "analog_first_group_instruction": 1358939709,
+              "analog_last_group_instruction": 1359392099,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1359392099,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 4,
+                  "last_relative_line_frame": 4,
+                  "first_instruction": 1813285657,
+                  "last_instruction": 1813751888
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 66,
+            "type": "I",
+            "ns": 33,
+            "nr": 121,
+            "pf": 0
+          },
+          "frame_sha256": "516e746af48fe3f4a98b7679205ec2f6171cccfb6ab867fe01c2fb3bf0bca6bf",
+          "first_group_sample": 195282,
+          "end_group_sample": 195432,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              4,
+              5
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 66,
+                "type": "I",
+                "ns": 33,
+                "nr": 121,
+                "pf": 0
+              },
+              "frame_sha256": "516e746af48fe3f4a98b7679205ec2f6171cccfb6ab867fe01c2fb3bf0bca6bf",
+              "analog_first_group_instruction": 1359392147,
+              "analog_last_group_instruction": 1359963496,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1359940701,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 4,
+                  "last_relative_line_frame": 5,
+                  "first_instruction": 1813774258,
+                  "last_instruction": 1814341949
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 68,
+            "type": "I",
+            "ns": 34,
+            "nr": 121,
+            "pf": 0
+          },
+          "frame_sha256": "cb180e3fef401faf34cf057bc749a72f0629752d08c1ca33ea697ab5381a618a",
+          "first_group_sample": 195426,
+          "end_group_sample": 195576,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              5,
+              6
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 68,
+                "type": "I",
+                "ns": 34,
+                "nr": 121,
+                "pf": 0
+              },
+              "frame_sha256": "cb180e3fef401faf34cf057bc749a72f0629752d08c1ca33ea697ab5381a618a",
+              "analog_first_group_instruction": 1359963496,
+              "analog_last_group_instruction": 1360535095,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1360512050,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1356549734,
+                  "relative_to_request_dsp_instruction": 1506900,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 5,
+                  "last_relative_line_frame": 6,
+                  "first_instruction": 1814341949,
+                  "last_instruction": 1814928188
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": "12ms-upstream-repeat",
+      "raw_capture": "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-upstream-repeat",
+      "command": [
+        ".venv/bin/python",
+        "tools/probe_imodem_analog_pair.py",
+        "--wallclock",
+        "--traffic-seconds",
+        "90",
+        "--link-diagnostics",
+        "--analog-settings",
+        "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+        "--imodem-settings",
+        "S54=0S58=48&A3&B1Q0",
+        "--imodem-nvram",
+        "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+        "--instructions",
+        "3000000000",
+        "--analog-instructions",
+        "2000000000",
+        "--output",
+        "12ms-upstream-repeat",
+        "--trace-link-errors",
+        "--analog-tx-level",
+        "8",
+        "--analog-link-diagnostics",
+        "--analog-trace-link-errors",
+        "--analog-frame-source",
+        "dsp-xf",
+        "--clock-mode",
+        "coupled",
+        "--analog-trace-lapm",
+        "--trace-lapm",
+        "--analog-dsp-write-watch",
+        "006f",
+        "--trace-upstream-gate"
+      ],
+      "environment": {
+        "COURIER_LINE_FRAME_MS": 20,
+        "COURIER_LINE_WINDOW": 1,
+        "COURIER_LAB_RATE_COMMAND_DELAY_MS": 12
+      },
+      "replay_bearer": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_promotion_bearer",
+        "12ms-upstream-repeat",
+        "--upstream-gate"
+      ],
+      "replay_gate": [
+        ".venv/bin/python",
+        "-m",
+        "tools.analyze_rate_gate",
+        "12ms-upstream-repeat/analog-result.json",
+        "--output",
+        "12ms-upstream-repeat-gate.json"
+      ],
+      "exit_status": 0,
+      "record_gap_deciseconds": {
+        "analog": 40,
+        "imodem": 34
+      },
+      "diagnostic_errors": {
+        "analog": null,
+        "imodem": null
+      },
+      "native_request_count": 1,
+      "asic_ack_delivered": 1,
+      "hold_codec_frames": [
+        {
+          "actual": 115,
+          "target": 115
+        }
+      ],
+      "input_sha256": {
+        "result.json": "6173c1a4064535ddf65a058b288a21632eb43f6c0b2d39d1d52beee3f6597136",
+        "analog-result.json": "19d2e4cb56f36dedcf1ce20d00e11d8e5c9c171775566abfc5311ddb66e1da29",
+        "imodem-tx.g711": "4501eac0bf6c210826e32dfebf9d3a8d0a9c14090c01f304b559a01fe549fdb9",
+        "imodem-rx.g711": "a28b0e2cc45b8b252db1bd73fc0ec147da01832f98cdf9418eab8fcc35eb8beb",
+        "analog-rx.wav": "971b482b125598b831e8369c5d83ed979934f621187bfa2d2fdfdaa05302319a",
+        "analog-tx.wav": "6b22de83fae6e67e46c7a396985256d7cef964379c41b11f829909d65481068d",
+        "imodem-upstream-gate.jsonl": "2de53cd3bfce9bfca3d41ac45950030ca64d24e306766c11400e7b1fe005a8c4",
+        "analog-stderr.log": "cc973f36455f41526f21394dfa645152220db773f0cce760fa099ba3f23884c8"
+      },
+      "rate_request_line_frame": 2993,
+      "line_frame_samples": 160,
+      "line_sample_window": [
+        474880,
+        530880
+      ],
+      "downstream": {
+        "source_sample_window": [
+          274481,
+          330481
+        ],
+        "destination_sample_window": [
+          474880,
+          530880
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 443164,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          474880,
+          530880
+        ],
+        "destination_sample_window": [
+          274720,
+          330720
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 543440,
+        "fixed_destination_offset_samples": -200160
+      },
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "analog_rx_gap": {
+        "seconds": 3.86,
+        "before": {
+          "relative_line_frame": 0,
+          "header_hex": "0148d41f92f8ff41",
+          "type": "I",
+          "address": 1,
+          "ns": 36,
+          "nr": 106,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 193,
+          "header_hex": "014ab0cda4ba0cda",
+          "type": "I",
+          "address": 1,
+          "ns": 37,
+          "nr": 88,
+          "pf": 0
+        }
+      },
+      "startup_decode_source_window": [
+        266484,
+        279756
+      ],
+      "analog_pre_request_snapshots": 16,
+      "analog_pre_gate_capture_runs": 1,
+      "analog_pre_gate_unverified_snapshots": 0,
+      "analog_pre_gate_unsupported_rows": 0,
+      "upstream_ack_evidence": {
+        "nr": 37,
+        "expected_rr_p0_with_fcs_hex": "01014a9668",
+        "analog_staged_relative_frames": [
+          0
+        ],
+        "valid_exact_native_rr_p0_ranges": [
+          [
+            4,
+            4
+          ],
+          [
+            275,
+            275
+          ]
+        ],
+        "malformed_prefix_observations": [],
+        "valid_peer_rr_p1_same_nr_ranges": [
+          [
+            132,
+            132
+          ],
+          [
+            139,
+            139
+          ]
+        ],
+        "capture_gaps": 0,
+        "near_request_exact_cpu_matches": [
+          {
+            "relative_line_frame": 4,
+            "cpu_retired": 300528290,
+            "frame_sha256": "b2a2878890a30e3b563b6f959f32d8631dedcff9fce22d53764924f6fc283aa0",
+            "va_writes_before_next_packet": [
+              {
+                "old": 36,
+                "new": 37,
+                "retired": 300528666,
+                "pc": 717006
+              }
+            ]
+          }
+        ]
+      },
+      "interpretation": "Exact fixed-offset comparisons between archived line recordings only; not verification of later delivery inside either DSP. Frame hashes include FCS; matching the resumption sequence alone does not match payload.",
+      "codec_sample_rate": 9600.0,
+      "clock_order": {
+        "request_line_frame": 2993,
+        "core_epoch": 3,
+        "request_clock": {
+          "lower": {
+            "cpu_instructions": 208806975,
+            "dsp_instructions": 1681417159,
+            "dsp_cycles": 2031307783,
+            "codec_primary_frames": 435389,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 208867711,
+            "dsp_instructions": 1681972775,
+            "dsp_cycles": 2032027353,
+            "codec_primary_frames": 435560,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "request_to_gate_close_seconds": {
+          "lower": 0,
+          "upper": 0.0178125
+        },
+        "valid_rx_definitely_between_request_and_close": [],
+        "rx_in_reopen_bracket": [],
+        "close_write": {
+          "address": 111,
+          "instruction": 1681863807,
+          "pc": 63457,
+          "value": 2279
+        },
+        "reopen_write": {
+          "address": 111,
+          "instruction": 1706968682,
+          "pc": 35996,
+          "value": 3279
+        },
+        "close_clock": {
+          "lower": {
+            "cpu_instructions": 208806975,
+            "dsp_instructions": 1681417159,
+            "dsp_cycles": 2031307783,
+            "codec_primary_frames": 435389,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 208867711,
+            "dsp_instructions": 1681972775,
+            "dsp_cycles": 2032027353,
+            "codec_primary_frames": 435560,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "reopen_clock": {
+          "lower": {
+            "cpu_instructions": 211532095,
+            "dsp_instructions": 1706629667,
+            "dsp_cycles": 2063627706,
+            "codec_primary_frames": 443084,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 211592767,
+            "dsp_instructions": 1707186238,
+            "dsp_cycles": 2064347279,
+            "codec_primary_frames": 443255,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "gate_closed_seconds": {
+          "lower": 0.78375,
+          "upper": 0.819375
+        },
+        "first_valid_rx_definitely_after_reopen": {
+          "line_frame": 3128,
+          "decoded": {
+            "address": 3,
+            "control": 1,
+            "nr": 121,
+            "pf": 1,
+            "type": "RR"
+          },
+          "cpu_instructions": 217991616,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 217951103,
+              "dsp_instructions": 1764797761,
+              "dsp_cycles": 2139756384,
+              "codec_primary_frames": 461210,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 218011711,
+              "dsp_instructions": 1765347414,
+              "dsp_cycles": 2140475952,
+              "codec_primary_frames": 461381,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 1.8703125,
+            "upper": 1.9059375
+          }
+        },
+        "first_I_definitely_after_reopen": {
+          "line_frame": 3186,
+          "decoded": {
+            "address": 1,
+            "control": 74,
+            "nr": 88,
+            "ns": 37,
+            "pf": 0,
+            "type": "I"
+          },
+          "cpu_instructions": 221977728,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 221947711,
+              "dsp_instructions": 1800945531,
+              "dsp_cycles": 2187156912,
+              "codec_primary_frames": 472496,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 222008383,
+              "dsp_instructions": 1801494650,
+              "dsp_cycles": 2187876482,
+              "codec_primary_frames": 472667,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 3.0459375,
+            "upper": 3.0815625
+          }
+        }
+      },
+      "rej_recovery_evidence": {
+        "next_expected_ns": 37,
+        "analog_staged_rej": [],
+        "imodem_verified_rej_rx": [],
+        "analog_first_good_rx_for_ns": {
+          "relative_line_frame": 193,
+          "header_hex": "014ab0cda4ba0cda",
+          "decoded": {
+            "address": 1,
+            "control": 74,
+            "nr": 88,
+            "ns": 37,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "253f199917ef53e86be376ee71b71cf46c462146cc0688c565c4a129e37ffcb1"
+        }
+      },
+      "exact_wire_i_frames_at_cpu_between_request_and_close": [],
+      "missing_and_resuming_sequence_wire_witnesses": [
+        {
+          "decoded": {
+            "address": 1,
+            "control": 74,
+            "type": "I",
+            "ns": 37,
+            "nr": 107,
+            "pf": 0
+          },
+          "frame_sha256": "e5ab1b3acb16327896f75ac8155af038ea069f785c0860e343aa226f4b179d23",
+          "first_group_sample": 278160,
+          "end_group_sample": 278370,
+          "native_source_exact_relative_frame_ranges": null,
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": true,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 74,
+                "type": "I",
+                "ns": 37,
+                "nr": 107,
+                "pf": 0
+              },
+              "frame_sha256": "e5ab1b3acb16327896f75ac8155af038ea069f785c0860e343aa226f4b179d23",
+              "analog_first_group_instruction": 1681396843,
+              "analog_last_group_instruction": 1682195298,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1005270639,
+                  "relative_to_request_dsp_instruction": -676204496,
+                  "pc_observed": 35996,
+                  "word": 3791,
+                  "receive_enabled": true
+                },
+                "retained_writes_during_frame": [
+                  {
+                    "instruction": 1681863806,
+                    "relative_to_request_dsp_instruction": 388671,
+                    "pc_observed": 63455,
+                    "word": 3823,
+                    "receive_enabled": true
+                  },
+                  {
+                    "instruction": 1681863807,
+                    "relative_to_request_dsp_instruction": 388672,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  }
+                ]
+              },
+              "analog_closing_flag_first_group_instruction": 1682195250,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1681863807,
+                  "relative_to_request_dsp_instruction": 388672,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": null,
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 76,
+            "type": "I",
+            "ns": 38,
+            "nr": 116,
+            "pf": 0
+          },
+          "frame_sha256": "5116e4d47da1b8dbc8e07db25fbc043eae1143b27dbe972b682f583e60b9cb78",
+          "first_group_sample": 278364,
+          "end_group_sample": 278430,
+          "native_source_exact_relative_frame_ranges": null,
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 76,
+                "type": "I",
+                "ns": 38,
+                "nr": 116,
+                "pf": 0
+              },
+              "frame_sha256": "5116e4d47da1b8dbc8e07db25fbc043eae1143b27dbe972b682f583e60b9cb78",
+              "analog_first_group_instruction": 1682195250,
+              "analog_last_group_instruction": 1682433630,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1681863807,
+                  "relative_to_request_dsp_instruction": 388672,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1682433582,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1681863807,
+                  "relative_to_request_dsp_instruction": 388672,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": null,
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 78,
+            "type": "I",
+            "ns": 39,
+            "nr": 119,
+            "pf": 0
+          },
+          "frame_sha256": "d4b621b6ce166614821783dfce60356735630cae7180ca59e6e8095b5f70e327",
+          "first_group_sample": 278424,
+          "end_group_sample": 278448,
+          "native_source_exact_relative_frame_ranges": null,
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 78,
+                "type": "I",
+                "ns": 39,
+                "nr": 119,
+                "pf": 0
+              },
+              "frame_sha256": "d4b621b6ce166614821783dfce60356735630cae7180ca59e6e8095b5f70e327",
+              "analog_first_group_instruction": 1682433582,
+              "analog_last_group_instruction": 1682502887,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1681863807,
+                  "relative_to_request_dsp_instruction": 388672,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1682502839,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1681863807,
+                  "relative_to_request_dsp_instruction": 388672,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": null,
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "run": "12ms-lapm-only",
+      "raw_capture": "/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-lapm-only",
+      "command": [
+        ".venv/bin/python",
+        "tools/probe_imodem_analog_pair.py",
+        "--wallclock",
+        "--traffic-seconds",
+        "90",
+        "--link-diagnostics",
+        "--analog-settings",
+        "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+        "--imodem-settings",
+        "S54=0S58=48&A3&B1Q0",
+        "--imodem-nvram",
+        "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+        "--instructions",
+        "3000000000",
+        "--analog-instructions",
+        "2000000000",
+        "--output",
+        "12ms-lapm-only",
+        "--trace-link-errors",
+        "--analog-tx-level",
+        "8",
+        "--analog-link-diagnostics",
+        "--analog-trace-link-errors",
+        "--analog-frame-source",
+        "dsp-xf",
+        "--clock-mode",
+        "coupled",
+        "--analog-trace-lapm",
+        "--trace-lapm",
+        "--analog-dsp-write-watch",
+        "006f",
+        "--trace-downstream-source",
+        "--no-data-compression"
+      ],
+      "environment": {
+        "COURIER_LINE_FRAME_MS": 20,
+        "COURIER_LINE_WINDOW": 1,
+        "COURIER_LAB_RATE_COMMAND_DELAY_MS": 12
+      },
+      "replay_bearer": [
+        ".venv/bin/python",
+        "-m",
+        "tools.audit_x2_promotion_bearer",
+        "12ms-lapm-only",
+        "--native-source"
+      ],
+      "replay_gate": [
+        ".venv/bin/python",
+        "-m",
+        "tools.analyze_rate_gate",
+        "12ms-lapm-only/analog-result.json",
+        "--output",
+        "12ms-lapm-only-gate.json"
+      ],
+      "exit_status": 0,
+      "record_gap_deciseconds": {
+        "analog": 40,
+        "imodem": 12
+      },
+      "diagnostic_errors": {
+        "analog": null,
+        "imodem": null
+      },
+      "native_request_count": 1,
+      "asic_ack_delivered": 1,
+      "hold_codec_frames": [
+        {
+          "actual": 115,
+          "target": 115
+        }
+      ],
+      "input_sha256": {
+        "result.json": "14478cfcf589c88aebfea35b516aa82c00e2dc4bc42b95d63a701c30dd7f9ed8",
+        "analog-result.json": "c935c769a08fdd4660ae4432ab73a759732c2666341efe939fe197a2af6f4af0",
+        "imodem-tx.g711": "1447386cb3ca79a42d5a46a7e1e1a465ec2502b8f60295119fec50ba6fa6d65c",
+        "imodem-rx.g711": "8f8cc59b3bd5e9f8bfaa83f850e8b71d0f0ef994e628b15d49280b9a0022894a",
+        "analog-rx.wav": "e99742d7eedd7df8e1c58639edd788d88438771855469d69ee38874df89f46e1",
+        "analog-tx.wav": "1192765bd0c4732e8718bc4cc6c0f15e10626dbc8f96040b069512fe1ef06b1e",
+        "imodem-downstream-source.jsonl": "0fc09d35ac1b833d981ed9c4fec8ee041466fa600d1d50a29d3add229d7183a5",
+        "analog-stderr.log": "cc973f36455f41526f21394dfa645152220db773f0cce760fa099ba3f23884c8"
+      },
+      "rate_request_line_frame": 2955,
+      "line_frame_samples": 160,
+      "line_sample_window": [
+        468800,
+        524800
+      ],
+      "downstream": {
+        "source_sample_window": [
+          268401,
+          324401
+        ],
+        "destination_sample_window": [
+          468800,
+          524800
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 442038,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          468800,
+          524800
+        ],
+        "destination_sample_window": [
+          268640,
+          324640
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 542240,
+        "fixed_destination_offset_samples": -200160
+      },
+      "traffic_verified": true,
+      "diagnostics_verified": true,
+      "analog_rx_gap": {
+        "seconds": 3.92,
+        "before": {
+          "relative_line_frame": 0,
+          "header_hex": "01ea1e3762353937",
+          "type": "I",
+          "address": 1,
+          "ns": 117,
+          "nr": 15,
+          "pf": 0
+        },
+        "after": {
+          "relative_line_frame": 196,
+          "header_hex": "01ecf43332393131",
+          "type": "I",
+          "address": 1,
+          "ns": 118,
+          "nr": 122,
+          "pf": 0
+        }
+      },
+      "startup_decode_source_window": [
+        260406,
+        273678
+      ],
+      "analog_pre_request_snapshots": 16,
+      "analog_pre_gate_capture_runs": 1,
+      "analog_pre_gate_unverified_snapshots": 0,
+      "analog_pre_gate_unsupported_rows": 0,
+      "upstream_ack_evidence": null,
+      "interpretation": "Exact fixed-offset comparisons between archived line recordings only; not verification of later delivery inside either DSP. Frame hashes include FCS; matching the resumption sequence alone does not match payload.",
+      "codec_sample_rate": 9600.0,
+      "clock_order": {
+        "request_line_frame": 2955,
+        "core_epoch": 3,
+        "request_clock": {
+          "lower": {
+            "cpu_instructions": 206263615,
+            "dsp_instructions": 1657945298,
+            "dsp_cycles": 2001143533,
+            "codec_primary_frames": 428207,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 206324287,
+            "dsp_instructions": 1658502315,
+            "dsp_cycles": 2001863103,
+            "codec_primary_frames": 428378,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "request_to_gate_close_seconds": {
+          "lower": 0,
+          "upper": 0.0178125
+        },
+        "valid_rx_definitely_between_request_and_close": [],
+        "rx_in_reopen_bracket": [
+          {
+            "line_frame": 2996,
+            "cpu_instructions": 209035648,
+            "decoded": {
+              "address": 3,
+              "control": 1,
+              "nr": 18,
+              "pf": 0,
+              "type": "RR"
+            }
+          }
+        ],
+        "close_write": {
+          "address": 111,
+          "instruction": 1658333763,
+          "pc": 63457,
+          "value": 2279
+        },
+        "reopen_write": {
+          "address": 111,
+          "instruction": 1683434691,
+          "pc": 35996,
+          "value": 3279
+        },
+        "close_clock": {
+          "lower": {
+            "cpu_instructions": 206263615,
+            "dsp_instructions": 1657945298,
+            "dsp_cycles": 2001143533,
+            "codec_primary_frames": 428207,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 206324287,
+            "dsp_instructions": 1658502315,
+            "dsp_cycles": 2001863103,
+            "codec_primary_frames": 428378,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "reopen_clock": {
+          "lower": {
+            "cpu_instructions": 208988735,
+            "dsp_instructions": 1683154718,
+            "dsp_cycles": 2033463456,
+            "codec_primary_frames": 435902,
+            "epoch": 3,
+            "codec_period": 4200
+          },
+          "upper": {
+            "cpu_instructions": 209049407,
+            "dsp_instructions": 1683710405,
+            "dsp_cycles": 2034183026,
+            "codec_primary_frames": 436073,
+            "epoch": 3,
+            "codec_period": 4200
+          }
+        },
+        "gate_closed_seconds": {
+          "lower": 0.78375,
+          "upper": 0.819375
+        },
+        "first_valid_rx_definitely_after_reopen": {
+          "line_frame": 3017,
+          "decoded": {
+            "address": 3,
+            "control": 1,
+            "nr": 19,
+            "pf": 0,
+            "type": "RR"
+          },
+          "cpu_instructions": 210438016,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 210381631,
+              "dsp_instructions": 1695757655,
+              "dsp_cycles": 2049983204,
+              "codec_primary_frames": 439835,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 210442047,
+              "dsp_instructions": 1696305486,
+              "dsp_cycles": 2050699737,
+              "codec_primary_frames": 440006,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 0.391875,
+            "upper": 0.4275
+          }
+        },
+        "first_I_definitely_after_reopen": {
+          "line_frame": 3151,
+          "decoded": {
+            "address": 1,
+            "control": 236,
+            "nr": 122,
+            "ns": 118,
+            "pf": 0,
+            "type": "I"
+          },
+          "cpu_instructions": 219596863,
+          "clock": {
+            "lower": {
+              "cpu_instructions": 219586111,
+              "dsp_instructions": 1778989859,
+              "dsp_cycles": 2159148343,
+              "codec_primary_frames": 465827,
+              "epoch": 3,
+              "codec_period": 4200
+            },
+            "upper": {
+              "cpu_instructions": 219646783,
+              "dsp_instructions": 1779539984,
+              "dsp_cycles": 2159867906,
+              "codec_primary_frames": 465998,
+              "epoch": 3,
+              "codec_period": 4200
+            }
+          },
+          "seconds_after_reopen": {
+            "lower": 3.099375,
+            "upper": 3.135
+          }
+        }
+      },
+      "rej_recovery_evidence": {
+        "next_expected_ns": 118,
+        "analog_staged_rej": [],
+        "imodem_verified_rej_rx": [],
+        "analog_first_good_rx_for_ns": {
+          "relative_line_frame": 196,
+          "header_hex": "01ecf43332393131",
+          "decoded": {
+            "address": 1,
+            "control": 236,
+            "nr": 122,
+            "ns": 118,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "71c3a47d1bcbe8b5ba9ea7b93c985ea1e7611016121371e2d9a87dda7b4bf357"
+        },
+        "first_post_switch_verified_ack_for_expected_ns": {
+          "relative_line_frame": 21,
+          "decoded": {
+            "address": 3,
+            "control": 34,
+            "nr": 118,
+            "ns": 17,
+            "pf": 0,
+            "type": "I"
+          },
+          "frame_sha256": "3f9d99f23313c9cc8cc6b9dbb1cfe55a94ad479150e5892abc2bff24f9c824e7",
+          "cpu_retired": 298462981,
+          "prior_retained_va": 118,
+          "va_writes_before_next_packet": []
+        }
+      },
+      "exact_wire_i_frames_at_cpu_between_request_and_close": [],
+      "missing_and_resuming_sequence_wire_witnesses": [
+        {
+          "decoded": {
+            "address": 1,
+            "control": 236,
+            "type": "I",
+            "ns": 118,
+            "nr": 15,
+            "pf": 0
+          },
+          "frame_sha256": "d87fbf33e16929107fec669711b7c25e3eaf8b60dfb57e05d62d2053eca93b8f",
+          "first_group_sample": 272148,
+          "end_group_sample": 272352,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              -2,
+              -1
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": true,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 236,
+                "type": "I",
+                "ns": 118,
+                "nr": 15,
+                "pf": 0
+              },
+              "frame_sha256": "d87fbf33e16929107fec669711b7c25e3eaf8b60dfb57e05d62d2053eca93b8f",
+              "analog_first_group_instruction": 1657817955,
+              "analog_last_group_instruction": 1658592311,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1005270639,
+                  "relative_to_request_dsp_instruction": -652674659,
+                  "pc_observed": 35996,
+                  "word": 3791,
+                  "receive_enabled": true
+                },
+                "retained_writes_during_frame": [
+                  {
+                    "instruction": 1658333762,
+                    "relative_to_request_dsp_instruction": 388464,
+                    "pc_observed": 63455,
+                    "word": 3823,
+                    "receive_enabled": true
+                  },
+                  {
+                    "instruction": 1658333763,
+                    "relative_to_request_dsp_instruction": 388465,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  }
+                ]
+              },
+              "analog_closing_flag_first_group_instruction": 1658592263,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658333763,
+                  "relative_to_request_dsp_instruction": 388465,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": -2,
+                  "last_relative_line_frame": -1,
+                  "first_instruction": 2127155767,
+                  "last_instruction": 2127990825
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 238,
+            "type": "I",
+            "ns": 119,
+            "nr": 15,
+            "pf": 0
+          },
+          "frame_sha256": "c6b2740b05b7ecbaa0d56ff9f9e106d6a3a7ca2087e2589bc32e420089a0b356",
+          "first_group_sample": 272352,
+          "end_group_sample": 272622,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              -1,
+              1
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 238,
+                "type": "I",
+                "ns": 119,
+                "nr": 15,
+                "pf": 0
+              },
+              "frame_sha256": "c6b2740b05b7ecbaa0d56ff9f9e106d6a3a7ca2087e2589bc32e420089a0b356",
+              "analog_first_group_instruction": 1658615336,
+              "analog_last_group_instruction": 1659665164,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658333763,
+                  "relative_to_request_dsp_instruction": 388465,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1659642232,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658333763,
+                  "relative_to_request_dsp_instruction": 388465,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": -1,
+                  "last_relative_line_frame": 1,
+                  "first_instruction": 2127990927,
+                  "last_instruction": 2129068875
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 240,
+            "type": "I",
+            "ns": 120,
+            "nr": 16,
+            "pf": 0
+          },
+          "frame_sha256": "c45be44ebbb39d454993b2aa697bdb9a9333ab24027de1eb4254739af3fa8d2e",
+          "first_group_sample": 272616,
+          "end_group_sample": 272892,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              1,
+              2
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 240,
+                "type": "I",
+                "ns": 120,
+                "nr": 16,
+                "pf": 0
+              },
+              "frame_sha256": "c45be44ebbb39d454993b2aa697bdb9a9333ab24027de1eb4254739af3fa8d2e",
+              "analog_first_group_instruction": 1659665164,
+              "analog_last_group_instruction": 1660735847,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658333763,
+                  "relative_to_request_dsp_instruction": 388465,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1660713076,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658333763,
+                  "relative_to_request_dsp_instruction": 388465,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 1,
+                  "last_relative_line_frame": 2,
+                  "first_instruction": 2129068875,
+                  "last_instruction": 2130169576
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        },
+        {
+          "decoded": {
+            "address": 1,
+            "control": 242,
+            "type": "I",
+            "ns": 121,
+            "nr": 17,
+            "pf": 0
+          },
+          "frame_sha256": "7ee0fa29b85edf0dc0190202bc75bb0b675907c9dd8b984525b66561be3f0c33",
+          "first_group_sample": 272886,
+          "end_group_sample": 272904,
+          "native_source_exact_relative_frame_ranges": [
+            [
+              2,
+              3
+            ]
+          ],
+          "analog_pre_gate_hash_observed": true,
+          "analog_cpu_exact_relative_frames": [],
+          "matches_resuming_ns": false,
+          "identical_hash_selected_wire_observations": 1,
+          "analog_pre_gate_exact_matches": [
+            {
+              "decoded": {
+                "address": 1,
+                "control": 242,
+                "type": "I",
+                "ns": 121,
+                "nr": 17,
+                "pf": 0
+              },
+              "frame_sha256": "7ee0fa29b85edf0dc0190202bc75bb0b675907c9dd8b984525b66561be3f0c33",
+              "analog_first_group_instruction": 1660735847,
+              "analog_last_group_instruction": 1660782343,
+              "analog_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658333763,
+                  "relative_to_request_dsp_instruction": 388465,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "analog_closing_flag_first_group_instruction": 1660782295,
+              "analog_closing_flag_gate_writes": {
+                "prior_retained_write": {
+                  "instruction": 1658333763,
+                  "relative_to_request_dsp_instruction": 388465,
+                  "pc_observed": 63457,
+                  "word": 2279,
+                  "receive_enabled": false
+                },
+                "retained_writes_during_frame": []
+              },
+              "native_source_hash_matches": [
+                {
+                  "first_relative_line_frame": 2,
+                  "last_relative_line_frame": 3,
+                  "first_instruction": 2130169576,
+                  "last_instruction": 2130237550
+                }
+              ],
+              "analog_cpu_hash_matches": [],
+              "identical_hash_analog_pre_gate_observations": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

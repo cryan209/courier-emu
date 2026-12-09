@@ -1,0 +1,39 @@
+diff --git a/courier_emu/bridge.py b/courier_emu/bridge.py
+index b783864..1017df0 100644
+--- a/courier_emu/bridge.py
++++ b/courier_emu/bridge.py
+@@ -653,0 +654,3 @@ class CourierDspBridge:
++        # Local experiment only: defer the committed startup promotion word.
++        self._lab_rate_ms = int(os.environ.get('COURIER_LAB_RATE_COMMAND_DELAY_MS', '0'))
++        self._lab_rate_pending = None
+@@ -2594,0 +2598,2 @@ class CourierDspBridge:
++                        if self._lab_rate_pending is not None:
++                            raise RuntimeError('second host command collided with held rate word')
+@@ -2596,2 +2601,8 @@ class CourierDspBridge:
+-                        self._deliver_host_message(*words)
+-                        self._answer_runtime_request(*words)
++                        if self._lab_rate_ms and words == (0x0054, 0x000c):
++                            codec = self.core.codec_state()
++                            start = codec['frames_clocked']
++                            count = round(codec['sample_rate'] * self._lab_rate_ms / 1000)
++                            self._lab_rate_pending = (self.core, start, start + count, words)
++                        else:
++                            self._deliver_host_message(*words)
++                            self._answer_runtime_request(*words)
+@@ -2856,0 +2868,14 @@ class CourierDspBridge:
++        if self._lab_rate_pending is not None:
++            core, start, due, words = self._lab_rate_pending
++            if self.core is not core:
++                raise RuntimeError('DSP core replaced while holding rate word')
++            now = core.codec_state()['frames_clocked']
++            if now < start:
++                raise RuntimeError('DSP codec counter reset while holding rate word')
++            if now >= due:
++                import sys
++                print(f'lab rate command held {now - start} codec frames, target {due - start}',
++                      file=sys.stderr, flush=True)
++                self._lab_rate_pending = None
++                self._deliver_host_message(*words)
++                self._answer_runtime_request(*words)
+@@ -2963,0 +2989 @@ class CourierDspBridge:
++                    or self._lab_rate_pending is not None
