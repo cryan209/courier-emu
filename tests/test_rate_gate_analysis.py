@@ -37,6 +37,19 @@ def test_clock_bounds_do_not_interpolate_and_first_rx_may_itself_be_an_I_frame()
     assert result['rx_in_reopen_bracket'] == []
 
 
+def test_delayed_close_counts_only_rx_strictly_inside_the_clock_bounds():
+    report = fixture()
+    report['dsp_bridge']['dsp_data_events'][1]['instruction'] = 65
+    packets = report['rom_link_errors']['lapm_trace']['packets']
+    packets[:0] = [dict(packets[0], cpu_instructions=n, frame_sha256=str(n)) for n in (20, 25, 30)]
+    result = analyze(report)['requests'][0]
+    assert result['request_to_gate_close_seconds'] == dict(lower=.4, upper=1.6)
+    assert [p['frame_sha256'] for p in result['valid_rx_definitely_between_request_and_close']] == ['25']
+    report['rom_link_errors']['clock_timeline'][1]['codec_period'] = 11
+    with pytest.raises(ValueError, match='period changed'):
+        analyze(report)
+
+
 def test_strict_brackets_include_uncertainty_at_equal_instruction_counts():
     rows = fixture()['rom_link_errors']['clock_timeline']
     bounds = bracket(rows, 80, 'dsp_instructions')

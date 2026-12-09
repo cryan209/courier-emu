@@ -109,7 +109,14 @@ def analyze(report):
                              decoded=p['decoded']) for p in packets
                         if open_clock['lower']['cpu_instructions'] <= p['cpu_instructions'] <=
                         open_clock['upper']['cpu_instructions']]
+        rx_before_close = [dict(line_frame=p['line_frame'], cpu_instructions=p['cpu_instructions'],
+                                decoded=p['decoded'], frame_sha256=p.get('frame_sha256'))
+                           for p in packets if origin['upper']['cpu_instructions'] < p['cpu_instructions']
+                           < close_clock['lower']['cpu_instructions']]
         result = dict(request_line_frame=event['line_frame'], core_epoch=epoch,
+                      request_clock=origin,
+                      request_to_gate_close_seconds=seconds_between(close_clock, origin, rate),
+                      valid_rx_definitely_between_request_and_close=rx_before_close,
                       rx_in_reopen_bracket=uncertain_rx,
                       close_write=closed, reopen_write=opened,
                       close_clock=close_clock, reopen_clock=open_clock,
@@ -127,7 +134,7 @@ def analyze(report):
                                     seconds_after_reopen=seconds_between(clock, open_clock, rate))
                 last_cpu = max(last_cpu, clock['upper']['cpu_instructions'])
         end_cpu = last_cpu
-        interval = [r for r in rows if close_clock['lower']['cpu_instructions'] <=
+        interval = [r for r in rows if origin['lower']['cpu_instructions'] <=
                     r['cpu_instructions'] <= end_cpu]
         if any(r['codec_period'] != codec['frame_period'] for r in interval):
             raise ValueError('codec period changed within analyzed interval')
