@@ -1,0 +1,1727 @@
+{
+  "archive_256_bits": {
+    "transition_report": "artifacts/imodem-x2-downstream-transition/summary.json",
+    "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+    "reserve_bits": 256,
+    "idle_lookback_bits": 48,
+    "min_idle_flags": 4,
+    "runs": [
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "f6037cab5856cf1dc22cd226b0a24fdd59137c74441c71fcc974e8e05fc4bf6f",
+          "imodem-tx.g711": "823b74c5adc73f11d9a9094c45a4e439d7edcb7437e11f88f87752859a06700f",
+          "analog-rx.wav": "93674086d3d20a6a2313259e69b672b61153bc6ea1bdf2f09456d02c157042bb",
+          "analog-tx.wav": "3c46c4c0acf59426c55af2802141c79fde7080b4b5845ef306d4a2b0608a9564",
+          "imodem-rx.g711": "d4bc5d09ebd6084282ed80e8569e31ffda7a863a5057c1ecb992b8f64e37db18"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1354645083,
+        "confirm_instruction": 1359646040,
+        "released_bits": 7832,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7856,
+        "crc_valid_old_frames": 13,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 8,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8024,
+        "idle_end_bit": 7833,
+        "observed_marker_bit": 7856,
+        "bits_not_released_before_known_marker": 24
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64-repeat",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "fd2b3b44824aa0e3b4172de7134e3cd097321dbeecd32fcba22b52e626d1cc12",
+          "imodem-tx.g711": "ba74f2f29a031899d08c3316a7f05c096eb835c325236995106ac4ec24a7ce83",
+          "analog-rx.wav": "ab09c2231d819741b596ec26d55b399a255b714ee653c122e397cbcbf5279bc7",
+          "analog-tx.wav": "3130a0b312715da1b6d0342bb65985a47fad914d1268a480de8e2bf61a6840e0",
+          "imodem-rx.g711": "01fc5b5ed66a1d3ce39ac54ecdf966c949b90ad170de8bf8e55ad5142c3df66c"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1354648950,
+        "confirm_instruction": 1359649735,
+        "released_bits": 7824,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7856,
+        "crc_valid_old_frames": 10,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 3,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8024,
+        "idle_end_bit": 7827,
+        "observed_marker_bit": 7856,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch1024",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "5542bfb7ad08c3e0457486598efdd896f6be8b3a2a74ad4bd6a68e2a13553ee9",
+          "imodem-tx.g711": "451128186b79f3c17569f55d29532c1ad74dfd25709f1eb9fbbaf7648f671d6c",
+          "analog-rx.wav": "61f9bae05f5ca9b2dfc6d2b38456738ec96eb3cd76504c5b9818139052734c25",
+          "analog-tx.wav": "1d5a2ae1171c7dc72537149d94b7fc54056061c199b9188dbb4c69d308a67276",
+          "imodem-rx.g711": "b7e8a33b6d2eb7cd24ecb9d561c49c3991fef74529b7dcf66afe46befbea9891"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1355923012,
+        "confirm_instruction": 1360935728,
+        "released_bits": 7992,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 8024,
+        "crc_valid_old_frames": 15,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 10,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8192,
+        "idle_end_bit": 7999,
+        "observed_marker_bit": 8024,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/0ms",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "8bf5447088437a4de608388128a6e954ab04f515af9b4b9fb0b45e00c89e5b1b",
+          "imodem-tx.g711": "65129f05122d3acd6b33b9ac6315c63e218380b43c9c5650692ff007d7f092d0",
+          "analog-rx.wav": "f5fa38809e93b2d5996e65f00512af0db4d2e941232b8874d5ae34edf621b1e2",
+          "analog-tx.wav": "ffab10a3e0d654356d8494751310f4b255c5f8355eef060da9cdf2c6f6be6201",
+          "imodem-rx.g711": "6a102f227fd9911dce57b95981905b2ce930b6cc778436533d42e993c6984961"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1658176636,
+        "confirm_instruction": 1663181699,
+        "released_bits": 7904,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7928,
+        "crc_valid_old_frames": 27,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 9,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8096,
+        "idle_end_bit": 7904,
+        "observed_marker_bit": 7928,
+        "bits_not_released_before_known_marker": 24
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "5bf077142a1a28223e72504cf665d5be7ab819c64c45418760a3fd9113a255d0",
+          "imodem-tx.g711": "1aead0bcfa182b066aac940495ae8630f7dcd729fcf7dc13e4278fa10f2006ed",
+          "analog-rx.wav": "1bd5b5be88102998ee1f209fa95f5c594c29266a3b517473b1fa954b11d06649",
+          "analog-tx.wav": "dcf3dee2c8ee5cacc1fe351c46a312927ece4149187b3be3c31a32b0138cba40",
+          "imodem-rx.g711": "3e870f1ca655e33ca6384d672377d518ff0a12775dff72ab9a5e1ffec7fbb237"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1705180152,
+        "confirm_instruction": 1710214575,
+        "released_bits": 8304,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 8336,
+        "crc_valid_old_frames": 20,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 7,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8504,
+        "idle_end_bit": 8310,
+        "observed_marker_bit": 8336,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/48ms",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "b0e9b8b3d360bbbd184795d9c040a977f78eac4984c193045fb18d7d218ab68a",
+          "imodem-tx.g711": "a70ddfd82ba8493300252d1be31c250acb69d76d904090643541c175c16a3acd",
+          "analog-rx.wav": "402b48acb1ecc0a4403e49e3a7847ef800a25f5b8b5ea0b1814fc9d632c7e144",
+          "analog-tx.wav": "783de32e8c48cadb1586792b513fffb6a6c0ab774be08244452635d1f7f023fb",
+          "imodem-rx.g711": "80f2b732ca41bd7df6eca177248e7837dd2942ce5ad2ba251e0908769241868b"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "verdict": "no_receiver_marker_witness"
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/run",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "99c3f9f1733d659709f5712cee98603dd7832a87c5ec3cb524c4e79f0c2e257c",
+          "imodem-tx.g711": "2d7c245327c3e448ada5d3c61d880175141c95631f4d81eb37e8db16171592a0",
+          "analog-rx.wav": "14feeb3cade077164cb8b53504d75c558ba7da6e20109244486c6bedd8c07295",
+          "analog-tx.wav": "3fea16e92f40045b14982860fc488df31a4926d94c5e744ab9efb85bd28bed91",
+          "imodem-rx.g711": "e6737005a0639653bba0f12c02f7f5659e2eb58835ea308e780ad8725b5dc1e9"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1704795290,
+        "confirm_instruction": 1709806938,
+        "released_bits": 5376,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 5408,
+        "crc_valid_old_frames": 13,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 9,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 5576,
+        "idle_end_bit": 5381,
+        "observed_marker_bit": 5408,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/repeat",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "d97b93ec6ec83b1d5ba2473d45623176e7d6a248bec3d195216146f4f2c2df62",
+          "imodem-tx.g711": "085a87d91b128cb4197206f12e2896640523859fbcfa5e9004880b1c0286aeb3",
+          "analog-rx.wav": "787645f5506f40855725061b3d1450a83ffaaf021a6ddac410e30b58f633ac21",
+          "analog-tx.wav": "d9a7afa1e4b1ef6e732dffa115646ee31a22c56aec4895d2bff6a3d0239d0f6e",
+          "imodem-rx.g711": "675f9617a92d7dfec2cc290233fb9cd7dc594fb22a1c8f342849a5d494c9438c"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": false,
+        "arm_instruction": 1611536365,
+        "confirm_instruction": 1616538726,
+        "released_bits": 5376,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 5408,
+        "crc_valid_old_frames": 4,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 2,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 5576,
+        "idle_end_bit": 5380,
+        "observed_marker_bit": 5408,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-lapm-only",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "14478cfcf589c88aebfea35b516aa82c00e2dc4bc42b95d63a701c30dd7f9ed8",
+          "imodem-tx.g711": "1447386cb3ca79a42d5a46a7e1e1a465ec2502b8f60295119fec50ba6fa6d65c",
+          "analog-rx.wav": "e99742d7eedd7df8e1c58639edd788d88438771855469d69ee38874df89f46e1",
+          "analog-tx.wav": "1192765bd0c4732e8718bc4cc6c0f15e10626dbc8f96040b069512fe1ef06b1e",
+          "imodem-rx.g711": "8f8cc59b3bd5e9f8bfaa83f850e8b71d0f0ef994e628b15d49280b9a0022894a"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1658333763,
+        "confirm_instruction": 1663362234,
+        "released_bits": 8304,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 8336,
+        "crc_valid_old_frames": 11,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 4,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8504,
+        "idle_end_bit": 8306,
+        "observed_marker_bit": 8336,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-pushed-x2.JN91hd/run",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "c9d3bcffdf3ee05924eaf7ed4ec2976692c9e7649ecf96f223ba99c12fa95946",
+          "imodem-tx.g711": "184f5b96cfc48804c432c0c1885b1fe5b5834191cf1aca6329efaa4cf5c7b04a",
+          "analog-rx.wav": "6c0e517f1367bce24b9e439f49cebc7e9b1583e5ffed8ea368b79651e592bc8e",
+          "analog-tx.wav": "acf3fe46b6d1eb98801d30bc9869e3ac7690cd6f1f26133824c2fdf2607f4b87",
+          "imodem-rx.g711": "85a8b0b20af4a7409c9ca418f6bb601c85b58bc72c25c19e6cd71ef9f755e64f"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1658173477,
+        "confirm_instruction": 1663178746,
+        "released_bits": 7896,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7928,
+        "crc_valid_old_frames": 38,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 5,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8096,
+        "idle_end_bit": 7902,
+        "observed_marker_bit": 7928,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/5ms-window1",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "ff1436d27e108a5743c41383849e9a358cd8058e79d4d8dbae83fd0550e4b800",
+          "imodem-tx.g711": "d0aa9638a33912cbf0d1bfaf8b299ba6310fa88b731d385c872c2865dd8c633b",
+          "analog-rx.wav": "a1d569f1c30f89f07180edf8bd90c3e09698cdf5439bf46e6b551f52dbc5aeb1",
+          "analog-tx.wav": "9ef07aba53b5f5880e31d5fbc147936c9dd82cc47bf571e963bf46dd7a2dc4dc",
+          "imodem-rx.g711": "28790c2b24b86f40601b8586b31f97cf1e50c7280c6abb106d5f82b0ed3e759d"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1344993909,
+        "confirm_instruction": 1348575478,
+        "released_bits": 6488,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 6512,
+        "crc_valid_old_frames": 10,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 2,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 6680,
+        "idle_end_bit": 6491,
+        "observed_marker_bit": 6512,
+        "bits_not_released_before_known_marker": 24
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-repeat",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "359d05e325828c60b138027e8972aff4daee501529a72694844455bf1db5f730",
+          "imodem-tx.g711": "2143b51a60d7842eb432da48eecf17209248254c86a286762668f21c4b65647f",
+          "analog-rx.wav": "a97acc0332fcb0316d01b14f42b7879d4c9148e17a7cc1b39a77a0741accfbe4",
+          "analog-tx.wav": "2f9ca6d1c0dd07832ced6776371e2b6198f25d9701b4b9693cb55c753f788397",
+          "imodem-rx.g711": "465113ddfaaae449a22f4c99c5e12f84cd3795684a39dca2785b28f4cd7edc8c"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1348061920,
+        "confirm_instruction": 1352138292,
+        "released_bits": 6888,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 6920,
+        "crc_valid_old_frames": 21,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 8,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 7088,
+        "idle_end_bit": 6894,
+        "observed_marker_bit": 6920,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window2",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "d88815cc653e27265760f3bdbe3f011dc3ee37221903a7dc41093a4f6a816022",
+          "imodem-tx.g711": "f5b31d336573b085776294d5d2a0e1052b4b7e268f8e79333ff248341d01bb5f",
+          "analog-rx.wav": "03520879bd3b082b16ae439930f4881684ff885367fab2a7501eb70b70ac9fe8",
+          "analog-tx.wav": "6d5c73c7d6320de9e95772cc01ad8b5dc5af32b3ce3bc74818bea727a8785f12",
+          "imodem-rx.g711": "b2d57584678ee3b38d22da38de3bd7df11cdc738fb6671348e2661837c869ca3"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": false,
+        "arm_instruction": 1679332989,
+        "confirm_instruction": 1684012554,
+        "released_bits": 7536,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7568,
+        "crc_valid_old_frames": 15,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 7,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 7736,
+        "idle_end_bit": 7540,
+        "observed_marker_bit": 7568,
+        "bits_not_released_before_known_marker": 32
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window1",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "3174193b3cf9b4f174ce131139ea43b101bd284d027d8b0968cc2fbd70c9ec2a",
+          "imodem-tx.g711": "841384a817093ee14a1c1aa9047a12041ebe4204a231aeeaea4613dd02e8a355",
+          "analog-rx.wav": "5b4a9eb3d3ba374bf9c4dc33aa58c1482c44f8bf820e5bb1bce426b315d9a195",
+          "analog-tx.wav": "cc1f26f1f7d88198062c99143f85050f08ef4422451dd39eaee20680dd692373",
+          "imodem-rx.g711": "2870f8ec817092acc24eb4d9b37dfdc5bb73fb89d63791d3a128b2d96c13bbf0"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1348079435,
+        "confirm_instruction": 1352155918,
+        "released_bits": 6896,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 6920,
+        "crc_valid_old_frames": 17,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 7,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 7088,
+        "idle_end_bit": 6897,
+        "observed_marker_bit": 6920,
+        "bits_not_released_before_known_marker": 24
+      },
+      {
+        "raw_capture_path": "artifacts/imodem-rate-trigger-quality",
+        "role": "new_holdout",
+        "input_sha256": {
+          "result.json": "21f3d2b79a5df90f8e1eae645a1c7dad28a7b6f8c1934138a43716b8276f02f6",
+          "imodem-tx.g711": "9045d681ab12e547d808af13c61ec8ccfe3668f7e703bb4b823b440fbfe87dd1",
+          "analog-rx.wav": "68e23627a28c258c9399fcd75921c6f30f6ca1903d2d1757dbbb31c5e1dae422",
+          "analog-tx.wav": "246fe61053a9e6599dbc82608317a3e038f44cb02116ce591ec5a17f5c1bbbba",
+          "imodem-rx.g711": "8bea7e93341240b0c78460a7d0501d8c3bd806125d54bca9bd75dd19761daa57"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": null,
+        "arm_instruction": 1611541118,
+        "confirm_instruction": 1616545462,
+        "released_bits": 5376,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 5408,
+        "crc_valid_old_frames": 4,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 4,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 5576,
+        "idle_end_bit": 5381,
+        "observed_marker_bit": 5408,
+        "bits_not_released_before_known_marker": 32
+      }
+    ],
+    "payload_control": {
+      "exact_payload_frame_released": true,
+      "payload_marker_hex": "0d00a40d00a40d00a40d00a40d00a40d00a4",
+      "verdict": "no_native_confirmation",
+      "confirmed": false,
+      "peak_held_bits": 256,
+      "held_at_end_bits": 249
+    },
+    "interpretation": "Uses only native receive groups observed by F851, armed by F7E0. Idle cut is a lab hypothesis, not a proof of first training symbol or a change to guest acceptance, timeout, or CPU delivery.",
+    "replay_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.replay_x2_native_drain",
+      "artifacts/imodem-x2-downstream-transition/summary.json",
+      "--holdout",
+      "artifacts/imodem-rate-trigger-quality"
+    ]
+  },
+  "archive_224_bits": {
+    "transition_report": "artifacts/imodem-x2-downstream-transition/summary.json",
+    "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+    "reserve_bits": 224,
+    "idle_lookback_bits": 48,
+    "min_idle_flags": 4,
+    "runs": [
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "f6037cab5856cf1dc22cd226b0a24fdd59137c74441c71fcc974e8e05fc4bf6f",
+          "imodem-tx.g711": "823b74c5adc73f11d9a9094c45a4e439d7edcb7437e11f88f87752859a06700f",
+          "analog-rx.wav": "93674086d3d20a6a2313259e69b672b61153bc6ea1bdf2f09456d02c157042bb",
+          "analog-tx.wav": "3c46c4c0acf59426c55af2802141c79fde7080b4b5845ef306d4a2b0608a9564",
+          "imodem-rx.g711": "d4bc5d09ebd6084282ed80e8569e31ffda7a863a5057c1ecb992b8f64e37db18"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1354645083,
+        "confirm_instruction": 1359646040,
+        "released_bits": 7832,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7856,
+        "crc_valid_old_frames": 13,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 8,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 8024,
+        "idle_end_bit": 7833,
+        "observed_marker_bit": 7856,
+        "bits_not_released_before_known_marker": 24
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64-repeat",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "fd2b3b44824aa0e3b4172de7134e3cd097321dbeecd32fcba22b52e626d1cc12",
+          "imodem-tx.g711": "ba74f2f29a031899d08c3316a7f05c096eb835c325236995106ac4ec24a7ce83",
+          "analog-rx.wav": "ab09c2231d819741b596ec26d55b399a255b714ee653c122e397cbcbf5279bc7",
+          "analog-tx.wav": "3130a0b312715da1b6d0342bb65985a47fad914d1268a480de8e2bf61a6840e0",
+          "imodem-rx.g711": "01fc5b5ed66a1d3ce39ac54ecdf966c949b90ad170de8bf8e55ad5142c3df66c"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1354648950,
+        "confirm_instruction": 1359649735,
+        "released_bits": 7800,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 7856,
+        "crc_valid_old_frames": 10,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 8024,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch1024",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "5542bfb7ad08c3e0457486598efdd896f6be8b3a2a74ad4bd6a68e2a13553ee9",
+          "imodem-tx.g711": "451128186b79f3c17569f55d29532c1ad74dfd25709f1eb9fbbaf7648f671d6c",
+          "analog-rx.wav": "61f9bae05f5ca9b2dfc6d2b38456738ec96eb3cd76504c5b9818139052734c25",
+          "analog-tx.wav": "1d5a2ae1171c7dc72537149d94b7fc54056061c199b9188dbb4c69d308a67276",
+          "imodem-rx.g711": "b7e8a33b6d2eb7cd24ecb9d561c49c3991fef74529b7dcf66afe46befbea9891"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1355923012,
+        "confirm_instruction": 1360935728,
+        "released_bits": 7968,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 8024,
+        "crc_valid_old_frames": 15,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 8192,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/0ms",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "8bf5447088437a4de608388128a6e954ab04f515af9b4b9fb0b45e00c89e5b1b",
+          "imodem-tx.g711": "65129f05122d3acd6b33b9ac6315c63e218380b43c9c5650692ff007d7f092d0",
+          "analog-rx.wav": "f5fa38809e93b2d5996e65f00512af0db4d2e941232b8874d5ae34edf621b1e2",
+          "analog-tx.wav": "ffab10a3e0d654356d8494751310f4b255c5f8355eef060da9cdf2c6f6be6201",
+          "imodem-rx.g711": "6a102f227fd9911dce57b95981905b2ce930b6cc778436533d42e993c6984961"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1658176636,
+        "confirm_instruction": 1663181699,
+        "released_bits": 7904,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7928,
+        "crc_valid_old_frames": 27,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 9,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 8096,
+        "idle_end_bit": 7904,
+        "observed_marker_bit": 7928,
+        "bits_not_released_before_known_marker": 24
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "5bf077142a1a28223e72504cf665d5be7ab819c64c45418760a3fd9113a255d0",
+          "imodem-tx.g711": "1aead0bcfa182b066aac940495ae8630f7dcd729fcf7dc13e4278fa10f2006ed",
+          "analog-rx.wav": "1bd5b5be88102998ee1f209fa95f5c594c29266a3b517473b1fa954b11d06649",
+          "analog-tx.wav": "dcf3dee2c8ee5cacc1fe351c46a312927ece4149187b3be3c31a32b0138cba40",
+          "imodem-rx.g711": "3e870f1ca655e33ca6384d672377d518ff0a12775dff72ab9a5e1ffec7fbb237"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1705180152,
+        "confirm_instruction": 1710214575,
+        "released_bits": 8280,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 8336,
+        "crc_valid_old_frames": 20,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 8504,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/48ms",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "b0e9b8b3d360bbbd184795d9c040a977f78eac4984c193045fb18d7d218ab68a",
+          "imodem-tx.g711": "a70ddfd82ba8493300252d1be31c250acb69d76d904090643541c175c16a3acd",
+          "analog-rx.wav": "402b48acb1ecc0a4403e49e3a7847ef800a25f5b8b5ea0b1814fc9d632c7e144",
+          "analog-tx.wav": "783de32e8c48cadb1586792b513fffb6a6c0ab774be08244452635d1f7f023fb",
+          "imodem-rx.g711": "80f2b732ca41bd7df6eca177248e7837dd2942ce5ad2ba251e0908769241868b"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "verdict": "no_receiver_marker_witness"
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/run",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "99c3f9f1733d659709f5712cee98603dd7832a87c5ec3cb524c4e79f0c2e257c",
+          "imodem-tx.g711": "2d7c245327c3e448ada5d3c61d880175141c95631f4d81eb37e8db16171592a0",
+          "analog-rx.wav": "14feeb3cade077164cb8b53504d75c558ba7da6e20109244486c6bedd8c07295",
+          "analog-tx.wav": "3fea16e92f40045b14982860fc488df31a4926d94c5e744ab9efb85bd28bed91",
+          "imodem-rx.g711": "e6737005a0639653bba0f12c02f7f5659e2eb58835ea308e780ad8725b5dc1e9"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1704795290,
+        "confirm_instruction": 1709806938,
+        "released_bits": 5352,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 5408,
+        "crc_valid_old_frames": 13,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 5576,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/repeat",
+        "role": "discovery",
+        "input_sha256": {
+          "result.json": "d97b93ec6ec83b1d5ba2473d45623176e7d6a248bec3d195216146f4f2c2df62",
+          "imodem-tx.g711": "085a87d91b128cb4197206f12e2896640523859fbcfa5e9004880b1c0286aeb3",
+          "analog-rx.wav": "787645f5506f40855725061b3d1450a83ffaaf021a6ddac410e30b58f633ac21",
+          "analog-tx.wav": "d9a7afa1e4b1ef6e732dffa115646ee31a22c56aec4895d2bff6a3d0239d0f6e",
+          "imodem-rx.g711": "675f9617a92d7dfec2cc290233fb9cd7dc594fb22a1c8f342849a5d494c9438c"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": false,
+        "arm_instruction": 1611536365,
+        "confirm_instruction": 1616538726,
+        "released_bits": 5352,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 5408,
+        "crc_valid_old_frames": 4,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 5576,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-lapm-only",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "14478cfcf589c88aebfea35b516aa82c00e2dc4bc42b95d63a701c30dd7f9ed8",
+          "imodem-tx.g711": "1447386cb3ca79a42d5a46a7e1e1a465ec2502b8f60295119fec50ba6fa6d65c",
+          "analog-rx.wav": "e99742d7eedd7df8e1c58639edd788d88438771855469d69ee38874df89f46e1",
+          "analog-tx.wav": "1192765bd0c4732e8718bc4cc6c0f15e10626dbc8f96040b069512fe1ef06b1e",
+          "imodem-rx.g711": "8f8cc59b3bd5e9f8bfaa83f850e8b71d0f0ef994e628b15d49280b9a0022894a"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1658333763,
+        "confirm_instruction": 1663362234,
+        "released_bits": 8280,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 8336,
+        "crc_valid_old_frames": 11,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 8504,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-pushed-x2.JN91hd/run",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "c9d3bcffdf3ee05924eaf7ed4ec2976692c9e7649ecf96f223ba99c12fa95946",
+          "imodem-tx.g711": "184f5b96cfc48804c432c0c1885b1fe5b5834191cf1aca6329efaa4cf5c7b04a",
+          "analog-rx.wav": "6c0e517f1367bce24b9e439f49cebc7e9b1583e5ffed8ea368b79651e592bc8e",
+          "analog-tx.wav": "acf3fe46b6d1eb98801d30bc9869e3ac7690cd6f1f26133824c2fdf2607f4b87",
+          "imodem-rx.g711": "85a8b0b20af4a7409c9ca418f6bb601c85b58bc72c25c19e6cd71ef9f755e64f"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1658173477,
+        "confirm_instruction": 1663178746,
+        "released_bits": 7872,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 7928,
+        "crc_valid_old_frames": 38,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 8096,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/5ms-window1",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "ff1436d27e108a5743c41383849e9a358cd8058e79d4d8dbae83fd0550e4b800",
+          "imodem-tx.g711": "d0aa9638a33912cbf0d1bfaf8b299ba6310fa88b731d385c872c2865dd8c633b",
+          "analog-rx.wav": "a1d569f1c30f89f07180edf8bd90c3e09698cdf5439bf46e6b551f52dbc5aeb1",
+          "analog-tx.wav": "9ef07aba53b5f5880e31d5fbc147936c9dd82cc47bf571e963bf46dd7a2dc4dc",
+          "imodem-rx.g711": "28790c2b24b86f40601b8586b31f97cf1e50c7280c6abb106d5f82b0ed3e759d"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1344993909,
+        "confirm_instruction": 1348575478,
+        "released_bits": 6488,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 6512,
+        "crc_valid_old_frames": 10,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 2,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 6680,
+        "idle_end_bit": 6491,
+        "observed_marker_bit": 6512,
+        "bits_not_released_before_known_marker": 24
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-repeat",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "359d05e325828c60b138027e8972aff4daee501529a72694844455bf1db5f730",
+          "imodem-tx.g711": "2143b51a60d7842eb432da48eecf17209248254c86a286762668f21c4b65647f",
+          "analog-rx.wav": "a97acc0332fcb0316d01b14f42b7879d4c9148e17a7cc1b39a77a0741accfbe4",
+          "analog-tx.wav": "2f9ca6d1c0dd07832ced6776371e2b6198f25d9701b4b9693cb55c753f788397",
+          "imodem-rx.g711": "465113ddfaaae449a22f4c99c5e12f84cd3795684a39dca2785b28f4cd7edc8c"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1348061920,
+        "confirm_instruction": 1352138292,
+        "released_bits": 6864,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 6920,
+        "crc_valid_old_frames": 21,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 7088,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window2",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "d88815cc653e27265760f3bdbe3f011dc3ee37221903a7dc41093a4f6a816022",
+          "imodem-tx.g711": "f5b31d336573b085776294d5d2a0e1052b4b7e268f8e79333ff248341d01bb5f",
+          "analog-rx.wav": "03520879bd3b082b16ae439930f4881684ff885367fab2a7501eb70b70ac9fe8",
+          "analog-tx.wav": "6d5c73c7d6320de9e95772cc01ad8b5dc5af32b3ce3bc74818bea727a8785f12",
+          "imodem-rx.g711": "b2d57584678ee3b38d22da38de3bd7df11cdc738fb6671348e2661837c869ca3"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": false,
+        "arm_instruction": 1679332989,
+        "confirm_instruction": 1684012554,
+        "released_bits": 7512,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": false,
+        "expected_marker_bit": 7568,
+        "crc_valid_old_frames": 15,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 0,
+        "verdict": "missing_idle_flags",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 7736,
+        "idle_end_bit": null,
+        "observed_marker_bit": null
+      },
+      {
+        "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window1",
+        "role": "holdout",
+        "input_sha256": {
+          "result.json": "3174193b3cf9b4f174ce131139ea43b101bd284d027d8b0968cc2fbd70c9ec2a",
+          "imodem-tx.g711": "841384a817093ee14a1c1aa9047a12041ebe4204a231aeeaea4613dd02e8a355",
+          "analog-rx.wav": "5b4a9eb3d3ba374bf9c4dc33aa58c1482c44f8bf820e5bb1bce426b315d9a195",
+          "analog-tx.wav": "cc1f26f1f7d88198062c99143f85050f08ef4422451dd39eaee20680dd692373",
+          "imodem-rx.g711": "2870f8ec817092acc24eb4d9b37dfdc5bb73fb89d63791d3a128b2d96c13bbf0"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1348079435,
+        "confirm_instruction": 1352155918,
+        "released_bits": 6896,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 6920,
+        "crc_valid_old_frames": 17,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 7,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 224,
+        "held_at_confirmation_bits": 224,
+        "bits_seen_at_confirmation": 7088,
+        "idle_end_bit": 6897,
+        "observed_marker_bit": 6920,
+        "bits_not_released_before_known_marker": 24
+      }
+    ],
+    "payload_control": {
+      "exact_payload_frame_released": true,
+      "payload_marker_hex": "0d00a40d00a40d00a40d00a40d00a40d00a4",
+      "verdict": "no_native_confirmation",
+      "confirmed": false,
+      "peak_held_bits": 224,
+      "held_at_end_bits": 217
+    },
+    "interpretation": "Uses only native receive groups observed by F851, armed by F7E0. Idle cut is a lab hypothesis, not a proof of first training symbol or a change to guest acceptance, timeout, or CPU delivery.",
+    "replay_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.replay_x2_native_drain",
+      "artifacts/imodem-x2-downstream-transition/summary.json",
+      "--reserve-bits",
+      "224"
+    ]
+  },
+  "prospective_stock": {
+    "transition_report": "artifacts/imodem-x2-downstream-transition/summary.json",
+    "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+    "reserve_bits": 256,
+    "idle_lookback_bits": 48,
+    "min_idle_flags": 4,
+    "runs": [
+      {
+        "raw_capture_path": "/tmp/courier-x2-native-drain.Rhu7S8/compressed",
+        "role": "new_holdout",
+        "input_sha256": {
+          "result.json": "f5bfe00f22652eb82856905cc9fd46eec25c57ec533f36d2fefc4aa6d62e3f6c",
+          "imodem-tx.g711": "26d49db47558d469f79eb7e096abd1dac1c5028da9f00217215ef7f18d14b208",
+          "analog-rx.wav": "50c7b0cf67117d15a6a1b35c2f34de184693fe0978d9999e7bf1e737db4715f9",
+          "analog-tx.wav": "9809ad904d4a83ae85b0c04a1c9b64e9198f4ed2fe3415d6d2e5287dda50cc5f",
+          "imodem-rx.g711": "0b521e749510b1821e4b32448fbc6e46292e7afb78a336c6a6aa03b46b09b226"
+        },
+        "traffic_verified": true,
+        "diagnostics_verified": true,
+        "arm_instruction": 1634850156,
+        "confirm_instruction": 1639853266,
+        "released_bits": 7896,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7928,
+        "crc_valid_old_frames": 20,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 3,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8096,
+        "idle_end_bit": 7898,
+        "observed_marker_bit": 7928,
+        "bits_not_released_before_known_marker": 32,
+        "stock_pair_command": [
+          ".venv/bin/python",
+          "tools/probe_imodem_analog_pair.py",
+          "--wallclock",
+          "--traffic-seconds",
+          "90",
+          "--link-diagnostics",
+          "--analog-settings",
+          "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+          "--imodem-settings",
+          "S54=0S58=48&A3&B1Q0",
+          "--imodem-nvram",
+          "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+          "--instructions",
+          "3000000000",
+          "--analog-instructions",
+          "2000000000",
+          "--output",
+          "/tmp/courier-x2-native-drain.Rhu7S8/compressed",
+          "--trace-link-errors",
+          "--analog-tx-level",
+          "8",
+          "--analog-link-diagnostics",
+          "--analog-trace-link-errors",
+          "--analog-frame-source",
+          "dsp-xf",
+          "--clock-mode",
+          "coupled",
+          "--analog-trace-lapm",
+          "--trace-lapm",
+          "--analog-dsp-write-watch",
+          "006f",
+          "--trace-upstream-gate"
+        ],
+        "environment": {
+          "COURIER_LINE_FRAME_MS": 20,
+          "COURIER_LINE_WINDOW": 1
+        },
+        "record_gap_deciseconds": {
+          "analog": 40,
+          "imodem": 29
+        },
+        "compression_and_protocol": [
+          "Data Compression       V42BIS 2048/32",
+          "Protocol               LAPM 128/15"
+        ],
+        "upstream_ack_evidence": {
+          "nr": 77,
+          "expected_rr_p0_with_fcs_hex": "01019a1bbe",
+          "analog_staged_relative_frames": [],
+          "valid_exact_native_rr_p0_ranges": [
+            [
+              280,
+              281
+            ]
+          ],
+          "malformed_prefix_observations": [],
+          "valid_peer_rr_p1_same_nr_ranges": [
+            [
+              130,
+              131
+            ],
+            [
+              137,
+              137
+            ]
+          ],
+          "capture_gaps": 0
+        },
+        "consecutive_vr_advance_gap_seconds": 3.88,
+        "missing_same_epoch_cpu_frames": [
+          {
+            "decoded": {
+              "address": 1,
+              "control": 154,
+              "type": "I",
+              "ns": 77,
+              "nr": 127,
+              "pf": 0
+            },
+            "frame_sha256": "809ad5a7ca488f9fba39bb70cec32f7c880d0a7ee7a54dab6bd1215a7a62b048",
+            "first_group_sample": 265992,
+            "end_group_sample": 266202,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 154,
+                  "type": "I",
+                  "ns": 77,
+                  "nr": 127,
+                  "pf": 0
+                },
+                "frame_sha256": "809ad5a7ca488f9fba39bb70cec32f7c880d0a7ee7a54dab6bd1215a7a62b048",
+                "analog_first_group_instruction": 1634101501,
+                "analog_last_group_instruction": 1634894415,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1005270639,
+                    "relative_to_request_dsp_instruction": -629563545,
+                    "pc_observed": 35996,
+                    "word": 3791,
+                    "receive_enabled": true
+                  },
+                  "retained_writes_during_frame": [
+                    {
+                      "instruction": 1634850155,
+                      "relative_to_request_dsp_instruction": 15971,
+                      "pc_observed": 63455,
+                      "word": 3823,
+                      "receive_enabled": true
+                    },
+                    {
+                      "instruction": 1634850156,
+                      "relative_to_request_dsp_instruction": 15972,
+                      "pc_observed": 63457,
+                      "word": 2279,
+                      "receive_enabled": false
+                    }
+                  ]
+                },
+                "analog_closing_flag_first_group_instruction": 1634894415,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1634850156,
+                    "relative_to_request_dsp_instruction": 15972,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": true,
+            "identical_hash_selected_wire_observations": 1
+          },
+          {
+            "decoded": {
+              "address": 1,
+              "control": 156,
+              "type": "I",
+              "ns": 78,
+              "nr": 1,
+              "pf": 0
+            },
+            "frame_sha256": "4797da5b9c3267db24bd5c985262c79c8fbc46188c3acfdd042c065162cabf42",
+            "first_group_sample": 266196,
+            "end_group_sample": 266280,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 156,
+                  "type": "I",
+                  "ns": 78,
+                  "nr": 1,
+                  "pf": 0
+                },
+                "frame_sha256": "4797da5b9c3267db24bd5c985262c79c8fbc46188c3acfdd042c065162cabf42",
+                "analog_first_group_instruction": 1634894415,
+                "analog_last_group_instruction": 1635206952,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1634850156,
+                    "relative_to_request_dsp_instruction": 15972,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "analog_closing_flag_first_group_instruction": 1635180242,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1634850156,
+                    "relative_to_request_dsp_instruction": 15972,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": false,
+            "identical_hash_selected_wire_observations": 1
+          },
+          {
+            "decoded": {
+              "address": 1,
+              "control": 158,
+              "type": "I",
+              "ns": 79,
+              "nr": 1,
+              "pf": 0
+            },
+            "frame_sha256": "62b8a2753a636764f9ab929f2b47d42a9bc9ccc66f12a6396191baf160396025",
+            "first_group_sample": 266274,
+            "end_group_sample": 266298,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 158,
+                  "type": "I",
+                  "ns": 79,
+                  "nr": 1,
+                  "pf": 0
+                },
+                "frame_sha256": "62b8a2753a636764f9ab929f2b47d42a9bc9ccc66f12a6396191baf160396025",
+                "analog_first_group_instruction": 1635206952,
+                "analog_last_group_instruction": 1635276526,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1634850156,
+                    "relative_to_request_dsp_instruction": 15972,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "analog_closing_flag_first_group_instruction": 1635276478,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1634850156,
+                    "relative_to_request_dsp_instruction": 15972,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": false,
+            "identical_hash_selected_wire_observations": 1
+          }
+        ],
+        "bearer_upstream": {
+          "source_sample_window": [
+            462880,
+            518880
+          ],
+          "destination_sample_window": [
+            262720,
+            318720
+          ],
+          "compared_samples": 56000,
+          "mismatches": 0,
+          "first_mismatch_source_sample": null,
+          "anchor_source_sample": 542720,
+          "fixed_destination_offset_samples": -200160
+        },
+        "bearer_downstream": {
+          "source_sample_window": [
+            262481,
+            318481
+          ],
+          "destination_sample_window": [
+            462880,
+            518880
+          ],
+          "compared_samples": 56000,
+          "mismatches": 0,
+          "first_mismatch_source_sample": null,
+          "anchor_source_sample": 442444,
+          "fixed_destination_offset_samples": 200399
+        },
+        "bearer_replay_command": [
+          ".venv/bin/python",
+          "-m",
+          "tools.audit_x2_promotion_bearer",
+          "/tmp/courier-x2-native-drain.Rhu7S8/compressed",
+          "--upstream-gate",
+          "--order-rom",
+          "dumps/courier-board-21210-capture-403/courier-board.rom"
+        ]
+      },
+      {
+        "raw_capture_path": "/tmp/courier-x2-native-drain.Rhu7S8/lapm-only",
+        "role": "new_holdout",
+        "input_sha256": {
+          "result.json": "43a2f1760d4f1e36cea89a346f2e8289d6ea7524e2bd860d4eb38e999fde4c61",
+          "imodem-tx.g711": "40790212804930d50898cc996864df45fd81a26b14af94744327dcb02a6f727a",
+          "analog-rx.wav": "616e4fff0c6336af701e7d85df89bc0837c4e7b2dc6aa18c3117e459838a0530",
+          "analog-tx.wav": "9c8c46bf8baa28113ac2c8fe6c06a4a6c0dd2205226585671a24fb609bf3c986",
+          "imodem-rx.g711": "4d6b698708ecbc4e7472833740ff59bf305f89ac1dc32745dcb00e1351a01a5a"
+        },
+        "traffic_verified": false,
+        "diagnostics_verified": true,
+        "arm_instruction": 1657927395,
+        "confirm_instruction": 1662932640,
+        "released_bits": 7896,
+        "all_old_crc_frames_exact_in_order": true,
+        "qualified": true,
+        "expected_marker_bit": 7928,
+        "crc_valid_old_frames": 26,
+        "marker_bits_released": 0,
+        "exact_late_data_frames": 6,
+        "verdict": "confirmed_idle_cut",
+        "confirmed": true,
+        "peak_held_bits": 256,
+        "held_at_confirmation_bits": 256,
+        "bits_seen_at_confirmation": 8096,
+        "idle_end_bit": 7903,
+        "observed_marker_bit": 7928,
+        "bits_not_released_before_known_marker": 32,
+        "stock_pair_command": [
+          ".venv/bin/python",
+          "tools/probe_imodem_analog_pair.py",
+          "--wallclock",
+          "--traffic-seconds",
+          "90",
+          "--link-diagnostics",
+          "--analog-settings",
+          "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36&K0",
+          "--imodem-settings",
+          "S54=0S58=48&A3&B1Q0&K0",
+          "--imodem-nvram",
+          "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+          "--instructions",
+          "3000000000",
+          "--analog-instructions",
+          "2000000000",
+          "--output",
+          "/tmp/courier-x2-native-drain.Rhu7S8/lapm-only",
+          "--trace-link-errors",
+          "--analog-tx-level",
+          "8",
+          "--analog-link-diagnostics",
+          "--analog-trace-link-errors",
+          "--analog-frame-source",
+          "dsp-xf",
+          "--clock-mode",
+          "coupled",
+          "--analog-trace-lapm",
+          "--trace-lapm",
+          "--analog-dsp-write-watch",
+          "006f",
+          "--trace-upstream-gate"
+        ],
+        "environment": {
+          "COURIER_LINE_FRAME_MS": 20,
+          "COURIER_LINE_WINDOW": 1
+        },
+        "record_gap_deciseconds": {
+          "analog": 60,
+          "imodem": 32
+        },
+        "compression_and_protocol": [
+          "Data Compression       NONE",
+          "Protocol               LAPM 128/15"
+        ],
+        "upstream_ack_evidence": {
+          "nr": 115,
+          "expected_rr_p0_with_fcs_hex": "0101e6f007",
+          "analog_staged_relative_frames": [],
+          "valid_exact_native_rr_p0_ranges": [],
+          "malformed_prefix_observations": [],
+          "valid_peer_rr_p1_same_nr_ranges": [
+            [
+              135,
+              135
+            ]
+          ],
+          "capture_gaps": 0
+        },
+        "consecutive_vr_advance_gap_seconds": 5.82,
+        "missing_same_epoch_cpu_frames": [
+          {
+            "decoded": {
+              "address": 1,
+              "control": 230,
+              "type": "I",
+              "ns": 115,
+              "nr": 54,
+              "pf": 0
+            },
+            "frame_sha256": "129effca7a7a98a6eabcd180b34f7a79b914acad28df26d28d5616448ffa389f",
+            "first_group_sample": 272136,
+            "end_group_sample": 272250,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 230,
+                  "type": "I",
+                  "ns": 115,
+                  "nr": 54,
+                  "pf": 0
+                },
+                "frame_sha256": "129effca7a7a98a6eabcd180b34f7a79b914acad28df26d28d5616448ffa389f",
+                "analog_first_group_instruction": 1657739086,
+                "analog_last_group_instruction": 1658163889,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1005270639,
+                    "relative_to_request_dsp_instruction": -652641023,
+                    "pc_observed": 35996,
+                    "word": 3791,
+                    "receive_enabled": true
+                  },
+                  "retained_writes_during_frame": [
+                    {
+                      "instruction": 1657927394,
+                      "relative_to_request_dsp_instruction": 15732,
+                      "pc_observed": 63455,
+                      "word": 3823,
+                      "receive_enabled": true
+                    },
+                    {
+                      "instruction": 1657927395,
+                      "relative_to_request_dsp_instruction": 15733,
+                      "pc_observed": 63457,
+                      "word": 2279,
+                      "receive_enabled": false
+                    }
+                  ]
+                },
+                "analog_closing_flag_first_group_instruction": 1658163841,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": true,
+            "identical_hash_selected_wire_observations": 1
+          },
+          {
+            "decoded": {
+              "address": 1,
+              "control": 232,
+              "type": "I",
+              "ns": 116,
+              "nr": 54,
+              "pf": 0
+            },
+            "frame_sha256": "4c7a0255bdab102170a374f81a08cd17d97491405d85b0d4d917d0d59341e156",
+            "first_group_sample": 272250,
+            "end_group_sample": 272406,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 232,
+                  "type": "I",
+                  "ns": 116,
+                  "nr": 54,
+                  "pf": 0
+                },
+                "frame_sha256": "4c7a0255bdab102170a374f81a08cd17d97491405d85b0d4d917d0d59341e156",
+                "analog_first_group_instruction": 1658186919,
+                "analog_last_group_instruction": 1658783026,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "analog_closing_flag_first_group_instruction": 1658782978,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": false,
+            "identical_hash_selected_wire_observations": 1
+          },
+          {
+            "decoded": {
+              "address": 1,
+              "control": 234,
+              "type": "I",
+              "ns": 117,
+              "nr": 54,
+              "pf": 0
+            },
+            "frame_sha256": "a016eb69eca812b3bb1f41975680218796ac84db8d9dbbc73a972ad85867af5a",
+            "first_group_sample": 272400,
+            "end_group_sample": 272604,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 234,
+                  "type": "I",
+                  "ns": 117,
+                  "nr": 54,
+                  "pf": 0
+                },
+                "frame_sha256": "a016eb69eca812b3bb1f41975680218796ac84db8d9dbbc73a972ad85867af5a",
+                "analog_first_group_instruction": 1658782978,
+                "analog_last_group_instruction": 1659567610,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "analog_closing_flag_first_group_instruction": 1659567562,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": false,
+            "identical_hash_selected_wire_observations": 1
+          },
+          {
+            "decoded": {
+              "address": 1,
+              "control": 236,
+              "type": "I",
+              "ns": 118,
+              "nr": 54,
+              "pf": 0
+            },
+            "frame_sha256": "5146181ce118e77b94e1a367f0e901743b95bb10f7495583f1340546da27c781",
+            "first_group_sample": 272604,
+            "end_group_sample": 272874,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 236,
+                  "type": "I",
+                  "ns": 118,
+                  "nr": 54,
+                  "pf": 0
+                },
+                "frame_sha256": "5146181ce118e77b94e1a367f0e901743b95bb10f7495583f1340546da27c781",
+                "analog_first_group_instruction": 1659594110,
+                "analog_last_group_instruction": 1660637033,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "analog_closing_flag_first_group_instruction": 1660613850,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": false,
+            "identical_hash_selected_wire_observations": 1
+          },
+          {
+            "decoded": {
+              "address": 1,
+              "control": 238,
+              "type": "I",
+              "ns": 119,
+              "nr": 58,
+              "pf": 0
+            },
+            "frame_sha256": "72a2fa08e24cc3b578be5ea2c62c004f659787dcef3cd8cc8165956c07894f76",
+            "first_group_sample": 272868,
+            "end_group_sample": 273144,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 238,
+                  "type": "I",
+                  "ns": 119,
+                  "nr": 58,
+                  "pf": 0
+                },
+                "frame_sha256": "72a2fa08e24cc3b578be5ea2c62c004f659787dcef3cd8cc8165956c07894f76",
+                "analog_first_group_instruction": 1660637033,
+                "analog_last_group_instruction": 1661708115,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "analog_closing_flag_first_group_instruction": 1661684919,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": false,
+            "identical_hash_selected_wire_observations": 1
+          },
+          {
+            "decoded": {
+              "address": 1,
+              "control": 240,
+              "type": "I",
+              "ns": 120,
+              "nr": 67,
+              "pf": 0
+            },
+            "frame_sha256": "29892b84816561ae4b2ced02629545edc2be20a86e6412146d3acea6cbe82f0b",
+            "first_group_sample": 273138,
+            "end_group_sample": 273156,
+            "native_source_exact_relative_frame_ranges": null,
+            "analog_pre_gate_hash_observed": true,
+            "analog_pre_gate_exact_matches": [
+              {
+                "decoded": {
+                  "address": 1,
+                  "control": 240,
+                  "type": "I",
+                  "ns": 120,
+                  "nr": 67,
+                  "pf": 0
+                },
+                "frame_sha256": "29892b84816561ae4b2ced02629545edc2be20a86e6412146d3acea6cbe82f0b",
+                "analog_first_group_instruction": 1661708115,
+                "analog_last_group_instruction": 1661757972,
+                "analog_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "analog_closing_flag_first_group_instruction": 1661757924,
+                "analog_closing_flag_gate_writes": {
+                  "prior_retained_write": {
+                    "instruction": 1657927395,
+                    "relative_to_request_dsp_instruction": 15733,
+                    "pc_observed": 63457,
+                    "word": 2279,
+                    "receive_enabled": false
+                  },
+                  "retained_writes_during_frame": []
+                },
+                "native_source_hash_matches": null,
+                "analog_cpu_hash_matches": [],
+                "identical_hash_analog_pre_gate_observations": 1
+              }
+            ],
+            "analog_cpu_exact_relative_frames": [],
+            "matches_resuming_ns": false,
+            "identical_hash_selected_wire_observations": 1
+          }
+        ],
+        "bearer_upstream": {
+          "source_sample_window": [
+            468800,
+            524800
+          ],
+          "destination_sample_window": [
+            268640,
+            324640
+          ],
+          "compared_samples": 56000,
+          "mismatches": 0,
+          "first_mismatch_source_sample": null,
+          "anchor_source_sample": 541600,
+          "fixed_destination_offset_samples": -200160
+        },
+        "bearer_downstream": {
+          "source_sample_window": [
+            268401,
+            324401
+          ],
+          "destination_sample_window": [
+            468800,
+            524800
+          ],
+          "compared_samples": 56000,
+          "mismatches": 0,
+          "first_mismatch_source_sample": null,
+          "anchor_source_sample": 441398,
+          "fixed_destination_offset_samples": 200399
+        },
+        "bearer_replay_command": [
+          ".venv/bin/python",
+          "-m",
+          "tools.audit_x2_promotion_bearer",
+          "/tmp/courier-x2-native-drain.Rhu7S8/lapm-only",
+          "--upstream-gate",
+          "--order-rom",
+          "dumps/courier-board-21210-capture-403/courier-board.rom"
+        ]
+      }
+    ],
+    "payload_control": {
+      "exact_payload_frame_released": true,
+      "payload_marker_hex": "0d00a40d00a40d00a40d00a40d00a40d00a4",
+      "verdict": "no_native_confirmation",
+      "confirmed": false,
+      "peak_held_bits": 256,
+      "held_at_end_bits": 249
+    },
+    "interpretation": "Uses only native receive groups observed by F851, armed by F7E0. Idle cut is a lab hypothesis, not a proof of first training symbol or a change to guest acceptance, timeout, or CPU delivery.",
+    "replay_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.replay_x2_native_drain",
+      "artifacts/imodem-x2-downstream-transition/summary.json",
+      "--holdout-only",
+      "--holdout",
+      "/tmp/courier-x2-native-drain.Rhu7S8/compressed",
+      "/tmp/courier-x2-native-drain.Rhu7S8/lapm-only"
+    ]
+  }
+}

@@ -195,6 +195,7 @@ def load(folder):
     return dict(first=first, boundary=boundary, reason=reason, bits=bits, request=request,
                 analog_rx=analog_rx, writes=bridge.get('dsp_data_events', bridge.get('dsp_writes', ())),
                 request_instruction=event['snapshots'][0]['dsp']['instructions'],
+                request_capture_end_instruction=event['snapshots'][-1]['dsp']['instructions'],
                 metadata=dict(raw_capture_path=str(folder), rate_request_line_frame=frame,
                               line_frame_samples=size, transport=transport,
                               traffic_verified=result.get('traffic_verified'),

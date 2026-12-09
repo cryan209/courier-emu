@@ -40,7 +40,7 @@ def replay(groups, marker):
                 detected=False, marker_starts_after_bits=None)
 
 
-def counterexample(marker):
+def counterexample_frame(marker):
     """Construct an ordinary CRC-valid I-frame carrying one group-aligned marker."""
     if len(marker) % 8:
         raise ValueError('counterexample requires an octet-aligned marker')
@@ -59,6 +59,11 @@ def counterexample(marker):
                 bits.append(0)
                 ones = 0
     bits.extend(flag)
+    return packet, payload, bits
+
+
+def counterexample(marker):
+    packet, payload, bits = counterexample_frame(marker)
     result = replay([bits[i:i+8] for i in range(0, len(bits), 8)], marker)
     intact, = [event for event in hdlc_events(bits) if event['crc_valid']]
     return dict(payload_marker_hex=payload.hex(), intact_frame_sha256=sha256(packet).hexdigest(),

@@ -1384,6 +1384,48 @@ It must also preserve native timeout behavior and test the upstream ACK
 path independently. No guard is installed in the emulator.
 [Request-scoped native trace audit](../artifacts/imodem-x2-receive-guard/request-scoped-native-order.json).
 
+### Native-confirmed lookahead retains the last idle flags in replay
+
+The decoder output just before the known marker is not always a clean run
+of flags. Stopping exactly at the marker would therefore pass an uncertain
+lead-in. `tools/replay_x2_native_drain.py` arms on the observed `F7E0` write
+and holds at most **256 bits** (8 ms at the startup bearer rate). Only the
+native `F851` write authorizes a cut. At that instant it considers only
+receiver groups already observed, requires one complete marker and a
+preceding run of four consecutive flags, and releases whole groups only
+through that idle interval. It releases older groups in order as new ones
+arrive; the synthetic valid frame containing the marker passes unmodified
+when there is no native confirmation. Missing, late, or ambiguous evidence
+gets an explicit replay verdict, not a guessed cutoff or an EOF flush.
+
+The 256-bit replay preserved every complete old-rate frame in order and
+held back **24–32 bits before the marker** in all 14 qualified archived
+calls (85 delayed I-frames); one capture ended before the marker. A smaller
+224-bit reserve retained too little of the idle proof in nine of the
+13 comparable calls. Confirming the marker alone is not enough to place
+the cutoff.
+
+Two fresh stock-timing calls were captured after choosing the replay rule:
+
+| Control | Stock maximum analog record gap | Diagnostics | Exact original I-frames reproduced offline |
+| --- | ---: | --- | --- |
+| V.42bis + LAPM | 4.0 s (pass) | pass | 77–79 |
+| LAPM-only (`&K0`, confirmed `NONE` in ATI6) | 6.0 s (fail) | pass | 115–120 |
+
+The listed originals matched the analog pre-gate capture but had no exact
+CPU match; neither call had the corresponding restarting `RR/P=0` staged
+near the request. Both directions matched the fixed PCM transport window.
+The LAPM-only traffic failure shows compression is not necessary for the
+long pause. The new replay did not change either call's traffic verdict.
+
+This does not yet prove that firmware can safely consume delayed groups.
+`F836` calls the native setup routine before `F851`; an implementation must
+keep the old deframer continuation and its partial-octet state separate
+from that setup and preserve the DSP-to-CPU receive-bank checks at `8320`.
+Simply bursting held groups into `8304` at `F851` would not test that
+contract. No live receive guard was enabled.
+[Archived and prospective replay evidence](../artifacts/imodem-x2-native-drain/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \
