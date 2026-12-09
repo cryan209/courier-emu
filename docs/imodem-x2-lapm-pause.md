@@ -1155,6 +1155,40 @@ the DSP promotion gate.
 
 [Report, input hashes and replay commands](../artifacts/imodem-x2-downstream-flag/summary.json).
 
+### Smaller virtual line batches do not preserve the downstream tail
+
+The socket pair defaults to 20 ms exchanges. With 10 ms exchanges, the
+same receiver-paced 90-second workload still loses complete original
+frames before the analog CPU, even though both tested calls recover below
+the 5 s traffic limit. The LAPM observer now records the actual line grid;
+the trace horizon is 30 seconds at either cadence, and the promotion audit
+keeps its −0.5/+6.5 s window and fixed-offset 56,000-sample PCM comparison.
+A packet cap strictly after the audit window does not invalidate that
+window when the trace accounts for all omitted packets.
+
+- **10 ms, socket window 1:** traffic and diagnostics passed (3.9 s analog
+  record gap). Original `N(S)=84..90` matched the native framer, decoded PCM
+  and analog pre-gate CRC/hash, with the gate closed through each closing
+  flag and no matching analog CPU CRC-gate observation.
+- **10 ms, socket window 2** (one extra exchange of modeled transit delay):
+  traffic passed (3.4 s record gap); I-modem diagnostics timed out while
+  querying. Original `N(S)=105..111` had the same three exact witnesses, a
+  closed gate at each closing flag and no exact CPU match.
+
+Two further unchanged-workload runs reproduced the longer failure:
+**5.8 s at 5 ms/window 1** and **5.9 s at 10 ms/window 1**. Diagnostics
+passed in both. Original `N(S)=125` and `N(S)=88`, respectively, matched
+at the framer, startup PCM and analog pre-gate, but not at the analog CPU.
+In these two failures the gate closed during the frame, **43,288** and
+**88,647** analog DSP instructions before the first closing-flag group.
+
+All four calls matched all 56,000 compared PCM samples per direction.
+Reducing the 20 ms socket batch is therefore not sufficient to prevent the
+long stall or the original loss. Passing traffic in the other two calls
+means recovery within the limit, not payload continuity across the
+handoff or evidence to change default batching.
+[Line-grid reports and replay commands](../artifacts/imodem-x2-line-grid/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \
