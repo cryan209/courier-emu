@@ -911,7 +911,23 @@ class Uc:
         # Keep an explicit comparison switch for timing/state parity controls.
         native_service_reentry = os.environ.get('COURIER_X86_SERVICE_REENTRY', '1') != '0'
         retired = 0
+        hook_count = len(self.hooks)
         while self.running and (not count or retired < count):
+            # A clock/device callback may install a diagnostic while this
+            # emu_start is still running. Refresh the local dispatch cache,
+            # not just the native address guards, before executing its code.
+            if hook_count != len(self.hooks):
+                hook_count = len(self.hooks)
+                global_hooks = self._global_code_hooks
+                ranged_hooks = self._ranged_code_hooks
+                ranged_addresses = self._ranged_code_addresses
+                ranged_low, ranged_high = self._code_hook_span
+                if len(global_hooks) == 1 and not ranged_hooks:
+                    single_hook, single_user = global_hooks[0][0], global_hooks[0][1]
+                else:
+                    single_hook = single_user = None
+                if global_hooks:
+                    native = None
             retry = self._irq_retry
             if retry is not None and cpu_regs[UC_X86_REG_FLAGS] & 0x0200 and not self.interrupt_shadow_active:
                 self._irq_retry = None
@@ -977,6 +993,10 @@ class Uc:
                     # Unsupported instructions simply return for Python to
                     # execute, without re-running this clock callback.
                     continue
+            if hook_count != len(self.hooks):
+                # No instruction has retired at this boundary. Re-enter with
+                # the new hooks; clock_next already prevents a duplicate tick.
+                continue
             if single_hook is not None:
                 single_hook(self, physical, 1, single_user)
             else:
