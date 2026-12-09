@@ -169,6 +169,8 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--instructions", type=int, default=300_000_000)
     result.add_argument("--analog-instructions", type=int,
                         help="separate analogue CPU limit for inspecting training before timeout")
+    result.add_argument('--analog-dsp-batch', type=int, metavar='N',
+                        help='override analog DSP service batch for timing controls (default: worker default)')
     result.add_argument("--analog-dsp-trace-range", metavar="FIRST:LAST",
                         help="trace an analogue C51 program range, hexadecimal")
     result.add_argument("--analog-trace-pc", action="append", default=[], metavar="ADDRESS",
@@ -315,7 +317,10 @@ def data_compression_settings(analog: str, imodem: str, *, disabled: bool) -> tu
 
 
 def main() -> int:
-    args = parser().parse_args()
+    arg_parser = parser()
+    args = arg_parser.parse_args()
+    if args.analog_dsp_batch is not None and args.analog_dsp_batch < 1:
+        arg_parser.error('--analog-dsp-batch must be positive')
     continuous = sum((args.trace_upstream_gate, args.trace_upstream_descrambler, args.trace_upstream_buffer,
                       args.trace_upstream_slicer, args.trace_downstream_source))
     if continuous and (not args.output or not args.traffic_seconds or args.trace_link_bits or continuous > 1):
@@ -394,6 +399,8 @@ def main() -> int:
                 analog_command.extend(("--parameter-flash", str(private_flash)))
         if output:
             analog_command.extend(("--line-record", str(output / "analog")))
+        if args.analog_dsp_batch is not None:
+            analog_command.extend(('--dsp-batch', str(args.analog_dsp_batch)))
         if args.analog_dsp_trace_range:
             analog_command.extend(("--dsp-trace-range", args.analog_dsp_trace_range))
         if args.analog_frame_source is not None:

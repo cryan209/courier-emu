@@ -67,6 +67,21 @@ def test_original_instruction_is_observed_without_changing_guest_state(engine):
     assert trace.status()['events'] == [event]
 
 
+@pytest.mark.parametrize('clocked,unit', [(True, 'line_samples'), (False, 'codec_samples')])
+def test_preroll_and_request_record_adc_queue_units(clocked, unit):
+    m, _, core, trace = setup()
+    m.dsp_bridge._clocked_line_input = lambda: clocked
+    core.codec_state = lambda: dict(frames_clocked=core.frame, sample_rate=9600,
+                                    codec_rx_size=29, rx_empty_frames=17)
+    trace.sample()
+    core.frame += 48
+    trace.on_code(m.uc, 0x94041, 3, None)
+    event, = trace.events
+    expected = dict(sample_rate=9600, pending=29, empty_frames=17, pending_unit=unit)
+    assert event['pre_request_bit_snapshots'][0]['codec_rx'] == expected
+    assert event['snapshots'][0]['codec_rx'] == expected
+
+
 def test_unknown_bit_signature_is_not_decoded_and_requests_are_bounded():
     m, api, core, trace = setup(limit=1)
     core.signature = (0,) * len(BIT_SIGNATURE)

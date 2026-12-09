@@ -8,6 +8,17 @@ import pytest
 import struct
 
 
+def test_dsp_batch_control_requires_an_explicit_positive_override(monkeypatch, capsys):
+    from tools.probe_imodem_analog_pair import main, parser
+    assert parser().parse_args([]).analog_dsp_batch is None
+    assert parser().parse_args(['--analog-dsp-batch', '64']).analog_dsp_batch == 64
+    monkeypatch.setattr('sys.argv', ['probe', '--analog-dsp-batch', '0'])
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2
+    assert '--analog-dsp-batch must be positive' in capsys.readouterr().err
+
+
 def test_analog_transmit_level_uses_at_without_rewriting_the_captured_profile():
     from tools.probe_imodem_analog_pair import analog_tx_settings, parser
     assert parser().parse_args([]).analog_tx_level == 'stored'

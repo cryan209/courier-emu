@@ -109,6 +109,13 @@ class RomRateTrace:
                       for pc in TRACE_SIGNATURES]
 
     @staticmethod
+    def codec_rx_observation(bridge, codec):
+        clocked = getattr(bridge, '_clocked_line_input', None)
+        return dict(sample_rate=codec['sample_rate'], pending=codec.get('codec_rx_size'),
+                    empty_frames=codec.get('rx_empty_frames'),
+                    pending_unit=('line_samples' if clocked() else 'codec_samples') if clocked else None)
+
+    @staticmethod
     def cpu_cells(uc):
         return {f'{address:04x}': int.from_bytes(uc.mem_read(address, size), 'little')
                 for address, size in CPU_CELLS.items()}
@@ -183,6 +190,7 @@ class RomRateTrace:
         actual = tuple(core.program(signature_pc + i) for i in range(len(signature)))
         verified = actual == signature
         self._bit_history.append(dict(codec_frame=frame, signature_verified=verified,
+                                      codec_rx=self.codec_rx_observation(bridge, codec),
                                       rows=core.pc_captures() if verified else []))
 
     def sample(self):
@@ -227,7 +235,8 @@ class RomRateTrace:
         verified = actual == list(signature)
         snapshots.append(dict(cpu_instructions=self.machine.instructions,
                               line_frame=bridge.line.frames if bridge.line else None,
-                              codec_frame=frame, dsp=core.state(),
+                              codec_frame=frame, codec_rx=self.codec_rx_observation(bridge, codec),
+                              dsp=core.state(),
                               dsp_cells={f'{a:04x}': core.data(a) for a in CELLS},
                               dsp_bank_history=core.io_events(limit=256, ports=tuple(range(0x56, 0x60))),
                               signature_words=actual, signature_verified=verified,
