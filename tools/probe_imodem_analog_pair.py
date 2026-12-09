@@ -256,7 +256,7 @@ def parser() -> argparse.ArgumentParser:
                         help="also retain coherent pre-HDLC DSP bits/counts at the first receive error")
     result.add_argument('--trace-upstream-gate', action='store_true',
                         help='passively drain I-modem pre-deframer bits/gate for the first '
-                             '1,500 line frames after CONNECT; requires traffic/output and '
+                             '30 seconds after CONNECT; requires traffic/output and '
                              'cannot share the native capture slot with --trace-link-bits')
     result.add_argument('--trace-upstream-descrambler', action='store_true',
                         help='capture the I-modem descrambler input and result together; '
@@ -269,7 +269,7 @@ def parser() -> argparse.ArgumentParser:
                              'exclusive with other native captures')
     result.add_argument('--trace-downstream-source', action='store_true',
                         help='passively drain native I-modem HDLC TX groups before mapping; '
-                             'bounded to 1,500 line frames / 300,000 groups; '
+                             'bounded to 30 seconds / 300,000 groups; '
                              'capture options are exclusive')
     result.add_argument('--trace-lapm', action='store_true',
                         help='passive bounded I-modem LAPM packet/flow-control trace')
@@ -522,6 +522,7 @@ def main() -> int:
                 (output / capture_name).open('x')), downstream=args.trace_downstream_source,
                 descrambler=args.trace_upstream_descrambler, slicer=args.trace_upstream_slicer,
                 buffer=args.trace_upstream_buffer,
+                max_frames=(240_000 + LINE_FRAME_SAMPLES - 1) // LINE_FRAME_SAMPLES,
                 max_rows=300_000 if args.trace_downstream_source else 150_000)
 
         def link_error_context():

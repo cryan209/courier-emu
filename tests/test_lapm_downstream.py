@@ -13,7 +13,7 @@ def pair(monkeypatch):
         capture_runs=1, unverified_snapshots=0, unsupported_rows=0,
         decoded_runs=[dict(events=[event, dict(event, crc_valid=False)])])])
     monkeypatch.setattr(tool, 'compare_window', lambda _result: dict(
-        rate_request_line_frame=tag,
+        rate_request_line_frame=tag, line_frame_samples=160,
         endpoints={'analog': {'longest_completed_i_gaps_at_least_half_second': {'rx': None}}}))
     candidate = dict(kind='rx_crc_gate', decoded=dict(type='I', ns=89), line_frame=tag + 10,
                      firmware_crc_valid=True, ring_crc_matches_firmware=True, frame_sha256='original')

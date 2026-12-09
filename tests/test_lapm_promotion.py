@@ -73,6 +73,37 @@ def test_aligns_gaps_to_request_and_excludes_unverified_or_unordered_acks():
                                        'ring_not_independently_verified': 1}
 
 
+@pytest.mark.parametrize('samples', [40, 80, 160])
+def test_default_promotion_window_has_constant_duration(samples):
+    result = saved_shape()
+    trace = result['imodem']['lapm_trace']
+    scale = 160 // samples
+    result['analog']['rom_link_errors']['rate_trace']['events'][0]['line_frame'] *= scale
+    trace.update(line_frame_samples=samples, origin_line_frame=50 * scale,
+                 window_line_frames=400 * scale)
+    for row in trace['packets']:
+        row['line_frame'] *= scale
+    trace['packets'].append(packet(425 * scale, 'rx_crc_gate'))
+    trace['counts']['rx_crc_gate'] += 1
+    report = compare_window(result)
+    assert [frames * samples for frames in report['relative_window']] == [-4000, 52000]
+    assert report['endpoints']['imodem']['longest_completed_i_gaps_at_least_half_second']['tx_staged']['seconds'] == .8
+
+
+def test_accepts_only_accounted_for_packet_cap_past_window():
+    result = saved_shape()
+    trace = result['imodem']['lapm_trace']
+    trace['packet_limit'] = len(trace['packets'])
+    trace['counts']['rx_crc_gate'] += 9
+    trace['counts']['packets_dropped_at_limit'] = 9
+    assert compare_window(result, before=25, after=90)['traffic_verified'] is False
+    with pytest.raises(ValueError, match='packet capture was truncated'):
+        compare_window(result, before=25, after=91)
+    trace['counts']['packets_dropped_at_limit'] -= 1
+    with pytest.raises(ValueError, match='packet capture was truncated'):
+        compare_window(result, before=25, after=90)
+
+
 @pytest.mark.parametrize('defect,message', [
     ('request', 'exactly one signature-verified'), ('truncated', 'packet capture was truncated'),
     ('rewind', 'counter rewind'), ('horizon', 'outside the configured'),

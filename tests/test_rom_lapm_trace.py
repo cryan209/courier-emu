@@ -75,6 +75,22 @@ def test_wrapped_crc_verified_rnr_snapshot_is_read_only():
     assert before == (bytes(uc.memory), uc.registers)
 
 
+@pytest.mark.parametrize('samples', [40, 80, 160])
+def test_default_capture_horizon_is_30_seconds_on_the_line_grid(samples):
+    m = machine()
+    line = m.dsp_bridge.line
+    line.frame_samples = samples
+    trace = RomLapmTrace(m)
+    assert trace.active()
+    frame_count = 240000 // samples
+    assert trace.status()['window_line_frames'] == frame_count
+    assert trace.status()['line_frame_samples'] == samples
+    line.frames += frame_count - 1
+    assert trace.active()
+    line.frames += 1
+    assert not trace.active()
+
+
 def test_tx_stage_bounds_and_limits_are_explicit():
     m = machine()
     trace = RomLapmTrace(m, packet_limit=1, state_limit=1, window_frames=10)

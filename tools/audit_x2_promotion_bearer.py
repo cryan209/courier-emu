@@ -11,6 +11,7 @@ import wave
 from courier_emu.sip import linear_to_ulaw, ulaw_to_linear
 from courier_emu.v120 import crc16
 from tools.analyze_upstream_gate import analyze as decode_native
+from tools.compare_lapm_promotion import promotion_window
 from tools.correlate_lapm_downstream import correlate
 from tools.decode_imodem_startup import inspect
 
@@ -75,7 +76,7 @@ def _compare(source, destination, stride, offset, source_start, source_end):
             'first_mismatch_source_sample': first}
 
 
-def _upstream_ack(result, capture, frame, nr):
+def _upstream_ack(result, capture, frame, nr, *, frame_samples=160):
     end = capture['capture']
     key = ('upstream_descrambler_trace' if capture.get('capture', {}).get('pc') == '9096'
            else 'upstream_gate_trace')
@@ -89,17 +90,18 @@ def _upstream_ack(result, capture, frame, nr):
     header = bytes((1, 1, nr << 1))  # Analog originated RR command with P=0.
     expected = header + (crc16(header) ^ 0xffff).to_bytes(2, 'little')
     staged = result['analog']['rom_link_errors']['lapm_trace']['packets']
+    before, after = promotion_window(frame_samples)
     tx = [p['line_frame'] - frame for p in staged if p['kind'] == 'tx_staged'
-          and frame - 25 <= p['line_frame'] < frame + 25 and p['header_hex'] == header.hex()]
+          and frame - before <= p['line_frame'] < frame + before and p['header_hex'] == header.hex()]
     exact, malformed, later_poll = [], [], []
     for e in capture['events']:
         low, high = e['first_observed_line_frame'] - frame, e['last_observed_line_frame'] - frame
-        if not (-25 <= low < 325):
+        if not (-before <= low < after):
             continue
         prefix = bytes.fromhex(e['header_hex'])
         if e['crc_valid'] and e['octets'] == len(expected) and prefix == expected:
             exact.append([low, high])
-        elif not e['crc_valid'] and low < 25 and prefix.startswith(header):
+        elif not e['crc_valid'] and low < before and prefix.startswith(header):
             # Decoded prefix only: do not label an abort as reception of the ACK.
             matching = next((i for i, (a, b) in enumerate(zip(prefix, expected)) if a != b),
                             min(len(prefix), len(expected)))
@@ -116,11 +118,11 @@ def _upstream_ack(result, capture, frame, nr):
             'capture_gaps': end['gaps']}
 
 
-def audit_transport(folder, bridge, frame):
-    if (not bridge['line']['digital'] or bridge['line']['frame_samples'] != 160
+def audit_transport(folder, bridge, frame, *, frame_samples=160):
+    if (not bridge['line']['digital'] or bridge['line']['frame_samples'] != frame_samples
             or bridge['line']['sample_rate'] != 8000):
-        raise ValueError('expected a virtual 20 ms / 8 kHz digital pair')
-    start, end = (frame - 25) * 160, (frame + 325) * 160
+        raise ValueError('expected a virtual 8 kHz digital pair on the trace line grid')
+    start, end = frame * frame_samples - 4000, frame * frame_samples + 52000
     down_gain = 10 ** (bridge['ulaw_to_analog_db'] / 20)
     up_gain = 10 ** (bridge['analog_to_ulaw_db'] / 20)
     imodem_tx = (folder / 'imodem-tx.g711').read_bytes()
@@ -143,11 +145,13 @@ def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=No
     result = json.loads((folder / 'result.json').read_text())
     trace = correlate(result, native_source=native_source)
     frame = trace['rate_request_line_frame']
-    transport = audit_transport(folder, result['bridge'], frame)
+    samples = trace['line_frame_samples']
+    before, after = promotion_window(samples)
+    transport = audit_transport(folder, result['bridge'], frame, frame_samples=samples)
     imodem_tx = (folder / 'imodem-tx.g711').read_bytes()
     # This explicit bounded interval must still use the startup constellation;
     # inspect() rejects unsupported groups instead of skipping them.
-    near = frame * 160 - transport['downstream']['fixed_destination_offset_samples']
+    near = frame * samples - transport['downstream']['fixed_destination_offset_samples']
     decoded = inspect(imodem_tx, start_sample=near - 12000, end_sample=near + startup_after)
     by_hash = defaultdict(list)
     for row in trace['analog_pre_gate_i_frames']:
@@ -159,14 +163,14 @@ def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=No
     for p in cpu:
         if (p['kind'] == 'rx_crc_gate' and p.get('firmware_crc_valid')
                 and p.get('ring_crc_matches_firmware') and p.get('frame_sha256')
-                and frame - 25 <= p['line_frame'] < frame + 325):
+                and frame - before <= p['line_frame'] < frame + after):
             cpu_exact[p['frame_sha256']].append(p['line_frame'] - frame)
     native_by_hash = defaultdict(list)
     if native_source is not None:
         for e in native_source['events']:
             if (e['crc_valid'] and e['decoded']['type'] == 'I'
-                    and e['first_observed_line_frame'] < frame + 25
-                    and e['last_observed_line_frame'] >= frame - 25):
+                    and e['first_observed_line_frame'] < frame + before
+                    and e['last_observed_line_frame'] >= frame - before):
                 native_by_hash[e['frame_sha256']].append([
                     e['first_observed_line_frame'] - frame, e['last_observed_line_frame'] - frame])
     selected = []
@@ -176,8 +180,9 @@ def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=No
         digest = event['frame_sha256']
         # Include native-source/PCM witnesses by hash even when the analog
         # pre-gate observation is missing and this is not the resumed N(S).
-        matches_resume = resumed == event['decoded']['ns'] and event['end_group_sample'] >= near - 25 * 160
-        native_near_request = (digest in native_by_hash and event['end_group_sample'] >= near - 25 * 160)
+        in_source_window = event['end_group_sample'] >= near - 4000
+        matches_resume = resumed == event['decoded']['ns'] and in_source_window
+        native_near_request = digest in native_by_hash and in_source_window
         if digest not in by_hash and not (matches_resume or native_near_request):
             continue
         selected.append({k: event[k] for k in ('decoded', 'frame_sha256', 'first_group_sample', 'end_group_sample')}
@@ -190,7 +195,7 @@ def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=No
     occurrences = Counter(item['frame_sha256'] for item in selected)
     for item in selected:
         item['identical_hash_selected_wire_observations'] = occurrences[item['frame_sha256']]
-    return {'rate_request_line_frame': frame, **transport,
+    return {'rate_request_line_frame': frame, 'line_frame_samples': samples, **transport,
             'traffic_verified': trace['traffic_verified'], 'diagnostics_verified': trace['diagnostics_verified'],
             'analog_rx_gap': gap,
             'startup_decode_source_window': [decoded['first_sample'], decoded['end_sample']],
@@ -199,7 +204,7 @@ def audit(folder, *, startup_after=1280, native_source=None, upstream_capture=No
             'analog_pre_gate_unverified_snapshots': trace['analog_pre_gate_unverified_snapshots'],
             'analog_pre_gate_unsupported_rows': trace['analog_pre_gate_unsupported_rows'],
             'startup_wire_i_frames': selected,
-            'upstream_ack_evidence': (_upstream_ack(result, upstream_capture, frame, resumed)
+            'upstream_ack_evidence': (_upstream_ack(result, upstream_capture, frame, resumed, frame_samples=samples)
                                       if upstream_capture is not None else None),
             'interpretation': 'Exact fixed-offset comparisons between archived line recordings only; '
                               'not verification of later delivery inside either DSP. Frame hashes '

@@ -13,12 +13,19 @@ def _check_window(trace, start, end):
     origin = trace['origin_line_frame']
     if not origin <= start < end <= origin + trace['window_line_frames']:
         raise ValueError('promotion window falls outside the configured LAPM trace')
-    counts = Counter(p['kind'] for p in trace['packets'])
-    for kind in ('rx_crc_gate', 'tx_staged'):
-        if counts[kind] != trace['counts'].get(kind, 0):
+    packets = trace['packets']
+    counts = Counter(p['kind'] for p in packets)
+    missing = [trace['counts'].get(kind, 0) - counts[kind] for kind in ('rx_crc_gate', 'tx_staged')]
+    if any(missing):
+        # The observer keeps an append-only prefix at its cap. Only accept
+        # truncation when all omissions are accounted for by that cap and
+        # the retained prefix is observed strictly past the analysis window.
+        if (min(missing) < 0 or len(packets) != trace.get('packet_limit')
+                or sum(missing) != trace['counts'].get('packets_dropped_at_limit')
+                or not packets or packets[-1]['line_frame'] < end):
             raise ValueError('LAPM packet capture was truncated')
     # A configured capture horizon does not prove the run actually reached it.
-    if not trace['packets'] or trace['packets'][-1]['line_frame'] < end - 1:
+    if not packets or packets[-1]['line_frame'] < end - 1:
         raise ValueError('promotion window extends past the last LAPM observation')
 
 
@@ -98,20 +105,30 @@ def _acks_during_staged_gap(packets, restart_ns, anchor):
     return list(groups.values())
 
 
-def compare_window(result, *, before=25, after=325):
-    if before < 1 or after < 1:
-        raise ValueError('before and after must be positive line-frame counts')
+def promotion_window(samples):
+    """Frame counts covering the historical -0.5 to +6.5 s audit window."""
+    if samples <= 0:
+        raise ValueError('line frame size must be positive')
+    return (4000 + samples - 1) // samples, (52000 + samples - 1) // samples
+
+
+def compare_window(result, *, before=None, after=None):
     analog = result['analog']['rom_link_errors']
     rate = analog['rate_trace']
     events = [e for e in rate['events'] if e['tag'] == 0x54]
     if not rate['signature_verified'] or rate['counts'].get('rate_request') != 1 or len(events) != 1:
         raise ValueError('expected exactly one signature-verified analog rate request')
     anchor = events[0]['line_frame']
-    start, end = anchor - before, anchor + after
     traces = {'analog': analog['lapm_trace'], 'imodem': result['imodem']['lapm_trace']}
     samples = traces['analog']['line_frame_samples']
     if samples <= 0 or traces['imodem']['line_frame_samples'] != samples:
         raise ValueError('LAPM trace line-frame sizes must match')
+    default_before, default_after = promotion_window(samples)
+    before = default_before if before is None else before
+    after = default_after if after is None else after
+    if before < 1 or after < 1:
+        raise ValueError('before and after must be positive line-frame counts')
+    start, end = anchor - before, anchor + after
     endpoints = {}
     for side, trace in traces.items():
         _check_window(trace, start, end)
@@ -153,8 +170,8 @@ def compare_window(result, *, before=25, after=325):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('results', nargs='+', type=Path)
-    parser.add_argument('--before', type=int, default=25)
-    parser.add_argument('--after', type=int, default=325)
+    parser.add_argument('--before', type=int, help='line frames before request (default: cover 0.5 s)')
+    parser.add_argument('--after', type=int, help='line frames after request (default: cover 6.5 s)')
     args = parser.parse_args()
     reports = []
     for path in args.results:

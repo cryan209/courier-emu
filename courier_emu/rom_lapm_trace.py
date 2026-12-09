@@ -63,9 +63,9 @@ def decode_header(data):
 
 
 class RomLapmTrace:
-    def __init__(self, machine, *, packet_limit=8192, state_limit=32768, window_frames=1500,
+    def __init__(self, machine, *, packet_limit=8192, state_limit=32768, window_frames=None,
                  profile='403', line_getter=None, online_getter=None):
-        if min(packet_limit, state_limit, window_frames) < 1:
+        if min(packet_limit, state_limit) < 1 or (window_frames is not None and window_frames < 1):
             raise ValueError('trace limits must be positive')
         self.machine, self.profile = machine, profile
         self.layout = LAYOUTS[profile]
@@ -104,7 +104,12 @@ class RomLapmTrace:
         frame = line.frames
         if self.origin_frame is None:
             self.origin_frame = frame
-        return self.origin_frame <= frame < self.origin_frame + self.window_frames
+        return self.origin_frame <= frame < self.origin_frame + self.capture_frames(line)
+
+    def capture_frames(self, line):
+        # Preserve the 30-second observation horizon on other line grids.
+        samples = getattr(line, 'frame_samples', 160)
+        return (240_000 + samples - 1) // samples if self.window_frames is None else self.window_frames
 
     @staticmethod
     def word(uc, base, offset):
@@ -199,7 +204,7 @@ class RomLapmTrace:
     def status(self):
         line = self.line_getter()
         return {'signature_verified': True, 'profile': self.profile,
-                'origin_line_frame': self.origin_frame, 'window_line_frames': self.window_frames,
+                'origin_line_frame': self.origin_frame, 'window_line_frames': self.capture_frames(line),
                 'line_frame_samples': getattr(line, 'frame_samples', 160),
                 'state_base': self.layout['state'], 'flow_offset': self.layout['flow'],
                 'flow_state_offsets': list(self.layout['flow_states']),

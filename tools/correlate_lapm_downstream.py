@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tools.analyze_rate_trace import analyze as decode_analog
 from tools.analyze_upstream_gate import analyze as decode_native
-from tools.compare_lapm_promotion import compare_window
+from tools.compare_lapm_promotion import compare_window, promotion_window
 
 
 def _rx_frames(trace, start, end):
@@ -36,12 +36,12 @@ def _gate_writes(writes, first, last, anchor_instruction):
             'retained_writes_during_frame': [describe(w) for w in during]}
 
 
-def _recovery_landmarks(trace, anchor):
+def _recovery_landmarks(trace, anchor, after):
     # The I-modem is the answering endpoint in this pair: address 3 is a
     # peer command on receive, and its response uses the same address.
     def poll(event):
         h = event.get('decoded', {})
-        return (anchor <= event['line_frame'] < anchor + 325 and h.get('type') == 'RR'
+        return (anchor <= event['line_frame'] < anchor + after and h.get('type') == 'RR'
                 and h.get('address') == 3 and h.get('pf') == 1)
 
     packets = iter(trace['packets'])
@@ -66,7 +66,7 @@ def _recovery_landmarks(trace, anchor):
                   and first['cpu_retired'] < p['cpu_retired'] < reply['cpu_retired']]
     entry = next((p for p in trace['states'] if state_complete and p['offset'] == 0xe5a5
                   and p['old'] == 3 and p['value'] == 4
-                  and first['line_frame'] <= p['line_frame'] < anchor + 325), None)
+                  and first['line_frame'] <= p['line_frame'] < anchor + after), None)
     return {'first_peer_rr_poll_relative_frame': first['line_frame'] - anchor,
             'first_peer_rr_poll_nr': first['decoded']['nr'],
             'next_rr_reply_relative_frame': reply['line_frame'] - anchor if reply else None,
@@ -77,6 +77,8 @@ def _recovery_landmarks(trace, anchor):
 def correlate(result, *, native_source=None):
     comparison = compare_window(result)
     anchor = comparison['rate_request_line_frame']
+    samples = comparison['line_frame_samples']
+    before, after = promotion_window(samples)
     analog = result['analog']
     rom = analog['rom_link_errors']
     rate = rom['rate_trace']
@@ -87,7 +89,7 @@ def correlate(result, *, native_source=None):
         raise ValueError('incomplete analog rate bit capture')
     anchor_instruction = request['snapshots'][0]['dsp']['instructions']
     decoded, = decode_analog(rate)
-    rx = _rx_frames(rom['lapm_trace'], anchor - 25, anchor + 325)
+    rx = _rx_frames(rom['lapm_trace'], anchor - before, anchor + after)
     cpu_by_hash = defaultdict(list)
     for p in rx:
         cpu_by_hash[p['frame_sha256']].append(_cpu_packet(p, anchor))
@@ -105,8 +107,8 @@ def correlate(result, *, native_source=None):
             raise ValueError('native capture summary does not match the pair result')
         for event in native_source['events']:
             if (event['crc_valid'] and event['decoded']['type'] == 'I'
-                    and event['first_observed_line_frame'] < anchor + 25
-                    and event['last_observed_line_frame'] >= anchor - 25):
+                    and event['first_observed_line_frame'] < anchor + before
+                    and event['last_observed_line_frame'] >= anchor - before):
                 source_by_hash[event['frame_sha256']].append({
                     'first_relative_line_frame': event['first_observed_line_frame'] - anchor,
                     'last_relative_line_frame': event['last_observed_line_frame'] - anchor,
@@ -131,8 +133,9 @@ def correlate(result, *, native_source=None):
     for row in rows:
         row['identical_hash_analog_pre_gate_observations'] = digest_counts[row['frame_sha256']]
     return {'rate_request_line_frame': anchor,
-            'source_relative_window': [-25, 25] if native_source is not None else None,
-            'cpu_relative_window': [-25, 325],
+            'line_frame_samples': samples,
+            'source_relative_window': [-before, before] if native_source is not None else None,
+            'cpu_relative_window': [-before, after],
             'analog_pre_gate_capture_runs': decoded['capture_runs'],
             'analog_pre_request_snapshots': len(request.get('pre_request_bit_snapshots', [])),
             'analog_pre_gate_unverified_snapshots': decoded['unverified_snapshots'],
@@ -143,7 +146,7 @@ def correlate(result, *, native_source=None):
             'analog_rx_gap': comparison['endpoints']['analog'][
                 'longest_completed_i_gaps_at_least_half_second']['rx'],
             'analog_pre_gate_i_frames': rows,
-            'imodem_recovery_landmarks': _recovery_landmarks(result['imodem']['lapm_trace'], anchor),
+            'imodem_recovery_landmarks': _recovery_landmarks(result['imodem']['lapm_trace'], anchor, after),
             'interpretation':  'Exact hashes include FCS. Multiple matches stay ambiguous. Absence is '
                               'bounded to the retained observations, not proof of loss outside them. '
                               'Gate writes are retained DSP observations, not a per-bit gate trace. '

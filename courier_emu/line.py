@@ -140,6 +140,8 @@ class LineLink:
     connected, and each sees the other go off hook.
     """
 
+    frame_samples = LINE_FRAME_SAMPLES
+
     path: str
     listen: bool = False
     audio_only: bool = False
@@ -407,6 +409,7 @@ class LineLink:
             "sample_rate": DAA_SAMPLE_RATE,
             "frame_samples": LINE_FRAME_SAMPLES,
             "frame_ms": LINE_FRAME_MS,
+            "window_frames": LINE_WINDOW_FRAMES,
             "record_prefix": self.record_prefix,
             "frames": self.frames,
             "connected": self.connected,
