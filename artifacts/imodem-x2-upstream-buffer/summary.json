@@ -1,0 +1,491 @@
+{
+  "raw_capture_path": "/tmp/courier-x2-ring-tail.JNZMJB/run",
+  "environment": {
+    "COURIER_403_RATE_TX_TRACE": "dequeue"
+  },
+  "command": [
+    ".venv/bin/python",
+    "tools/probe_imodem_analog_pair.py",
+    "--wallclock",
+    "--traffic-seconds",
+    "90",
+    "--link-diagnostics",
+    "--analog-settings",
+    "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+    "--imodem-settings",
+    "S54=0S58=48&A3&B1Q0",
+    "--imodem-nvram",
+    "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+    "--instructions",
+    "3000000000",
+    "--analog-instructions",
+    "2000000000",
+    "--output",
+    "run",
+    "--trace-link-errors",
+    "--analog-tx-level",
+    "8",
+    "--analog-link-diagnostics",
+    "--analog-trace-link-errors",
+    "--analog-frame-source",
+    "dsp-xf",
+    "--clock-mode",
+    "coupled",
+    "--analog-trace-lapm",
+    "--trace-lapm",
+    "--analog-dsp-write-watch",
+    "006f",
+    "--trace-upstream-buffer",
+    "--dsp-data-trace",
+    "0x032f"
+  ],
+  "audit_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.audit_x2_imodem_buffer",
+    "run"
+  ],
+  "input_sha256": {
+    "result.json": "e201f733adf9d29a8b460cc93e23a1a4164785dbba50e283b3e080c4487b2ff8",
+    "dsp-program.bin": "8779096562426e07f70189f513af8c2f63e53a10f89631e82393562d00f71fea",
+    "imodem-upstream-descrambler.jsonl": "0d02fdb15fe2b20c0209f0adf4670d33ee4387015e8b67858b93b92b169a74e5",
+    "analog-tx.wav": "722b052432ac3220ca23fdbee78feb603a81441239dfcc3ad647f6c566706d7f",
+    "analog-rx.wav": "996618284eaba9dd3241d35ac81ecda8b0a60243cfbef14caacca09c1d136d1a",
+    "imodem-rx.g711": "983257539f080a2761eff5f216b42268b486dbd235558c3e3b85b06691218662",
+    "imodem-tx.g711": "7c11e61e20526714ad4e61d0f477431ceb5a3e68e9523c7e7a96476fafd09018"
+  },
+  "record_gap_deciseconds": {
+    "analog": 60,
+    "imodem": 34
+  },
+  "rate_request_line_frame": 2955,
+  "traffic_verified": false,
+  "diagnostics_verified": true,
+  "analog_rx_gap": {
+    "seconds": 5.92,
+    "before": {
+      "relative_line_frame": 0,
+      "header_hex": "01fa52a1eab15c4c",
+      "type": "I",
+      "address": 1,
+      "ns": 125,
+      "nr": 41,
+      "pf": 0
+    },
+    "after": {
+      "relative_line_frame": 296,
+      "header_hex": "01fc90754a190b2b",
+      "type": "I",
+      "address": 1,
+      "ns": 126,
+      "nr": 72,
+      "pf": 0
+    }
+  },
+  "analog_tx_dequeue": {
+    "crc_valid_frames_all_types": 9,
+    "descrambler_tap": 5,
+    "capture_runs": 1,
+    "unverified_snapshots": 0,
+    "unsupported_rows": 0,
+    "cursor_breaks": 0,
+    "pre_request_snapshots": 16,
+    "expected_rr_observations": [],
+    "exact_neighbor_hash_matches": [
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "035ef2acc98a5205",
+        "frame_sha256": "d2fb6da7737030721d2cb0d99131cb19b97a6db4f4d6f093c8ed161cc73ec291",
+        "first_relative_instruction": -2645161,
+        "last_relative_instruction": -2489607,
+        "imodem_pre_gate_ranges": [
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "0360f2fcda471216",
+        "frame_sha256": "2e081104170ba4dbe830d18ffc0c174d34380435efe924edb973181f6917b405",
+        "first_relative_instruction": -2489926,
+        "last_relative_instruction": -2373331,
+        "imodem_pre_gate_ranges": [
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "0362f256ed11",
+        "frame_sha256": "6828558db29e63cc6d2409178ac216d203cf464db14809d2ba18daf389cb232b",
+        "first_relative_instruction": -2373331,
+        "last_relative_instruction": -2295596,
+        "imodem_pre_gate_ranges": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "0364f418bbef86",
+        "frame_sha256": "1288f8a641fd463b85c4a90b47a7c2558018f27f87bd373c14633914d0cd42d4",
+        "first_relative_instruction": -2295596,
+        "last_relative_instruction": -2198847,
+        "imodem_pre_gate_ranges": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "0366f6da885b",
+        "frame_sha256": "30fa6ee676e36890871384c23e1eb5536407a07d7101b4582e429d73f01ff113",
+        "first_relative_instruction": -2218243,
+        "last_relative_instruction": -2121379,
+        "imodem_pre_gate_ranges": [
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "0368f664266bb2",
+        "frame_sha256": "0ae65d39ccabdcd7ed1fcbb516a78fd8b25c7716971c76039a636d2ad1046803",
+        "first_relative_instruction": -2140494,
+        "last_relative_instruction": -2043307,
+        "imodem_pre_gate_ranges": [
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "036af6bc1bf8",
+        "frame_sha256": "3a28468fc01ef71d165c8f7c7788051259bc279939abd73feb0a715922406a44",
+        "first_relative_instruction": -2062648,
+        "last_relative_instruction": -1966142,
+        "imodem_pre_gate_ranges": [
+          [
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "036cf62c1d88cca2",
+        "frame_sha256": "757f53c423202b5616fe5de9732215663eb30f072928359b56bfff2446174767",
+        "first_relative_instruction": -466452,
+        "last_relative_instruction": -118502,
+        "imodem_pre_gate_ranges": [
+          [
+            3,
+            4
+          ]
+        ]
+      },
+      {
+        "crc_valid": true,
+        "kind": "frame",
+        "header_hex": "0101fa1ddd",
+        "frame_sha256": "3b170afcfe12f9a7d11611de6232b395216a66fa24c17c60171b7647807e035e",
+        "first_relative_instruction": -118502,
+        "last_relative_instruction": -40907,
+        "imodem_pre_gate_ranges": [
+          [
+            4,
+            4
+          ]
+        ]
+      }
+    ],
+    "raw_continuation_to_expected_rr": [],
+    "other_staged_rr_with_malformed_rx_prefix": [],
+    "raw_tail_from_last_exact_neighbor": {
+      "anchor_header_hex": "0101fa1ddd",
+      "anchor_relative_frame": 4,
+      "anchor_frame_bits": 57,
+      "compared_bits": 134,
+      "first_mismatch_from_anchor": 72,
+      "mismatches": 32,
+      "first_mismatch_imodem_observed_relative_frame": 4,
+      "first_mismatch_imodem_gate_open": true,
+      "first_mismatch_imodem_instruction": 2131654776,
+      "first_mismatch_imodem_group_width": 2,
+      "previous_imodem_group_width": 8,
+      "first_two_bit_group": {
+        "imodem_instruction": 2131654776,
+        "imodem_gate_open": true,
+        "relative_line_frame": 4,
+        "previous_imodem_instruction": 2131649931,
+        "offset_from_anchor": 72,
+        "regular_prefix_matches": true,
+        "analog_continuation": "1011001000111101"
+      }
+    },
+    "decoded_group_instruction_spans": [
+      [
+        -3268905,
+        55727
+      ]
+    ]
+  },
+  "imodem_pre_gate": {
+    "nr": 126,
+    "expected_rr_p0_with_fcs_hex": "0101fc2bb8",
+    "analog_staged_relative_frames": [],
+    "valid_exact_native_rr_p0_ranges": [],
+    "malformed_prefix_observations": [],
+    "valid_peer_rr_p1_same_nr_ranges": [
+      [
+        138,
+        138
+      ]
+    ],
+    "capture_gaps": 0,
+    "malformed_near_request": [
+      {
+        "relative_frame_range": [
+          4,
+          4
+        ],
+        "kind": "abort",
+        "header_hex": "",
+        "closed_gate_groups": 0
+      },
+      {
+        "relative_frame_range": [
+          14,
+          14
+        ],
+        "kind": "abort",
+        "header_hex": "40c77ba2010298da",
+        "closed_gate_groups": 26
+      }
+    ],
+    "observed_gate_transitions_near_request": [
+      {
+        "relative_frame": 6,
+        "open": false
+      },
+      {
+        "relative_frame": 16,
+        "open": true
+      }
+    ]
+  },
+  "interpretation": "The analog observation precedes modulation, and the I-modem pre-gate input follows demapping. A CRC-valid TX frame does not prove emitted PCM. Matching prefixes on malformed frames do not count as successful delivery. Absence is bounded to these captures.",
+  "imodem_phase_changes": [
+    {
+      "observer_pc": "a8ba",
+      "instruction": 2131652033,
+      "old": "ba16",
+      "new": "b8b6",
+      "gate_changed": null,
+      "group_relative_frame_bracket": [
+        4,
+        4
+      ],
+      "group_instruction_bracket": [
+        2131649931,
+        2131654776
+      ],
+      "group_width_bracket": [
+        8,
+        2
+      ],
+      "prior_program_words": [
+        "b942",
+        "7a80",
+        "85f5",
+        "ae2f"
+      ],
+      "program_word_at_observer": "b8b6"
+    },
+    {
+      "observer_pc": "a5a6",
+      "instruction": 2132136921,
+      "old": "b8b6",
+      "new": "a45a",
+      "gate_changed": null,
+      "group_relative_frame_bracket": [
+        5,
+        5
+      ],
+      "group_instruction_bracket": [
+        2132134926,
+        2132142937
+      ],
+      "group_width_bracket": [
+        2,
+        2
+      ],
+      "prior_program_words": [
+        "a592",
+        "e308",
+        "a4f3",
+        "ae2f"
+      ],
+      "program_word_at_observer": "a45a"
+    },
+    {
+      "observer_pc": "a54f",
+      "instruction": 2132733680,
+      "old": "a45a",
+      "new": "b8b6",
+      "gate_changed": null,
+      "group_relative_frame_bracket": [
+        6,
+        6
+      ],
+      "group_instruction_bracket": [
+        2132731597,
+        2132740022
+      ],
+      "group_width_bracket": [
+        2,
+        2
+      ],
+      "prior_program_words": [
+        "904b",
+        "ef00",
+        "bc06",
+        "ae2f"
+      ],
+      "program_word_at_observer": "b8b6"
+    },
+    {
+      "observer_pc": "aad4",
+      "instruction": 2137969832,
+      "old": "b8b6",
+      "new": "ba16",
+      "gate_changed": null,
+      "group_relative_frame_bracket": [
+        13,
+        14
+      ],
+      "group_instruction_bracket": [
+        2137967811,
+        2138054237
+      ],
+      "group_width_bracket": [
+        2,
+        8
+      ],
+      "prior_program_words": [
+        "a891",
+        "8a43",
+        "ef00",
+        "ae2f"
+      ],
+      "program_word_at_observer": "ba16"
+    }
+  ],
+  "transport": {
+    "line_sample_window": [
+      468800,
+      524800
+    ],
+    "downstream": {
+      "source_sample_window": [
+        268401,
+        324401
+      ],
+      "destination_sample_window": [
+        468800,
+        524800
+      ],
+      "compared_samples": 56000,
+      "mismatches": 0,
+      "first_mismatch_source_sample": null,
+      "anchor_source_sample": 443403,
+      "fixed_destination_offset_samples": 200399
+    },
+    "upstream": {
+      "source_sample_window": [
+        468800,
+        524800
+      ],
+      "destination_sample_window": [
+        268640,
+        324640
+      ],
+      "compared_samples": 56000,
+      "mismatches": 0,
+      "first_mismatch_source_sample": null,
+      "anchor_source_sample": 543680,
+      "fixed_destination_offset_samples": -200160
+    }
+  },
+  "buffer_handoff": {
+    "selector_change_instruction": 2131652033,
+    "regular_group_instruction": 2131649931,
+    "first_training_group_instruction": 2131654776,
+    "last_regular_octet": "fb",
+    "pre_switch_write_cursor": 74,
+    "pre_switch_read_cursor": 72,
+    "unread_bits_before_switch": "10",
+    "unread_complete_octets": 0,
+    "first_training_write_read_cursors": [
+      74,
+      72
+    ],
+    "unread_ring_bits_still_present": true,
+    "training_group_bits": "01",
+    "last_training_write_read_cursors": [
+      74,
+      72
+    ],
+    "resumed_regular_write_read_cursors": [
+      77,
+      8
+    ],
+    "unread_bits_still_present_at_last_training": true,
+    "source_comparison_qualified": true,
+    "analog_continuation": "1011001000111101",
+    "unread_matches_analog_continuation": true,
+    "offline_drain_control": {
+      "added_plain_bits": "01",
+      "newly_completed_crc_frames": []
+    }
+  },
+  "downstream_startup_decode_error": null,
+  "downstream_resuming_ns_startup_waveform_witnesses": [
+    {
+      "decoded": {
+        "address": 1,
+        "control": 252,
+        "type": "I",
+        "ns": 126,
+        "nr": 42,
+        "pf": 0
+      },
+      "frame_sha256": "2c7d59900a37ff26420ca9104c06c16cd2a651d6332b281a7bed98b8f28145ef",
+      "relative_source_sample_span": [
+        -259,
+        -175
+      ],
+      "analog_cpu_relative_frames": []
+    }
+  ]
+}

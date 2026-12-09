@@ -1,0 +1,519 @@
+[
+  {
+    "raw_capture_path": "/tmp/courier-x2-mixer.AngVW0/run",
+    "environment": {
+      "COURIER_403_RATE_TX_TRACE": "mixer"
+    },
+    "command": [
+      ".venv/bin/python",
+      "tools/probe_imodem_analog_pair.py",
+      "--wallclock",
+      "--traffic-seconds",
+      "90",
+      "--link-diagnostics",
+      "--analog-settings",
+      "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+      "--imodem-settings",
+      "S54=0S58=48&A3&B1Q0",
+      "--imodem-nvram",
+      "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+      "--instructions",
+      "3000000000",
+      "--analog-instructions",
+      "2000000000",
+      "--output",
+      "run",
+      "--trace-link-errors",
+      "--analog-tx-level",
+      "8",
+      "--analog-link-diagnostics",
+      "--analog-trace-link-errors",
+      "--analog-frame-source",
+      "dsp-xf",
+      "--clock-mode",
+      "coupled",
+      "--analog-trace-lapm",
+      "--trace-lapm",
+      "--analog-dsp-write-watch",
+      "006f",
+      "--trace-upstream-descrambler"
+    ],
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_analog_dac",
+      "run"
+    ],
+    "input_sha256": {
+      "result.json": "3436e84b81c3de200a62fb219305fb38f402e8064cfce2d9764ca1d76a095ac4",
+      "analog-tx.wav": "35277b6f6783b957fdf812032b3e224b853b1bebf136959020174927e2fa97a7",
+      "analog-rx.wav": "42ff44f326212b0e2d4c92dc9a63b656e0ace79b188c326be83ed856d6a27d43",
+      "imodem-tx.g711": "f34cbf6c5dbbdd6619444aef125857fad1afcf81c2e3db3cdbeb2f0a0a4230c8",
+      "imodem-rx.g711": "6dcfc08bb2827a746c3ae138148606c7e2b2cb0b57661dc48191cc7484e7ee62",
+      "imodem-upstream-descrambler.jsonl": "5f4da4b26e4a4e26b46fe674c3d3473482ca5bef2477650fcf36dd847769841e",
+      "dsp-program.bin": "af5a3220657f637c94773181ca2fd9687e98d0d3298a2479f06287b73879508a"
+    },
+    "record_gap_deciseconds": {
+      "analog": 40,
+      "imodem": 33
+    },
+    "analog_diagnostic_error": null,
+    "traffic_verified": true,
+    "diagnostics_verified": true,
+    "analog_mixer": {
+      "request_line_frame": 2955,
+      "capture_runs": 1,
+      "unverified_snapshots": 0,
+      "compared_rows": {
+        "before_request": 821,
+        "after_request": 1872
+      },
+      "mismatches": 0,
+      "first_mismatch": null,
+      "first_promotion_continuation_relative_cycle": 100392
+    },
+    "carrier_to_dac": {
+      "native_delay_samples": 19,
+      "calibration": {
+        "samples": 320,
+        "gain": 0.6098208970589702,
+        "correlation": 0.99595298,
+        "relative_rms_error": 0.08987581,
+        "peak_error": 647.31
+      },
+      "held_out_startup": {
+        "samples": 80,
+        "gain": 0.6098208970589702,
+        "correlation": 0.99688388,
+        "relative_rms_error": 0.08185979,
+        "peak_error": 489.57
+      },
+      "held_out_promotion": {
+        "samples": 400,
+        "gain": 0.6098208970589702,
+        "correlation": 0.99447911,
+        "relative_rms_error": 0.10555031,
+        "peak_error": 567.34
+      },
+      "last_32_startup_samples": {
+        "samples": 32,
+        "gain": 0.6098208970589702,
+        "correlation": 0.99784739,
+        "relative_rms_error": 0.07640933,
+        "peak_error": 382.72
+      },
+      "first_32_promotion_samples": {
+        "samples": 32,
+        "gain": 0.6098208970589702,
+        "correlation": 0.99594533,
+        "relative_rms_error": 0.09392809,
+        "peak_error": 493.48
+      }
+    },
+    "imodem_phase_changes": null,
+    "imodem_capture_gaps": 0,
+    "imodem_malformed_near_request": [
+      {
+        "kind": "abort",
+        "header_hex": "",
+        "relative_frame_range": [
+          4,
+          4
+        ]
+      }
+    ],
+    "dac_replay": {
+      "input_rate": 9600.0,
+      "native_sample_span": [
+        427052,
+        430124
+      ],
+      "comparison_relative_sample_span": [
+        -320,
+        1280
+      ],
+      "fitted_first_native_index": 427619.7556152344,
+      "native_request_index": 428204,
+      "fitted_native_index_at_request_line_frame": 428003.7556152344,
+      "calibration": {
+        "compared_samples": 96,
+        "exact_samples": 96,
+        "max_error": 0,
+        "rms_error": 0.0
+      },
+      "held_out_startup": {
+        "compared_samples": 224,
+        "exact_samples": 224,
+        "max_error": 0,
+        "rms_error": 0.0
+      },
+      "held_out_promotion": {
+        "compared_samples": 1280,
+        "exact_samples": 1280,
+        "max_error": 0,
+        "rms_error": 0.0
+      }
+    },
+    "transport": {
+      "line_sample_window": [
+        468800,
+        524800
+      ],
+      "downstream": {
+        "source_sample_window": [
+          268401,
+          324401
+        ],
+        "destination_sample_window": [
+          468800,
+          524800
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 442843,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          468800,
+          524800
+        ],
+        "destination_sample_window": [
+          268640,
+          324640
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 543120,
+        "fixed_destination_offset_samples": -200160
+      }
+    },
+    "interpretation": "DAC replay fits one delay and phase before promotion. Carrier arithmetic and DAC replay are separate checks; neither independently decodes V.34 symbols."
+  },
+  {
+    "raw_capture_path": "/tmp/courier-x2-mixer.AngVW0/repeat",
+    "environment": {
+      "COURIER_403_RATE_TX_TRACE": "mixer"
+    },
+    "command": [
+      ".venv/bin/python",
+      "tools/probe_imodem_analog_pair.py",
+      "--wallclock",
+      "--traffic-seconds",
+      "90",
+      "--link-diagnostics",
+      "--analog-settings",
+      "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+      "--imodem-settings",
+      "S54=0S58=48&A3&B1Q0",
+      "--imodem-nvram",
+      "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+      "--instructions",
+      "3000000000",
+      "--analog-instructions",
+      "2000000000",
+      "--output",
+      "repeat",
+      "--trace-link-errors",
+      "--analog-tx-level",
+      "8",
+      "--analog-link-diagnostics",
+      "--analog-trace-link-errors",
+      "--analog-frame-source",
+      "dsp-xf",
+      "--clock-mode",
+      "coupled",
+      "--analog-trace-lapm",
+      "--trace-lapm",
+      "--analog-dsp-write-watch",
+      "006f",
+      "--trace-upstream-descrambler",
+      "--dsp-data-trace",
+      "0x032f"
+    ],
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_analog_dac",
+      "repeat"
+    ],
+    "input_sha256": {
+      "result.json": "9bba63b6ae7f44f2754280765cac7b37748b2911ed42d6ab5ec24b9749981070",
+      "analog-tx.wav": "ebe2ba3e01d3d420f973488f7923482a065149c7912a3a2c001a8d394356f6ea",
+      "analog-rx.wav": "a94104ca7610c28ea9bb506825dc7f0c0320d2264be42e7f6356e052a066974e",
+      "imodem-tx.g711": "01efbb6f47cfc5c91ee85bebb77795e6f50e62a4b0fc1fa25362813c8b07b9eb",
+      "imodem-rx.g711": "5c53b32de422bb4c36069205dc5db18d0e72c2a2b3341e99611b4137030a7611",
+      "imodem-upstream-descrambler.jsonl": "736f25a91501cdc639b9d5c2eb91ea6bc3f2bab404fa6b0d02ed831883d131dd",
+      "dsp-program.bin": "e70b0def43a7de3b086a9a6ea791fa61aea35ab8c05468850081f7395bfabc64"
+    },
+    "record_gap_deciseconds": {
+      "analog": 39,
+      "imodem": 33
+    },
+    "analog_diagnostic_error": "timeout while returning",
+    "traffic_verified": true,
+    "diagnostics_verified": false,
+    "analog_mixer": {
+      "request_line_frame": 2918,
+      "capture_runs": 1,
+      "unverified_snapshots": 0,
+      "compared_rows": {
+        "before_request": 820,
+        "after_request": 1872
+      },
+      "mismatches": 0,
+      "first_mismatch": null,
+      "first_promotion_continuation_relative_cycle": 100579
+    },
+    "carrier_to_dac": {
+      "native_delay_samples": 19,
+      "calibration": {
+        "samples": 320,
+        "gain": 0.5940495856064202,
+        "correlation": 0.99657571,
+        "relative_rms_error": 0.08268527,
+        "peak_error": 549.38
+      },
+      "held_out_startup": {
+        "samples": 80,
+        "gain": 0.5940495856064202,
+        "correlation": 0.99705815,
+        "relative_rms_error": 0.08184872,
+        "peak_error": 538.14
+      },
+      "held_out_promotion": {
+        "samples": 400,
+        "gain": 0.5940495856064202,
+        "correlation": 0.99449515,
+        "relative_rms_error": 0.10573427,
+        "peak_error": 503.52
+      },
+      "last_32_startup_samples": {
+        "samples": 32,
+        "gain": 0.5940495856064202,
+        "correlation": 0.996107,
+        "relative_rms_error": 0.08876548,
+        "peak_error": 511.29
+      },
+      "first_32_promotion_samples": {
+        "samples": 32,
+        "gain": 0.5940495856064202,
+        "correlation": 0.99730624,
+        "relative_rms_error": 0.07364127,
+        "peak_error": 424.67
+      }
+    },
+    "imodem_phase_changes": [
+      {
+        "observer_pc": "a8ba",
+        "instruction": 2107165494,
+        "old": "ba16",
+        "new": "b8b6",
+        "gate_changed": null,
+        "group_relative_frame_bracket": [
+          4,
+          4
+        ],
+        "group_instruction_bracket": [
+          2107163387,
+          2107168081
+        ],
+        "group_width_bracket": [
+          8,
+          2
+        ],
+        "prior_program_words": [
+          "b942",
+          "7a80",
+          "85f5",
+          "ae2f"
+        ],
+        "program_word_at_observer": "b8b6"
+      },
+      {
+        "observer_pc": "a5a6",
+        "instruction": 2107650242,
+        "old": "b8b6",
+        "new": "a45a",
+        "gate_changed": null,
+        "group_relative_frame_bracket": [
+          4,
+          4
+        ],
+        "group_instruction_bracket": [
+          2107648247,
+          2107656274
+        ],
+        "group_width_bracket": [
+          2,
+          2
+        ],
+        "prior_program_words": [
+          "a592",
+          "e308",
+          "a4f3",
+          "ae2f"
+        ],
+        "program_word_at_observer": "a45a"
+      },
+      {
+        "observer_pc": "a54f",
+        "instruction": 2108247160,
+        "old": "a45a",
+        "new": "b8b6",
+        "gate_changed": null,
+        "group_relative_frame_bracket": [
+          5,
+          5
+        ],
+        "group_instruction_bracket": [
+          2108245077,
+          2108253518
+        ],
+        "group_width_bracket": [
+          2,
+          2
+        ],
+        "prior_program_words": [
+          "904b",
+          "ef00",
+          "bc06",
+          "ae2f"
+        ],
+        "program_word_at_observer": "b8b6"
+      },
+      {
+        "observer_pc": "aad4",
+        "instruction": 2113487198,
+        "old": "b8b6",
+        "new": "ba16",
+        "gate_changed": null,
+        "group_relative_frame_bracket": [
+          13,
+          13
+        ],
+        "group_instruction_bracket": [
+          2113485177,
+          2113571650
+        ],
+        "group_width_bracket": [
+          2,
+          8
+        ],
+        "prior_program_words": [
+          "a891",
+          "8a43",
+          "ef00",
+          "ae2f"
+        ],
+        "program_word_at_observer": "ba16"
+      }
+    ],
+    "imodem_capture_gaps": 0,
+    "imodem_malformed_near_request": [
+      {
+        "kind": "abort",
+        "header_hex": "9e434d9388888888",
+        "relative_frame_range": [
+          4,
+          5
+        ]
+      },
+      {
+        "kind": "abort",
+        "header_hex": "",
+        "relative_frame_range": [
+          13,
+          13
+        ]
+      },
+      {
+        "kind": "unaligned",
+        "header_hex": "de134d7205c5aa9a",
+        "relative_frame_range": [
+          14,
+          14
+        ]
+      },
+      {
+        "kind": "abort",
+        "header_hex": "de236812d0c5962e",
+        "relative_frame_range": [
+          14,
+          14
+        ]
+      }
+    ],
+    "dac_replay": {
+      "input_rate": 9600.0,
+      "native_sample_span": [
+        419852,
+        422924
+      ],
+      "comparison_relative_sample_span": [
+        -320,
+        1280
+      ],
+      "fitted_first_native_index": 420515.7556152344,
+      "native_request_index": 421004,
+      "fitted_native_index_at_request_line_frame": 420899.7556152344,
+      "calibration": {
+        "compared_samples": 96,
+        "exact_samples": 96,
+        "max_error": 0,
+        "rms_error": 0.0
+      },
+      "held_out_startup": {
+        "compared_samples": 224,
+        "exact_samples": 224,
+        "max_error": 0,
+        "rms_error": 0.0
+      },
+      "held_out_promotion": {
+        "compared_samples": 1280,
+        "exact_samples": 1280,
+        "max_error": 0,
+        "rms_error": 0.0
+      }
+    },
+    "transport": {
+      "line_sample_window": [
+        462880,
+        518880
+      ],
+      "downstream": {
+        "source_sample_window": [
+          262481,
+          318481
+        ],
+        "destination_sample_window": [
+          462880,
+          518880
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 458600,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          462880,
+          518880
+        ],
+        "destination_sample_window": [
+          262720,
+          318720
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 558880,
+        "fixed_destination_offset_samples": -200160
+      }
+    },
+    "interpretation": "DAC replay fits one delay and phase before promotion. Carrier arithmetic and DAC replay are separate checks; neither independently decodes V.34 symbols."
+  }
+]

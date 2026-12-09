@@ -1,0 +1,626 @@
+[
+  {
+    "run": "compressed",
+    "command": [
+      ".venv/bin/python",
+      "tools/probe_imodem_analog_pair.py",
+      "--wallclock",
+      "--traffic-seconds",
+      "90",
+      "--link-diagnostics",
+      "--analog-settings",
+      "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+      "--imodem-settings",
+      "S54=0S58=48&A3&B1Q0",
+      "--imodem-nvram",
+      "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+      "--instructions",
+      "3000000000",
+      "--analog-instructions",
+      "2000000000",
+      "--output",
+      "compressed",
+      "--trace-link-errors",
+      "--analog-tx-level",
+      "8",
+      "--analog-link-diagnostics",
+      "--analog-trace-link-errors",
+      "--analog-frame-source",
+      "dsp-xf",
+      "--clock-mode",
+      "coupled",
+      "--analog-trace-lapm",
+      "--trace-lapm",
+      "--analog-dsp-write-watch",
+      "006f",
+      "--trace-upstream-gate"
+    ],
+    "result_sha256": "165ab2515c0a97cfb2d3a068ffc0a936b44228a3cbc0b5688f371a1f3375a50d",
+    "record_windows": {
+      "analog": {
+        "max_gap_frames": 59,
+        "received_records": 670,
+        "target_frames": 900
+      },
+      "imodem": {
+        "max_gap_frames": 34,
+        "received_records": 124,
+        "target_frames": 900
+      }
+    },
+    "traffic_failure": "analog: traffic stalled",
+    "rate_request_line_frame": 2918,
+    "relative_window": [
+      -25,
+      325
+    ],
+    "line_frame_samples": 160,
+    "traffic_verified": false,
+    "diagnostics_verified": true,
+    "no_data_compression_requested": false,
+    "endpoints": {
+      "analog": {
+        "longest_completed_i_gaps_at_least_half_second": {
+          "tx_staged": {
+            "seconds": 2.78,
+            "before": {
+              "relative_line_frame": -3,
+              "header_hex": "03eaaa",
+              "type": "I",
+              "address": 3,
+              "ns": 117,
+              "nr": 85,
+              "pf": 0
+            },
+            "after": {
+              "relative_line_frame": 136,
+              "header_hex": "03ecb2",
+              "type": "I",
+              "address": 3,
+              "ns": 118,
+              "nr": 89,
+              "pf": 0
+            },
+            "rx_nr_matching_resuming_ns": [
+              {
+                "type": "RR",
+                "address": 3,
+                "pf": 1,
+                "nr": 118,
+                "count": 1,
+                "first_relative_line_frame": 136,
+                "last_relative_line_frame": 136
+              }
+            ],
+            "tx_payload_ring_samples": null
+          },
+          "rx": {
+            "seconds": 5.78,
+            "before": {
+              "relative_line_frame": -1,
+              "header_hex": "01b0ce504d21ee5d",
+              "type": "I",
+              "address": 1,
+              "ns": 88,
+              "nr": 103,
+              "pf": 0
+            },
+            "after": {
+              "relative_line_frame": 288,
+              "header_hex": "01b2061c0a12ae5a",
+              "type": "I",
+              "address": 1,
+              "ns": 89,
+              "nr": 3,
+              "pf": 0
+            }
+          }
+        },
+        "excluded_rx": {},
+        "pf_controls": [
+          {
+            "direction": "tx_staged",
+            "relative_line_frame": 130,
+            "header_hex": "0301b3",
+            "type": "RR",
+            "address": 3,
+            "nr": 89,
+            "pf": 1
+          },
+          {
+            "direction": "tx_staged",
+            "relative_line_frame": 133,
+            "header_hex": "0301b3",
+            "type": "RR",
+            "address": 3,
+            "nr": 89,
+            "pf": 1
+          },
+          {
+            "direction": "rx",
+            "relative_line_frame": 136,
+            "header_hex": "0301ed9b0c",
+            "type": "RR",
+            "address": 3,
+            "nr": 118,
+            "pf": 1
+          },
+          {
+            "direction": "rx",
+            "relative_line_frame": 139,
+            "header_hex": "0301ed9b0c",
+            "type": "RR",
+            "address": 3,
+            "nr": 118,
+            "pf": 1
+          },
+          {
+            "direction": "rx",
+            "relative_line_frame": 281,
+            "header_hex": "0101e907ff",
+            "type": "RR",
+            "address": 1,
+            "nr": 116,
+            "pf": 1
+          },
+          {
+            "direction": "tx_staged",
+            "relative_line_frame": 281,
+            "header_hex": "0101b3",
+            "type": "RR",
+            "address": 1,
+            "nr": 89,
+            "pf": 1
+          }
+        ]
+      },
+      "imodem": {
+        "longest_completed_i_gaps_at_least_half_second": {
+          "tx_staged": {
+            "seconds": 5.68,
+            "before": {
+              "relative_line_frame": 1,
+              "header_hex": "01bae4",
+              "type": "I",
+              "address": 1,
+              "ns": 93,
+              "nr": 114,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": true,
+                "queued_bytes": 0,
+                "read": 25941,
+                "write": 25941
+              }
+            },
+            "after": {
+              "relative_line_frame": 285,
+              "header_hex": "01b206",
+              "type": "I",
+              "address": 1,
+              "ns": 89,
+              "nr": 3,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": true,
+                "queued_bytes": 0,
+                "read": 25941,
+                "write": 25941
+              }
+            },
+            "rx_nr_matching_resuming_ns": [
+              {
+                "type": "RR",
+                "address": 3,
+                "pf": 1,
+                "nr": 89,
+                "count": 2,
+                "first_relative_line_frame": 134,
+                "last_relative_line_frame": 137
+              },
+              {
+                "type": "I",
+                "address": 3,
+                "pf": 0,
+                "nr": 89,
+                "count": 269,
+                "first_relative_line_frame": 140,
+                "last_relative_line_frame": 282
+              },
+              {
+                "type": "RR",
+                "address": 1,
+                "pf": 1,
+                "nr": 89,
+                "count": 1,
+                "first_relative_line_frame": 285,
+                "last_relative_line_frame": 285
+              }
+            ],
+            "tx_payload_ring_samples": {
+              "captured": 555,
+              "missing": 0,
+              "invalid_pointers": 0,
+              "distinct_valid_line_frames": 62,
+              "empty": 555,
+              "nonempty": 0,
+              "max_queued_bytes": 0,
+              "first_valid_relative_line_frame": 1,
+              "last_valid_relative_line_frame": 285
+            },
+            "host_dte_submissions": {
+              "last_before": {
+                "cpu_instructions": 292240896,
+                "sequence": 127
+              },
+              "strictly_between": 0,
+              "tied_to_endpoint": 0,
+              "first_after": {
+                "cpu_instructions": 321694720,
+                "sequence": 128
+              }
+            }
+          },
+          "rx": {
+            "seconds": 2.78,
+            "before": {
+              "relative_line_frame": 1,
+              "header_hex": "03eaaa85e222",
+              "type": "I",
+              "address": 3,
+              "ns": 117,
+              "nr": 85,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": true,
+                "queued_bytes": 0,
+                "read": 25941,
+                "write": 25941
+              }
+            },
+            "after": {
+              "relative_line_frame": 140,
+              "header_hex": "03ecb2477c934922",
+              "type": "I",
+              "address": 3,
+              "ns": 118,
+              "nr": 89,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": true,
+                "queued_bytes": 0,
+                "read": 25941,
+                "write": 25941
+              }
+            }
+          }
+        },
+        "excluded_rx": {},
+        "pf_controls": [
+          {
+            "direction": "rx",
+            "relative_line_frame": 134,
+            "header_hex": "0301b360b7",
+            "type": "RR",
+            "address": 3,
+            "nr": 89,
+            "pf": 1,
+            "tx_payload_ring": {
+              "compression_flush_enabled": true,
+              "queued_bytes": 0,
+              "read": 25941,
+              "write": 25941
+            }
+          },
+          {
+            "direction": "tx_staged",
+            "relative_line_frame": 134,
+            "header_hex": "0301ed",
+            "type": "RR",
+            "address": 3,
+            "nr": 118,
+            "pf": 1,
+            "tx_payload_ring": {
+              "compression_flush_enabled": true,
+              "queued_bytes": 0,
+              "read": 25941,
+              "write": 25941
+            }
+          },
+          {
+            "direction": "rx",
+            "relative_line_frame": 137,
+            "header_hex": "0301b360b7",
+            "type": "RR",
+            "address": 3,
+            "nr": 89,
+            "pf": 1,
+            "tx_payload_ring": {
+              "compression_flush_enabled": true,
+              "queued_bytes": 0,
+              "read": 25941,
+              "write": 25941
+            }
+          },
+          {
+            "direction": "tx_staged",
+            "relative_line_frame": 137,
+            "header_hex": "0301ed",
+            "type": "RR",
+            "address": 3,
+            "nr": 118,
+            "pf": 1,
+            "tx_payload_ring": {
+              "compression_flush_enabled": true,
+              "queued_bytes": 0,
+              "read": 25941,
+              "write": 25941
+            }
+          },
+          {
+            "direction": "tx_staged",
+            "relative_line_frame": 279,
+            "header_hex": "0101e9",
+            "type": "RR",
+            "address": 1,
+            "nr": 116,
+            "pf": 1,
+            "tx_payload_ring": {
+              "compression_flush_enabled": true,
+              "queued_bytes": 0,
+              "read": 25941,
+              "write": 25941
+            }
+          },
+          {
+            "direction": "rx",
+            "relative_line_frame": 285,
+            "header_hex": "0101b3d802",
+            "type": "RR",
+            "address": 1,
+            "nr": 89,
+            "pf": 1,
+            "tx_payload_ring": {
+              "compression_flush_enabled": true,
+              "queued_bytes": 0,
+              "read": 25941,
+              "write": 25941
+            }
+          }
+        ]
+      }
+    },
+    "interpretation": "Completed gaps only. TX is CPU staging, not wire transmission. RX requires firmware and independent ring CRC. An N(R) match does not establish that firmware advanced its transmit window. Ring samples describe packet-hook observations, not continuous occupancy. Host submissions are not proof of UART delivery or guest consumption."
+  },
+  {
+    "run": "lapm-only",
+    "command": [
+      ".venv/bin/python",
+      "tools/probe_imodem_analog_pair.py",
+      "--wallclock",
+      "--traffic-seconds",
+      "90",
+      "--link-diagnostics",
+      "--analog-settings",
+      "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+      "--imodem-settings",
+      "S54=0S58=48&A3&B1Q0",
+      "--imodem-nvram",
+      "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+      "--instructions",
+      "3000000000",
+      "--analog-instructions",
+      "2000000000",
+      "--output",
+      "lapm-only",
+      "--trace-link-errors",
+      "--analog-tx-level",
+      "8",
+      "--analog-link-diagnostics",
+      "--analog-trace-link-errors",
+      "--analog-frame-source",
+      "dsp-xf",
+      "--clock-mode",
+      "coupled",
+      "--analog-trace-lapm",
+      "--trace-lapm",
+      "--analog-dsp-write-watch",
+      "006f",
+      "--trace-upstream-gate",
+      "--no-data-compression"
+    ],
+    "result_sha256": "777d520e2975750cfa1a50960206485f616e10dac0fd61cc1b66adaaa3b8dc16",
+    "record_windows": {
+      "analog": {
+        "max_gap_frames": 13,
+        "received_records": 552,
+        "target_frames": 900
+      },
+      "imodem": {
+        "max_gap_frames": 15,
+        "received_records": 125,
+        "target_frames": 900
+      }
+    },
+    "traffic_failure": null,
+    "rate_request_line_frame": 2955,
+    "relative_window": [
+      -25,
+      325
+    ],
+    "line_frame_samples": 160,
+    "traffic_verified": true,
+    "diagnostics_verified": true,
+    "no_data_compression_requested": true,
+    "endpoints": {
+      "analog": {
+        "longest_completed_i_gaps_at_least_half_second": {
+          "tx_staged": {
+            "seconds": 0.76,
+            "before": {
+              "relative_line_frame": 15,
+              "header_hex": "035ee2",
+              "type": "I",
+              "address": 3,
+              "ns": 47,
+              "nr": 113,
+              "pf": 0
+            },
+            "after": {
+              "relative_line_frame": 53,
+              "header_hex": "035ae2",
+              "type": "I",
+              "address": 3,
+              "ns": 45,
+              "nr": 113,
+              "pf": 0
+            },
+            "rx_nr_matching_resuming_ns": [
+              {
+                "type": "REJ",
+                "address": 3,
+                "pf": 0,
+                "nr": 45,
+                "count": 1,
+                "first_relative_line_frame": 40,
+                "last_relative_line_frame": 40
+              },
+              {
+                "type": "I",
+                "address": 1,
+                "pf": 0,
+                "nr": 45,
+                "count": 3,
+                "first_relative_line_frame": 41,
+                "last_relative_line_frame": 42
+              }
+            ],
+            "tx_payload_ring_samples": null
+          },
+          "rx": {
+            "seconds": 0.82,
+            "before": {
+              "relative_line_frame": 0,
+              "header_hex": "01e05a0a1968",
+              "type": "I",
+              "address": 1,
+              "ns": 112,
+              "nr": 45,
+              "pf": 0
+            },
+            "after": {
+              "relative_line_frame": 41,
+              "header_hex": "01f05a6132313661",
+              "type": "I",
+              "address": 1,
+              "ns": 120,
+              "nr": 45,
+              "pf": 0
+            }
+          }
+        },
+        "excluded_rx": {},
+        "pf_controls": []
+      },
+      "imodem": {
+        "longest_completed_i_gaps_at_least_half_second": {
+          "tx_staged": {
+            "seconds": 0.7,
+            "before": {
+              "relative_line_frame": 3,
+              "header_hex": "01ee5a",
+              "type": "I",
+              "address": 1,
+              "ns": 119,
+              "nr": 45,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": false,
+                "queued_bytes": 254,
+                "read": 29019,
+                "write": 29273
+              }
+            },
+            "after": {
+              "relative_line_frame": 38,
+              "header_hex": "01f05a",
+              "type": "I",
+              "address": 1,
+              "ns": 120,
+              "nr": 45,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": false,
+                "queued_bytes": 129,
+                "read": 29144,
+                "write": 29273
+              }
+            },
+            "rx_nr_matching_resuming_ns": [],
+            "tx_payload_ring_samples": {
+              "captured": 3,
+              "missing": 0,
+              "invalid_pointers": 0,
+              "distinct_valid_line_frames": 3,
+              "empty": 0,
+              "nonempty": 3,
+              "max_queued_bytes": 254,
+              "first_valid_relative_line_frame": 17,
+              "last_valid_relative_line_frame": 38
+            },
+            "host_dte_submissions": {
+              "last_before": {
+                "cpu_instructions": 296394752,
+                "sequence": 98
+              },
+              "strictly_between": 0,
+              "tied_to_endpoint": 0,
+              "first_after": {
+                "cpu_instructions": 302805504,
+                "sequence": 99
+              }
+            }
+          },
+          "rx": {
+            "seconds": 0.76,
+            "before": {
+              "relative_line_frame": 21,
+              "header_hex": "035ee23134653037",
+              "type": "I",
+              "address": 3,
+              "ns": 47,
+              "nr": 113,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": false,
+                "queued_bytes": 254,
+                "read": 29019,
+                "write": 29273
+              }
+            },
+            "after": {
+              "relative_line_frame": 59,
+              "header_hex": "035ae26433313063",
+              "type": "I",
+              "address": 3,
+              "ns": 45,
+              "nr": 113,
+              "pf": 0,
+              "tx_payload_ring": {
+                "compression_flush_enabled": false,
+                "queued_bytes": 0,
+                "read": 29273,
+                "write": 29273
+              }
+            }
+          }
+        },
+        "excluded_rx": {
+          "firmware_crc_rejected": 1
+        },
+        "pf_controls": []
+      }
+    },
+    "interpretation": "Completed gaps only. TX is CPU staging, not wire transmission. RX requires firmware and independent ring CRC. An N(R) match does not establish that firmware advanced its transmit window. Ring samples describe packet-hook observations, not continuous occupancy. Host submissions are not proof of UART delivery or guest consumption."
+  }
+]

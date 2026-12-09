@@ -21,6 +21,38 @@ def test_analog_transmit_level_uses_at_without_rewriting_the_captured_profile():
             analog_tx_settings('', level)
 
 
+@pytest.mark.parametrize('analog, imodem', [('', ''), ('&M5&K3', 'S58=48&K1')])
+def test_compression_control_is_explicit_and_only_appends_guest_at_settings(analog, imodem):
+    from tools.probe_imodem_analog_pair import data_compression_settings, parser
+    assert parser().parse_args([]).no_data_compression is False
+    assert data_compression_settings(analog, imodem, disabled=False) == (analog, imodem)
+    assert parser().parse_args(['--no-data-compression']).no_data_compression is True
+    assert data_compression_settings(analog, imodem, disabled=True) == (analog + '&K0', imodem + '&K0')
+
+
+@pytest.mark.parametrize('traffic, diagnostics, expected', [
+    (None, None, 0), (True, None, 0), (None, True, 0), (True, True, 0),
+    (False, None, 1), (False, True, 1), (True, False, 1), (None, False, 1),
+])
+def test_requested_diagnostic_failure_is_not_hidden_by_passing_traffic(traffic, diagnostics, expected):
+    from tools.probe_imodem_analog_pair import probe_exit_status
+    assert probe_exit_status(traffic, diagnostics) == expected
+
+
+def test_saved_one_shot_markers_cross_both_directions_after_dte_handoff():
+    from pathlib import Path
+    import json
+    output = Path('artifacts/imodem-marker-handoff-repeat')
+    if not (output / 'result.json').exists():
+        pytest.skip('optional retained one-shot marker control')
+    report = json.loads((output / 'result.json').read_text())
+    summary = json.loads((output / 'summary.json').read_text())
+    assert summary['data_delivery'] == {'analog_to_imodem': True, 'imodem_to_analog': True}
+    assert report['diagnostics_verified'] is True
+    assert report['imodem_dte_handoff']['data_ready']['callback'] in (0x46BA, 0x46CC)
+    assert summary['imodem']['error'] is None and summary['analog']['error'] is None
+
+
 def test_pcm_protocol_selection_disables_the_other_protocol_on_both_sides():
     assert PROTOCOL_S58["x2"] == 32
     assert PROTOCOL_S58["v90"] == 1
@@ -42,6 +74,31 @@ def test_payload_waits_for_connect_result_terminating_lf():
     assert not carrier_connected("\r\nCONNECT\r", complete=True)
     assert carrier_connected("\r\nCONNECT\r\n", complete=True)
     assert carrier_connected("\r\nCONNECT 300\r\n", complete=True)
+
+
+@pytest.mark.parametrize('receiver, callback, expected', [
+    (0, 0x0e0e, False),  # CONNECT is printed while a key still means abort.
+    (0, 0, False),
+    (0, 0x46ba, True),
+    (0, 0x46cc, True),
+    (0xf050, 0x0e0e, True),  # Direct 8N1 FIFO-to-data-queue receiver.
+])
+def test_marker_waits_for_original_dte_data_handoff(receiver, callback, expected):
+    from tools.probe_imodem_analog_pair import imodem_payload_ready
+    ram = bytearray(0x40000)
+    for address, value in ((0xe834, receiver), (0xc922, callback)):
+        ram[0x26000 + address:0x26000 + address + 2] = value.to_bytes(2, 'little')
+    current = SimpleNamespace(machine=SimpleNamespace(mem_read=lambda a, n: ram[a:a + n]))
+    before = bytes(ram)
+    assert imodem_payload_ready(current, '\r\nCONNECT 33333/ARQ/x2/LAPM\r\n') is expected
+    assert bytes(ram) == before
+
+
+def test_marker_does_not_read_unbooted_ram_before_complete_connect():
+    from tools.probe_imodem_analog_pair import imodem_payload_ready
+    current = SimpleNamespace(machine=SimpleNamespace(mem_read=lambda *args: pytest.fail('early RAM read')))
+    assert not imodem_payload_ready(current, '\r\nCONNECT 33333/ARQ/x2/LAPM\r')
+    assert not imodem_payload_ready(current, 'CONNECT call reference 1')
 
 
 def test_rate_requires_a_complete_native_result_on_that_terminal():

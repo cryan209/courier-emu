@@ -115,6 +115,14 @@ def analog_terminal_text(result: dict) -> str:
                  bytes.fromhex(result["serial_hex"])).decode("ascii")
 
 
+def imodem_payload_ready(current, serial: str) -> bool:
+    """A CONNECT banner can precede Ie030002's abort-to-data handoff."""
+    if not carrier_connected(serial, complete=True):
+        return False
+    from tools.probe_imodem_pair import dte_data_ready, dte_receive_state
+    return dte_data_ready(dte_receive_state(current))
+
+
 def connection_rate_bps(serial: str) -> int | None:
     """Read this terminal's native rate; bare CONNECT supplies no rate."""
     match = re.search(r"(?:^|[\r\n])CONNECT +([0-9]+)(?:/[^\r\n]*)?\r\n",
@@ -239,10 +247,30 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--analog-result-mode", type=int, choices=range(5), default=1,
                         help="Hayes X result mode (1 reports speed without dial-tone detection; 0 bare CONNECT)")
     result.add_argument("--imodem-settings", default="", help="extra Hayes settings before answering")
+    result.add_argument('--no-data-compression', action='store_true',
+                        help='explicitly append &K0 to both endpoints after other settings; '
+                             'retains LAPM, rates and traffic gates (default: leave settings unchanged)')
     result.add_argument("--analog-send", default="", help="text to send from the analogue DTE after CONNECT")
     result.add_argument("--imodem-send", default="", help="text to send from the I-modem DTE after CONNECT")
     result.add_argument("--trace-link-bits", action="store_true",
                         help="also retain coherent pre-HDLC DSP bits/counts at the first receive error")
+    result.add_argument('--trace-upstream-gate', action='store_true',
+                        help='passively drain I-modem pre-deframer bits/gate for the first '
+                             '1,500 line frames after CONNECT; requires traffic/output and '
+                             'cannot share the native capture slot with --trace-link-bits')
+    result.add_argument('--trace-upstream-descrambler', action='store_true',
+                        help='capture the I-modem descrambler input and result together; '
+                             'exclusive with other native bit captures')
+    result.add_argument('--trace-upstream-buffer', action='store_true',
+                        help='capture the I-modem upstream bit ring and descrambler at 9096; '
+                             'exclusive with other native captures')
+    result.add_argument('--trace-upstream-slicer', action='store_true',
+                        help='capture I-modem upstream demapper decision residuals; '
+                             'exclusive with other native captures')
+    result.add_argument('--trace-downstream-source', action='store_true',
+                        help='passively drain native I-modem HDLC TX groups before mapping; '
+                             'bounded to 1,500 line frames / 300,000 groups; '
+                             'capture options are exclusive')
     result.add_argument('--trace-lapm', action='store_true',
                         help='passive bounded I-modem LAPM packet/flow-control trace')
     result.add_argument("--trace-link-errors", action="store_true",
@@ -268,8 +296,33 @@ def analog_tx_settings(settings: str, level: str) -> str:
     return f'S39={level}' + settings
 
 
+def probe_exit_status(traffic_verified: bool | None, diagnostics_verified: bool | None) -> int:
+    return int(traffic_verified is False or diagnostics_verified is False)
+
+
+def diagnostic_verification(requested: bool, imodem: dict | None,
+                            analog_requested: bool, analog: dict | None) -> bool | None:
+    if not requested:
+        return None
+    return bool(imodem and imodem['stage'] == 'done' and not imodem['error']
+                and (not analog_requested or
+                     (analog and analog['stage'] == 'done' and not analog['error'])))
+
+
+def data_compression_settings(analog: str, imodem: str, *, disabled: bool) -> tuple[str, str]:
+    """An explicit guest AT request; never changes clocks or traffic checks."""
+    return (analog + '&K0', imodem + '&K0') if disabled else (analog, imodem)
+
+
 def main() -> int:
     args = parser().parse_args()
+    continuous = sum((args.trace_upstream_gate, args.trace_upstream_descrambler, args.trace_upstream_buffer,
+                      args.trace_upstream_slicer, args.trace_downstream_source))
+    if continuous and (not args.output or not args.traffic_seconds or args.trace_link_bits or continuous > 1):
+        raise ValueError('continuous native bit capture requires --output and --traffic-seconds; '
+                         'select only one of --trace-upstream-gate, --trace-upstream-descrambler, '
+                         '--trace-upstream-buffer, --trace-upstream-slicer, --trace-downstream-source '
+                         'and --trace-link-bits')
     # Do not rewrite a captured EEPROM or patch DSP power-control cells.
     # An explicit level is an ordinary AT setting; later user settings win.
     args.analog_settings = analog_tx_settings(args.analog_settings, args.analog_tx_level)
@@ -291,6 +344,8 @@ def main() -> int:
         args.disable_v34 = True
         args.analog_settings += "S54=192B1&M0&B0"
         args.imodem_settings += "S54=192B1&M0&B0"
+    args.analog_settings, args.imodem_settings = data_compression_settings(
+        args.analog_settings, args.imodem_settings, disabled=args.no_data_compression)
     output = args.output.resolve() if args.output else None
     if output:
         output.mkdir(parents=True, exist_ok=True)
@@ -439,12 +494,10 @@ def main() -> int:
             int(args.dsp_data_trace, 16) if args.dsp_data_trace else None
         )
         data_sent = False
+        imodem_dte_handoff = {'connect': None, 'data_ready': None}
         received_text = ""
         transcript_cursor = 0
-        diagnostic_stage = "connecting"
-        connected_at = 0
-        diagnostic_cursor = 0
-        queries = list(args.diagnostics_command or ["ATI6"])
+        imodem_diagnostics = None
         started = time.monotonic()
         analog_capture = (cleanup.enter_context((output / 'analog-dte.bin').open('wb'))
                           if traffic and output else None)
@@ -457,6 +510,19 @@ def main() -> int:
         first_stall = None
         link_errors = None
         lapm_trace = None
+        upstream_trace = None
+        next_upstream_sample = 0
+        if continuous:
+            from tools.imodem_upstream_gate import UpstreamGateTrace
+            capture_name = ('imodem-downstream-source.jsonl' if args.trace_downstream_source else
+                            'imodem-upstream-descrambler.jsonl' if args.trace_upstream_descrambler or args.trace_upstream_buffer else
+                            'imodem-upstream-slicer.jsonl' if args.trace_upstream_slicer else
+                            'imodem-upstream-gate.jsonl')
+            upstream_trace = UpstreamGateTrace(cleanup.enter_context(
+                (output / capture_name).open('x')), downstream=args.trace_downstream_source,
+                descrambler=args.trace_upstream_descrambler, slicer=args.trace_upstream_slicer,
+                buffer=args.trace_upstream_buffer,
+                max_rows=300_000 if args.trace_downstream_source else 150_000)
 
         def link_error_context():
             return {
@@ -487,7 +553,7 @@ def main() -> int:
 
         def pump(current: IsdnMachine) -> None:
             nonlocal traced_core, next_snapshot, data_sent, received_text, transcript_cursor
-            nonlocal diagnostic_stage, connected_at, diagnostic_cursor
+            nonlocal imodem_diagnostics, next_upstream_sample
             nonlocal traffic_origin, traffic_health, first_stall, link_errors, analog_diagnostics, lapm_trace
             if args.trace_lapm and lapm_trace is None:
                 from courier_emu.rom_lapm_trace import RomLapmTrace
@@ -507,6 +573,19 @@ def main() -> int:
                 transcript_cursor = len(transcript)
             if incoming and imodem_capture:
                 imodem_capture.write(incoming)
+            if ((traffic or args.imodem_send) and imodem_dte_handoff['data_ready'] is None
+                    and carrier_connected(received_text, complete=True)):
+                from tools.probe_imodem_pair import dte_data_ready, dte_receive_state
+                state = dict(instructions=current.instructions, **dte_receive_state(current))
+                if imodem_dte_handoff['connect'] is None:
+                    imodem_dte_handoff['connect'] = state
+                if dte_data_ready(state):
+                    # Like the analog terminal, the external I-modem DTE
+                    # must stop starting characters when the modem drops CTS.
+                    # This changes host-driver policy, not guest UART state
+                    # or the existing CONNECT/data-ready traffic origin.
+                    current.channels[current.command_base].host_flow_control = True
+                    imodem_dte_handoff['data_ready'] = state
             if traffic and traffic_health is None:
                 from tools.probe_imodem_pair import dte_data_ready, dte_receive_state
                 # Traffic uses 100-ms ticks independently of socket frame size.
@@ -577,9 +656,9 @@ def main() -> int:
                     if args.link_diagnostics and bri.call_state == 'active':
                         # Freeze the measured window before escaping. ATI6
                         # then observes the firmware's own link counters.
-                        diagnostic_stage = 'guard'
-                        connected_at = current.instructions
-                        diagnostic_cursor = len(received_text)
+                        from tools.imodem_terminal_diagnostics import ImodemTerminalDiagnostics
+                        imodem_diagnostics = ImodemTerminalDiagnostics(
+                            current.instructions, frame, args.diagnostics_command or ['ATI6'])
                     else:
                         current.uc.emu_stop()
                 # Keep the saved session bounded by coalescing streamed bytes.
@@ -609,31 +688,33 @@ def main() -> int:
                     except BlockingIOError:
                         pass
             if (args.imodem_send and not data_sent
-                    and carrier_connected(received_text, complete=True)):
+                    and imodem_payload_ready(current, received_text)):
                 current.send_serial(_on_the_wire(args.imodem_send, current.dte_framing()))
                 transcript.append((current.instructions, "sent_data", args.imodem_send))
                 data_sent = True
             if args.link_diagnostics and (not traffic or traffic_health is not None):
-                if diagnostic_stage == "connecting" and carrier_connected(received_text, complete=True):
-                    connected_at = current.instructions
-                    diagnostic_stage = "guard"
-                elif diagnostic_stage == "guard" and current.instructions >= connected_at + 20_000_000:
-                    send(current, "+++")
-                    diagnostic_stage, diagnostic_cursor = "escaping", len(received_text)
-                elif (diagnostic_stage in ("escaping", "diagnostics") and queries
-                        and "\r\nOK\r\n" in received_text[diagnostic_cursor:]):
-                    send(current, queries.pop(0) + "\r")
-                    diagnostic_stage, diagnostic_cursor = "diagnostics", len(received_text)
-                elif diagnostic_stage == "diagnostics" and "\r\nOK\r\n" in received_text[diagnostic_cursor:]:
-                    send(current, "ATO\r")
-                    diagnostic_stage = "done"
-                if (traffic and diagnostic_stage == 'done'
-                        and (analog_diagnostics is None or analog_diagnostics.done)):
-                    current.uc.emu_stop()
+                frame = peer.line.frames * LINE_FRAME_SAMPLES // 800
+                if imodem_diagnostics is None and carrier_connected(received_text, complete=True):
+                    from tools.imodem_terminal_diagnostics import ImodemTerminalDiagnostics
+                    imodem_diagnostics = ImodemTerminalDiagnostics(
+                        current.instructions, frame, args.diagnostics_command or ['ATI6'])
+                if imodem_diagnostics is not None:
+                    command = imodem_diagnostics.poll(current.instructions, frame, incoming)
+                    if command is not None:
+                        send(current, command)
+                    if (imodem_diagnostics.done and
+                            ((traffic and (analog_diagnostics is None or analog_diagnostics.done))
+                             or (not traffic and imodem_diagnostics.error))):
+                        current.uc.emu_stop()
             core = getattr(current.mailbox, "core", None)
             # The mask-ROM bootstrap creates a fresh core, so object identity
             # rather than a one-shot flag decides whether tracing is armed.
             fresh_core = core is not None and core is not traced_core
+            if (upstream_trace is not None and not upstream_trace.done and core is not None
+                    and carrier_connected(received_text, complete=True)
+                    and current.instructions >= next_upstream_sample):
+                upstream_trace.sample(core, peer.line.frames)
+                next_upstream_sample = current.instructions + 5000
             if args.trace_link_bits and core is not None and not getattr(core, '_link_bit_capture', False):
                 # Native captures are coherent at instruction entry. ACC holds
                 # the descrambled bits about to be stored; 0322 is their count.
@@ -673,7 +754,7 @@ def main() -> int:
             """When `pump` next has something to do (see IsdnMachine._update_elision)."""
             if traffic:
                 return 0
-            if args.link_diagnostics and diagnostic_stage != "done":
+            if args.link_diagnostics and (imodem_diagnostics is None or not imodem_diagnostics.done):
                 return 0
             if args.imodem_send and not data_sent and carrier_connected(
                     received_text, complete=True):
@@ -708,6 +789,12 @@ def main() -> int:
         try:
             imodem_result = machine.run(args.instructions).to_dict()
             imodem_result["clock"] = clock_status(machine)
+            if upstream_trace is not None:
+                upstream_trace.finish()
+                key = ('downstream_source_trace' if args.trace_downstream_source else
+                       'upstream_descrambler_trace' if args.trace_upstream_descrambler or args.trace_upstream_buffer else
+                       'upstream_slicer_trace' if args.trace_upstream_slicer else 'upstream_gate_trace')
+                imodem_result[key] = upstream_trace.status()
             if link_errors is not None:
                 imodem_result['link_errors'] = link_errors.status()
             if lapm_trace is not None:
@@ -790,6 +877,12 @@ def main() -> int:
         "clock_mode": args.clock_mode,
         "analog_result_mode": args.analog_result_mode,
         "imodem_settings": args.imodem_settings,
+        "no_data_compression_requested": args.no_data_compression,
+        "imodem_dte_handoff": imodem_dte_handoff,
+        "imodem_link_diagnostics": imodem_diagnostics.status() if imodem_diagnostics else None,
+        "diagnostics_verified": diagnostic_verification(
+            args.link_diagnostics, imodem_diagnostics.status() if imodem_diagnostics else None,
+            args.analog_link_diagnostics, analog_diagnostics.status() if analog_diagnostics else None),
         "imodem_nvram": str(args.imodem_nvram.resolve()) if args.imodem_nvram else None,
         "foreground_overlay_assist": args.assist_overlay_command,
         "dsp_clock_hz": ASIC_DSP_CLOCK_HZ,
@@ -857,6 +950,10 @@ def main() -> int:
             "clock_mode": args.clock_mode,
             "analog_result_mode": args.analog_result_mode,
             "imodem_settings": args.imodem_settings,
+            "no_data_compression_requested": args.no_data_compression,
+            "imodem_dte_handoff": imodem_dte_handoff,
+            "imodem_link_diagnostics": result['imodem_link_diagnostics'],
+            "diagnostics_verified": result['diagnostics_verified'],
             "foreground_overlay_assist": args.assist_overlay_command,
             "connected": carrier_connected(imodem_serial) and carrier_connected(analog_serial),
             "data_delivery": {
@@ -890,7 +987,7 @@ def main() -> int:
             }, indent=2) + '\n')
         (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(result, indent=2, sort_keys=True))
-    return 1 if traffic and not result['traffic_verified'] else 0
+    return probe_exit_status(result.get('traffic_verified'), result.get('diagnostics_verified'))
 
 
 if __name__ == "__main__":

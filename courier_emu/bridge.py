@@ -512,6 +512,10 @@ class CourierDspBridge:
         self.dsp_peek = dict(dsp_peek or {})
         self.dsp_write_watch = dsp_write_watch
         self.trace_rom_link_errors = trace_rom_link_errors
+        self.rate_bit_source = {'1': 'tx', 'queue': 'tx_queue', 'dequeue': 'tx_dequeue',
+                                'symbol': 'tx_symbol', 'symbol-ring': 'tx_symbol_ring',
+                                'shaper': 'tx_shaper', 'mixer': 'tx_mixer'}.get(
+            os.environ.get('COURIER_403_RATE_TX_TRACE'), 'rx')
         self._arm_core_traces()
         self._call_overlay = self._find_call_overlay()
         self._call_overlay_active = False
@@ -1363,9 +1367,11 @@ class CourierDspBridge:
         if traced and hasattr(self.core, "trace_register"):
             self.core.trace_register(int(traced, 0), 4_000_000)
         if self.trace_rom_link_errors and hasattr(self.core, 'set_pc_capture'):
-            # The resident is downloaded later. Validate its original words
-            # when the error snapshot is taken, before interpreting any rows.
-            self.core.set_pc_capture(0x8304, [0x320, 0x322])
+            from .rom_rate_trace import BIT_CAPTURES
+            # This DSP has one capture slot. The rate pilot may replace the
+            # RX profile, but the observer must signature-check its rows.
+            pc, _, _, cells, _ = BIT_CAPTURES[self.rate_bit_source]
+            self.core.set_pc_capture(pc, list(cells))
         if self._dsp_trace_range is not None and hasattr(self.core, "set_pc_trace_range"):
             # A third C50 trace window, for a handler the two compiled-in
             # ranges do not cover.

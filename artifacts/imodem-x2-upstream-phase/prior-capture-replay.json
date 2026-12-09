@@ -1,0 +1,109 @@
+[
+  {
+    "raw_capture_path": "/tmp/courier-x2-queue-rx.2QGp9S/run",
+    "input_sha256": {
+      "result.json": "004664850b03079d0fa4a9186f54e26d2c24b3759d7c585b42605e6062af6415",
+      "imodem-upstream-descrambler.jsonl": "ef38c59257ce18b4da5c9fcf24b4c1d9d1d88d7abcf42b032b9e2efb07263ec3"
+    },
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_upstream_tx",
+      "/tmp/courier-x2-queue-rx.2QGp9S/run",
+      "--descrambler"
+    ],
+    "traffic_verified": true,
+    "raw_tail_from_last_exact_neighbor": {
+      "anchor_header_hex": "0101504dd7",
+      "anchor_relative_frame": 4,
+      "anchor_frame_bits": 56,
+      "compared_bits": 248,
+      "first_mismatch_from_anchor": 159,
+      "mismatches": 44,
+      "first_mismatch_imodem_observed_relative_frame": 4,
+      "first_mismatch_imodem_gate_open": true,
+      "first_mismatch_imodem_instruction": 2082656637,
+      "first_mismatch_imodem_group_width": 2,
+      "previous_imodem_group_width": 8
+    }
+  },
+  {
+    "raw_capture_path": "/tmp/courier-x2-queue-rx.2QGp9S/repeat",
+    "input_sha256": {
+      "result.json": "0e5e9fb678294cf9ab8c1bc448d3eeb086ba36ea58283762114253a9410121b9",
+      "imodem-upstream-descrambler.jsonl": "a490b4c7021583a04571456b124703f3a45a23cc8b65fe2880f66d06efb34ed8"
+    },
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_upstream_tx",
+      "/tmp/courier-x2-queue-rx.2QGp9S/repeat",
+      "--descrambler"
+    ],
+    "traffic_verified": false,
+    "raw_tail_from_last_exact_neighbor": {
+      "anchor_header_hex": "0101fa1ddd",
+      "anchor_relative_frame": 3,
+      "anchor_frame_bits": 57,
+      "compared_bits": 512,
+      "first_mismatch_from_anchor": null,
+      "mismatches": 0
+    }
+  },
+  {
+    "raw_capture_path": "/tmp/courier-x2-dequeue.EA2wMq/read",
+    "input_sha256": {
+      "result.json": "2aae73e26ffe41eb264841853fcc5b4a80f2c9cf2f799b96471ffdb402b2b80c",
+      "imodem-upstream-descrambler.jsonl": "8d03fad758e73754007aff739afbff9d420d492546358066582d176e4196b95f"
+    },
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_upstream_tx",
+      "/tmp/courier-x2-dequeue.EA2wMq/read",
+      "--descrambler"
+    ],
+    "traffic_verified": true,
+    "raw_tail_from_last_exact_neighbor": {
+      "anchor_header_hex": "0101f67117",
+      "anchor_relative_frame": 4,
+      "anchor_frame_bits": 57,
+      "compared_bits": 345,
+      "first_mismatch_from_anchor": 284,
+      "mismatches": 29,
+      "first_mismatch_imodem_observed_relative_frame": 4,
+      "first_mismatch_imodem_gate_open": true,
+      "first_mismatch_imodem_instruction": 2131648967,
+      "first_mismatch_imodem_group_width": 2,
+      "previous_imodem_group_width": 8
+    }
+  },
+  {
+    "raw_capture_path": "/tmp/courier-x2-dequeue.EA2wMq/repeat",
+    "input_sha256": {
+      "result.json": "6d168728448044082b6d1410e0f8b774eb7cfde61d2295a8b035036bd7ae8049",
+      "imodem-upstream-descrambler.jsonl": "1d3aaa1982be89eaf0fb26284441ee5d57b63d827ae92f17bd151ea772ee2969"
+    },
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_upstream_tx",
+      "/tmp/courier-x2-dequeue.EA2wMq/repeat",
+      "--descrambler"
+    ],
+    "traffic_verified": true,
+    "raw_tail_from_last_exact_neighbor": {
+      "anchor_header_hex": "03248cd8fab427b6",
+      "anchor_relative_frame": 3,
+      "anchor_frame_bits": 97,
+      "compared_bits": 512,
+      "first_mismatch_from_anchor": 495,
+      "mismatches": 7,
+      "first_mismatch_imodem_observed_relative_frame": 4,
+      "first_mismatch_imodem_gate_open": true,
+      "first_mismatch_imodem_instruction": 2107175823,
+      "first_mismatch_imodem_group_width": 2,
+      "previous_imodem_group_width": 2
+    }
+  }
+]

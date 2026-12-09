@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from courier_emu import x86_interpreter as api
-from courier_emu.rom_lapm_trace import RomLapmTrace, SIGNATURES, decode_header
+from courier_emu.rom_lapm_trace import LAYOUTS, RomLapmTrace, SIGNATURES, decode_header
 from courier_emu.v120 import crc16
 
 
@@ -91,6 +91,47 @@ def test_tx_stage_bounds_and_limits_are_explicit():
     m.dsp_bridge.line.frames += 10
     trace.on_code(uc, 0x8cb26, 5, None)
     assert trace.counts['tx_staged'] == 2  # Frozen, not continuously accumulating.
+
+
+@pytest.mark.parametrize('native', [False, True])
+def test_imodem_packet_hook_installed_from_live_clock_callback(native):
+    uc = api.Uc(0, 0, profile='386ex')
+    uc.native_enabled = native
+    uc.mem_map(0, 1 << 20)
+    layout = LAYOUTS['imodem']
+    for address, signature in layout['signatures'].items():
+        uc.mem_write(address, signature)
+    pc = layout['tx_pcs'][0]
+    uc.mem_write(pc - 3, b'\x90' * 3)
+    uc.reg_write(api.UC_X86_REG_CS, (pc - 3) >> 4)
+    uc.reg_write(api.UC_X86_REG_DS, layout['ram'])
+    uc.reg_write(api.UC_X86_REG_ES, layout['ram'])
+    base = layout['ram'] * 16
+    uc.mem_write(base + layout['tx_length'], b'\x03')
+    uc.mem_write(base + layout['tx_header'], bytes.fromhex('038002'))
+    uc.mem_write(base + 0xca9c, bytes.fromhex('f884'))
+    uc.mem_write(base + 0xca92, bytes.fromhex('0b65'))
+    uc.mem_write(base + 0xe536, b'\x01')
+    m = machine()
+    m.uc = uc
+    traces = []
+
+    def install(_uc, _total, _user):
+        if not traces:
+            traces.append(RomLapmTrace(m, profile='imodem'))
+
+    uc.instruction_clock_add(4, install)
+    uc.emu_start(pc - 3, 0, count=4)
+    packet, = traces[0].packets
+    assert packet['kind'] == 'tx_staged'
+    assert packet['pc'] == pc
+    assert packet['decoded']['ns'] == 64
+    assert packet['tx_payload_ring'] == {'read': 0x84f8, 'write': 0x650b,
+                                        'queued_bytes': 19, 'compression_flush_enabled': True}
+    assert uc.retired == 4
+    uc.mem_write(base + 0xca92, b'\x00\x00')
+    traces[0].on_code(uc, layout['rx_pc'], 6, None)
+    assert traces[0].packets[-1]['tx_payload_ring']['queued_bytes'] is None
 
 
 def test_bad_signature_fails_before_installing_hooks():

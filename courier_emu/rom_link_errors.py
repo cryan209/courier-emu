@@ -41,9 +41,12 @@ class RomLinkErrorObserver:
         self.hooks = [uc.hook_add(hook, self.on_write, None, address, address)
                       for address in (ERROR_FLAG, BLER_COUNT)]
         self.lapm_trace = None
+        self.rate_trace = None
         if trace_lapm:
             from .rom_lapm_trace import RomLapmTrace
+            from .rom_rate_trace import RomRateTrace
             self.lapm_trace = RomLapmTrace(machine)
+            self.rate_trace = RomRateTrace(machine, limit=limit)
 
     def arm_bank_trace(self):
         # run() closes the DSP before constructing its final result. Verify the
@@ -75,6 +78,8 @@ class RomLinkErrorObserver:
         return report
 
     def record_irq(self, kind, vector, value=0):
+        if self.rate_trace is not None:
+            self.rate_trace.sample()
         lane = getattr(self.machine, '_lane_io', None)
         if lane is None:
             return
@@ -161,15 +166,18 @@ class RomLinkErrorObserver:
                                        0x3e7, 0x3f5, 0x3fb, 0x3ff)}
                 expected = [0xb16f, 0x4c80, 0xee00, 0x1026, 0xbe20]
                 actual = [core.program(0x8304 + i) for i in range(len(expected))]
+                rx_armed = getattr(bridge, 'rate_bit_source', 'rx') == 'rx'
+                verified = rx_armed and actual == expected
                 event['dsp_bit_capture'] = {
                     'pc': 0x8304, 'addresses': [0x320, 0x322],
-                    'signature_words': actual, 'signature_verified': actual == expected,
-                    'rows': core.pc_captures() if actual == expected else []}
+                    'signature_words': actual, 'signature_verified': verified,
+                    'rows': core.pc_captures() if verified else []}
                 event['dsp_data_history'] = core.data_events()[-2048:]
         self.events.append(event)
 
     def status(self):
         return {**({'lapm_trace': self.lapm_trace.status()} if self.lapm_trace is not None else {}),
+                **({'rate_trace': self.rate_trace.status()} if self.rate_trace is not None else {}),
                 'counts': dict(self.counts), 'events': list(self.events),
                 'bler_count': int.from_bytes(self.machine.uc.mem_read(BLER_COUNT, 4), 'little'),
                 'limit_per_phase_and_kind': self.limit,

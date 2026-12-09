@@ -234,6 +234,7 @@ class SerialChannel:
         max_bytes: int = MAX_SERIAL_BYTES,
         pace: int | None = None,
         input_clock_hz: int = UART_CLOCK_LOW_RATES_HZ,
+        host_flow_control: bool = False,
     ) -> None:
         self.base = base
         self.irq = irq
@@ -251,6 +252,13 @@ class SerialChannel:
         # finds `_next_byte` where the skipped one would have left it.
         self.poll_period: int | None = None
         self._advanced_at: int | None = None
+        # External DTE driver policy. The UART itself does not gate RX on
+        # MCR: the host observes the board's inverted CTS output instead.
+        self.host_flow_control = host_flow_control
+        self._rx_inflight = False
+        self._flow_paused = False
+        self.flow_control_stops = 0
+        self.flow_control_polls = 0
         self.rx: deque[int] = deque()
         self.tx = bytearray()  # Bounded report capture, not the live DTE stream.
         self._output = bytearray()
@@ -304,10 +312,28 @@ class SerialChannel:
         character_time = self.character_instructions
         previous = self._advanced_at
         self._advanced_at = instructions
-        if (self.staged and self.poll_period is not None and previous is not None
+        blocked = self._host_transmit_blocked()
+        if blocked:
+            if self.staged:
+                self.flow_control_polls += 1
+            # CTS cannot retract the character whose start bit was already
+            # sent. Do not start another, or bank credit while stopped.
+            if self._rx_inflight and instructions >= self._next_byte:
+                self._receive(self.staged.popleft())
+                self._rx_inflight = False
+            if not self._rx_inflight:
+                self._next_byte = instructions + max(1, character_time)
+            self._flow_paused = True
+        elif self._flow_paused:
+            if not self._rx_inflight:
+                self._next_byte = instructions + max(1, character_time)
+            self._flow_paused = False
+        elif (self.staged and self.poll_period is not None and previous is not None
                 and instructions - previous > self.poll_period):
             self._next_byte = instructions - self.poll_period + character_time
-        if not self.staged:
+        if blocked:
+            pass  # Modem-to-host transmission below continues independently.
+        elif not self.staged:
             # An idle line does not bank up credit for a later burst.
             self._next_byte = instructions + character_time
         elif character_time <= 0:
@@ -319,6 +345,9 @@ class SerialChannel:
                 self._receive(self.staged.popleft())
             if instructions >= self._next_byte:
                 self._next_byte = instructions + character_time
+
+        if not blocked:
+            self._rx_inflight = bool(self.staged)
 
         # THR and the shift register are distinct. A write fills THR; on the
         # next clock advance it transfers to an idle shifter and only then
@@ -337,6 +366,10 @@ class SerialChannel:
             self.tx_holding = None
             self._tx_complete = instructions + max(1, character_time)
             self.thre = True
+
+    def _host_transmit_blocked(self) -> bool:
+        return bool(self.host_flow_control and self.mcr & MCR_RTS
+                    and not self.mcr & MCR_LOOPBACK)
 
     def stable_modem_status(self) -> int | None:
         """MSR snapshot only if reading it would acknowledge nothing.
@@ -514,7 +547,10 @@ class SerialChannel:
             self.lcr = value
             return
         if offset == MCR:
+            was_blocked = self._host_transmit_blocked()
             self.mcr = value
+            if not was_blocked and self._host_transmit_blocked():
+                self.flow_control_stops += 1
             return
         if offset == SCR:
             self.scratch = value
@@ -553,4 +589,7 @@ class SerialChannel:
             "output_dropped": self.output_dropped,
             "capture_truncated": self.transmitted > len(self.tx),
             "overruns": self.overruns,
+            "host_flow_control": self.host_flow_control,
+            "flow_control_stops": self.flow_control_stops,
+            "flow_control_polls": self.flow_control_polls,
         }

@@ -1,0 +1,111 @@
+{
+  "tap": "/tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711",
+  "tap_sha256": "059745327a5d599c07d829ed3cfacd623d7cc5c9f94c83c7803fbb5251c6927d",
+  "source": "first 62 s of run/imodem-rx.g711",
+  "executable": "../v90modem/v90_upstream_replay",
+  "executable_sha256": "f44a3e9b547eff346d75eb01a299ef5636f04e91a4447978d50af188f3b4af80",
+  "common_command": [
+    "../v90modem/v90_upstream_replay",
+    "/tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711",
+    "ulaw",
+    "3200",
+    "24000"
+  ],
+  "trials": [
+    {
+      "mode": "auto",
+      "high_carrier": false,
+      "log": "/tmp/courier-x2-mixer.AngVW0/independent-v34-0.log",
+      "results": [
+        "replay: /tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711, u-law, 3200 baud, 24000 bps, 62.0 s",
+        "replay: no B1 anywhere in this tap -- either it holds no upstream data mode, or the rate/law given is not the one the call used"
+      ],
+      "crc_valid_frames": null,
+      "ascii_bits_bytes": null
+    },
+    {
+      "mode": "auto",
+      "high_carrier": true,
+      "log": "/tmp/courier-x2-mixer.AngVW0/independent-v34-1.log",
+      "results": [
+        "replay: /tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711, u-law, 3200 baud, 24000 bps, 62.0 s",
+        "replay: B1 acquired with the handover at 34.5 s",
+        "replay: finished, 468000 bits published, 0 intact U%07d pattern lines"
+      ],
+      "crc_valid_frames": 0,
+      "ascii_bits_bytes": 664140
+    },
+    {
+      "mode": "cp-prime",
+      "handover_seconds": 37.0,
+      "history_seconds": 1.5,
+      "high_carrier": true,
+      "scrambler_tap": 5,
+      "log": "/tmp/courier-x2-mixer.AngVW0/v34-forced-37.0.log",
+      "results": [
+        "replay: /tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711, u-law, 3200 baud, 24000 bps, 62.0 s",
+        "replay: feeding 1.50 s of history before the handover",
+        "replay: handover forced at 37.0 s",
+        "replay: CP' B1 search started without an E event",
+        "replay: acquired=0",
+        "replay: carrier_lost=1",
+        "replay: carrier loss acknowledged",
+        "replay: 0 bits published"
+      ]
+    },
+    {
+      "mode": "cp-prime",
+      "handover_seconds": 37.5,
+      "history_seconds": 1.5,
+      "high_carrier": true,
+      "scrambler_tap": 5,
+      "log": "/tmp/courier-x2-mixer.AngVW0/v34-forced-37.5.log",
+      "results": [
+        "replay: /tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711, u-law, 3200 baud, 24000 bps, 62.0 s",
+        "replay: feeding 1.50 s of history before the handover",
+        "replay: handover forced at 37.5 s",
+        "replay: CP' B1 search started without an E event",
+        "replay: acquired=0",
+        "replay: carrier_lost=1",
+        "replay: carrier loss acknowledged",
+        "replay: 0 bits published"
+      ]
+    },
+    {
+      "mode": "cp-prime",
+      "handover_seconds": 38.0,
+      "history_seconds": 1.5,
+      "high_carrier": true,
+      "scrambler_tap": 5,
+      "log": "/tmp/courier-x2-mixer.AngVW0/v34-forced-38.0.log",
+      "results": [
+        "replay: /tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711, u-law, 3200 baud, 24000 bps, 62.0 s",
+        "replay: feeding 1.50 s of history before the handover",
+        "replay: handover forced at 38.0 s",
+        "replay: CP' B1 search started without an E event",
+        "replay: acquired=0",
+        "replay: carrier_lost=1",
+        "replay: carrier loss acknowledged",
+        "replay: 0 bits published"
+      ]
+    },
+    {
+      "mode": "cp-prime",
+      "handover_seconds": 38.5,
+      "history_seconds": 1.5,
+      "high_carrier": true,
+      "scrambler_tap": 5,
+      "log": "/tmp/courier-x2-mixer.AngVW0/v34-forced-38.5.log",
+      "results": [
+        "replay: /tmp/courier-x2-mixer.AngVW0/run-through-promotion.g711, u-law, 3200 baud, 24000 bps, 62.0 s",
+        "replay: feeding 1.50 s of history before the handover",
+        "replay: handover forced at 38.5 s",
+        "replay: CP' B1 search started without an E event",
+        "replay: acquired=0",
+        "replay: carrier_lost=1",
+        "replay: carrier loss acknowledged",
+        "replay: 0 bits published"
+      ]
+    }
+  ]
+}

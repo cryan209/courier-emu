@@ -25,7 +25,11 @@ LAYOUTS = {
     'imodem': dict(signatures={0xb5268: bytes.fromhex('813e2ecfb8f0'),
                               0xaed74: bytes.fromhex('c60640cf01'),
                               0xaef59: bytes.fromhex('c60640cf01'),
-                              0xb4c2b: bytes.fromhex('c6069fe501c60663ca01')},
+                              0xb4c2b: bytes.fromhex('c6069fe501c60663ca01'),
+                              # Payload ring setup, pointer subtraction and empty-ring flush gate.
+                              0xa8564: bytes.fromhex('b80065a392caa39acaa390caa39ccab80085a39eca'),
+                              0xa8deb: bytes.fromhex('8b1e9ccaa192ca2bc37903050020'),
+                              0xaee11: bytes.fromhex('0bc07511f60636e5017476e80e12')},
                    rx_pc=0xb5268, tx_pcs=(0xaed74, 0xaef59), ram=0x2600,
                    state=0xe57e, state_size=0x48, reload=0xe537, flow=0xca63, auxiliary=0xd083,
                    rx_read=0xcaa4, rx_write=0xcaa2, queue=0xd072, length=0xd070,
@@ -136,6 +140,17 @@ class RomLapmTrace:
             return
         event = dict(kind=kind, pc=address, **self.context(uc))
         base, segment = event['ds'] * 16, event['es'] * 16
+        if self.profile == 'imodem':
+            # Snapshot at the existing packet hooks, not at every scheduler
+            # visit. These samples cannot prove which branch ran in between.
+            read = self.word(uc, base, 0xca9c)
+            write = self.word(uc, base, 0xca92)
+            event['tx_payload_ring'] = {
+                'read': read, 'write': write,
+                'queued_bytes': ((write - read) % 0x2000
+                                 if 0x6500 <= read < 0x8500 and 0x6500 <= write < 0x8500 else None),
+                'compression_flush_enabled': bool(uc.mem_read(base + 0xe536, 1)[0] & 1),
+            }
         if kind == 'rx_crc_gate':
             length = self.word(uc, base, layout['length'])
             alternate = bytes(uc.mem_read(base + layout['alternate'], 1))[0] & 1

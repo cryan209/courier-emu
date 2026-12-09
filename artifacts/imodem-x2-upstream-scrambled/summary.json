@@ -1,0 +1,810 @@
+[
+  {
+    "raw_capture_path": "/tmp/courier-x2-queue.RYlKFE/run",
+    "environment": {
+      "COURIER_403_RATE_TX_TRACE": "queue"
+    },
+    "command": [
+      ".venv/bin/python",
+      "tools/probe_imodem_analog_pair.py",
+      "--wallclock",
+      "--traffic-seconds",
+      "90",
+      "--link-diagnostics",
+      "--analog-settings",
+      "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+      "--imodem-settings",
+      "S54=0S58=48&A3&B1Q0",
+      "--imodem-nvram",
+      "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+      "--instructions",
+      "3000000000",
+      "--analog-instructions",
+      "2000000000",
+      "--output",
+      "run",
+      "--trace-link-errors",
+      "--analog-tx-level",
+      "8",
+      "--analog-link-diagnostics",
+      "--analog-trace-link-errors",
+      "--analog-frame-source",
+      "dsp-xf",
+      "--clock-mode",
+      "coupled",
+      "--analog-trace-lapm",
+      "--trace-lapm",
+      "--analog-dsp-write-watch",
+      "006f",
+      "--trace-upstream-gate"
+    ],
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_upstream_tx",
+      "run",
+      "--transport"
+    ],
+    "input_sha256": {
+      "result.json": "8f78efde21410a3619afeceb7522161053b3b94cf56cb772366e3282b7604010",
+      "imodem-upstream-gate.jsonl": "e6ae42c7986af88808179a193eee026798244f7f9b3d83b1f5227843d388fba2",
+      "analog-rx.wav": "81cd08a498ccb91a3e4afdb087091718791f9be22977c61dfd773fe3abe90b8b",
+      "analog-tx.wav": "8715f5266010ad4f22b59dbeafe5f992f4c18c4f60bc8b51c3781438bdcee806",
+      "imodem-rx.g711": "e5d3c7e25bcd8d91095d91b2ef1aee6a9edad5709d7208fc0da08edcc45b97b7",
+      "imodem-tx.g711": "82bbd7b67a03d4866642daf0f947cd69b038daf0f0862329c4ce1a92afee0316"
+    },
+    "record_gap_deciseconds": {
+      "analog": 13,
+      "imodem": 17
+    },
+    "rate_request_line_frame": 2993,
+    "traffic_verified": true,
+    "diagnostics_verified": true,
+    "analog_rx_gap": {
+      "seconds": 0.84,
+      "before": {
+        "relative_line_frame": -2,
+        "header_hex": "015ad2c50c00e791",
+        "type": "I",
+        "address": 1,
+        "ns": 45,
+        "nr": 105,
+        "pf": 0
+      },
+      "after": {
+        "relative_line_frame": 40,
+        "header_hex": "016cf0a098e9f1",
+        "type": "I",
+        "address": 1,
+        "ns": 54,
+        "nr": 120,
+        "pf": 0
+      }
+    },
+    "analog_tx_queue": {
+      "crc_valid_frames_all_types": 7,
+      "descrambler_tap": 5,
+      "capture_runs": 1,
+      "unverified_snapshots": 0,
+      "unsupported_rows": 0,
+      "pre_request_snapshots": 16,
+      "expected_rr_observations": [],
+      "exact_neighbor_hash_matches": [
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101525ff4",
+          "frame_sha256": "d7b39060c49ac0dd7b55654d722da6af51d23d134b8d817b8ca3559b6a5561ba",
+          "first_relative_instruction": -2990214,
+          "last_relative_instruction": -2912992,
+          "imodem_pre_gate_ranges": [
+            [
+              -1,
+              -1
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101546991",
+          "frame_sha256": "31d7004f0660e802fe995bea570948daef2160553fe27574f756e6a772fc6c2a",
+          "first_relative_instruction": -2522941,
+          "last_relative_instruction": -2464798,
+          "imodem_pre_gate_ranges": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101567bb2",
+          "frame_sha256": "82c975dcf76829e7c81b13bd075c30ca9b771394ac45e139d01d90a5c2b9d9d2",
+          "first_relative_instruction": -1901731,
+          "last_relative_instruction": -1824400,
+          "imodem_pre_gate_ranges": [
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "010158055b",
+          "frame_sha256": "87c88220e105d5e3e57c7271b4cf708458a0bc1ace7e45d1a61dd7481dbcdef3",
+          "first_relative_instruction": -1125461,
+          "last_relative_instruction": -1048489,
+          "imodem_pre_gate_ranges": [
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "01015a1778",
+          "frame_sha256": "ff50d83409bc926747aff26edb8cfe10df79711cce751b444de997d2c15b1f8e",
+          "first_relative_instruction": -834523,
+          "last_relative_instruction": -756892,
+          "imodem_pre_gate_ranges": [
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "03ee5cd21197ed4b",
+          "frame_sha256": "6040403fdc3fd74e497880e17006f40414acec47e342cd50c3029d133ef293e4",
+          "first_relative_instruction": -756892,
+          "last_relative_instruction": -176468,
+          "imodem_pre_gate_ranges": [
+            [
+              2,
+              3
+            ]
+          ]
+        }
+      ],
+      "decoded_group_instruction_spans": [
+        [
+          -3087708,
+          55627
+        ]
+      ]
+    },
+    "imodem_pre_gate": {
+      "nr": 54,
+      "expected_rr_p0_with_fcs_hex": "01016ca22c",
+      "analog_staged_relative_frames": [],
+      "valid_exact_native_rr_p0_ranges": [
+        [
+          66,
+          66
+        ],
+        [
+          142,
+          142
+        ],
+        [
+          218,
+          218
+        ],
+        [
+          295,
+          296
+        ]
+      ],
+      "malformed_prefix_observations": [],
+      "valid_peer_rr_p1_same_nr_ranges": [],
+      "capture_gaps": 0,
+      "malformed_near_request": [
+        {
+          "relative_frame_range": [
+            3,
+            13
+          ],
+          "kind": "unaligned",
+          "header_hex": "03f05cf339ae5be2",
+          "closed_gate_groups": 24
+        },
+        {
+          "relative_frame_range": [
+            13,
+            14
+          ],
+          "kind": "abort",
+          "header_hex": "8525e1b98bc7ebd0",
+          "closed_gate_groups": 40
+        }
+      ],
+      "observed_gate_transitions_near_request": [
+        {
+          "relative_frame": 13,
+          "open": false
+        },
+        {
+          "relative_frame": 15,
+          "open": true
+        }
+      ]
+    },
+    "interpretation": "The analog observation precedes modulation, and the I-modem pre-gate input follows demapping. A CRC-valid TX frame does not prove emitted PCM. Matching prefixes on malformed frames do not count as successful delivery. Absence is bounded to these captures.",
+    "recorded_transport": {
+      "line_sample_window": [
+        474880,
+        530880
+      ],
+      "downstream": {
+        "source_sample_window": [
+          274481,
+          330481
+        ],
+        "destination_sample_window": [
+          474880,
+          530880
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 442124,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          474880,
+          530880
+        ],
+        "destination_sample_window": [
+          274720,
+          330720
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 542400,
+        "fixed_destination_offset_samples": -200160
+      }
+    }
+  },
+  {
+    "raw_capture_path": "/tmp/courier-x2-queue-rx.2QGp9S/run",
+    "environment": {
+      "COURIER_403_RATE_TX_TRACE": "queue"
+    },
+    "command": [
+      ".venv/bin/python",
+      "tools/probe_imodem_analog_pair.py",
+      "--wallclock",
+      "--traffic-seconds",
+      "90",
+      "--link-diagnostics",
+      "--analog-settings",
+      "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+      "--imodem-settings",
+      "S54=0S58=48&A3&B1Q0",
+      "--imodem-nvram",
+      "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+      "--instructions",
+      "3000000000",
+      "--analog-instructions",
+      "2000000000",
+      "--output",
+      "run",
+      "--trace-link-errors",
+      "--analog-tx-level",
+      "8",
+      "--analog-link-diagnostics",
+      "--analog-trace-link-errors",
+      "--analog-frame-source",
+      "dsp-xf",
+      "--clock-mode",
+      "coupled",
+      "--analog-trace-lapm",
+      "--trace-lapm",
+      "--analog-dsp-write-watch",
+      "006f",
+      "--trace-upstream-descrambler"
+    ],
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_upstream_tx",
+      "run",
+      "--transport",
+      "--descrambler"
+    ],
+    "input_sha256": {
+      "result.json": "004664850b03079d0fa4a9186f54e26d2c24b3759d7c585b42605e6062af6415",
+      "imodem-upstream-descrambler.jsonl": "ef38c59257ce18b4da5c9fcf24b4c1d9d1d88d7abcf42b032b9e2efb07263ec3",
+      "analog-rx.wav": "2dad6718919c1afd96cb11534ac0ba367ec43cc09c3d45e1a726df3493b6d208",
+      "analog-tx.wav": "1f70ad74e543099e18741fa11a2d3e8697031120f8ae87d0f018b9a342b88c69",
+      "imodem-rx.g711": "2e417ca8ac5a0522db051e15e8629ea151b47bc91f1f73c077af2dfb50437803",
+      "imodem-tx.g711": "026bce94b899b4c1b7a01debebd69dd248e9b5aae32e28d52505d9feecf92cbb"
+    },
+    "record_gap_deciseconds": {
+      "analog": 40,
+      "imodem": 12
+    },
+    "rate_request_line_frame": 2880,
+    "traffic_verified": true,
+    "diagnostics_verified": true,
+    "analog_rx_gap": {
+      "seconds": 3.92,
+      "before": {
+        "relative_line_frame": 0,
+        "header_hex": "01506646d0330f7a",
+        "type": "I",
+        "address": 1,
+        "ns": 40,
+        "nr": 51,
+        "pf": 0
+      },
+      "after": {
+        "relative_line_frame": 196,
+        "header_hex": "0152660bc7cf5088",
+        "type": "I",
+        "address": 1,
+        "ns": 41,
+        "nr": 51,
+        "pf": 0
+      }
+    },
+    "analog_tx_queue": {
+      "crc_valid_frames_all_types": 5,
+      "descrambler_tap": 5,
+      "capture_runs": 1,
+      "unverified_snapshots": 0,
+      "unsupported_rows": 0,
+      "pre_request_snapshots": 16,
+      "expected_rr_observations": [
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101525ff4",
+          "frame_sha256": "d7b39060c49ac0dd7b55654d722da6af51d23d134b8d817b8ca3559b6a5561ba",
+          "first_relative_instruction": -119039,
+          "last_relative_instruction": -41075
+        }
+      ],
+      "exact_neighbor_hash_matches": [
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "03664a116df326ca",
+          "frame_sha256": "d0f6dcfb939697b8beeda822b9c2f879b968dadc8cbede01f50cf4aa38c58939",
+          "first_relative_instruction": -2593497,
+          "last_relative_instruction": -2398998,
+          "imodem_pre_gate_ranges": [
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "03684c6c0a007cdc",
+          "frame_sha256": "a6aba01c733d2708b9f977ad931a25034ca756043043da76e9ed399176dfc914",
+          "first_relative_instruction": -2321134,
+          "last_relative_instruction": -2204736,
+          "imodem_pre_gate_ranges": [
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "01014eb22e",
+          "frame_sha256": "075fa7f8459c7bc16abf88466aa352d87477a3eca7e41a960092b3d2e10eba64",
+          "first_relative_instruction": -2204736,
+          "last_relative_instruction": -2146254,
+          "imodem_pre_gate_ranges": [
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101504dd7",
+          "frame_sha256": "4a649224a27cd83f5c455ab2546e6c23210f330a0edafebe01068633fe76cdf1",
+          "first_relative_instruction": -255226,
+          "last_relative_instruction": -196501,
+          "imodem_pre_gate_ranges": [
+            [
+              4,
+              4
+            ]
+          ]
+        }
+      ],
+      "raw_continuation_to_expected_rr": [
+        {
+          "anchor_header_hex": "0101504dd7",
+          "anchor_relative_frame": 4,
+          "expected_rr_start_from_anchor": 112,
+          "compared_bits": 169,
+          "first_mismatch_from_anchor": 159,
+          "mismatches": 6
+        }
+      ],
+      "decoded_group_instruction_spans": [
+        [
+          -3100216,
+          56359
+        ]
+      ]
+    },
+    "imodem_pre_gate": {
+      "nr": 41,
+      "expected_rr_p0_with_fcs_hex": "0101525ff4",
+      "analog_staged_relative_frames": [
+        0
+      ],
+      "valid_exact_native_rr_p0_ranges": [],
+      "malformed_prefix_observations": [
+        {
+          "relative_frame_range": [
+            4,
+            6
+          ],
+          "kind": "abort",
+          "observed_prefix_hex": "0101525fb4a15c23",
+          "matching_prefix_octets": 4,
+          "closed_gate_groups": 8
+        }
+      ],
+      "valid_peer_rr_p1_same_nr_ranges": [],
+      "capture_gaps": 0,
+      "malformed_near_request": [
+        {
+          "relative_frame_range": [
+            4,
+            6
+          ],
+          "kind": "abort",
+          "header_hex": "0101525fb4a15c23",
+          "closed_gate_groups": 8
+        },
+        {
+          "relative_frame_range": [
+            14,
+            14
+          ],
+          "kind": "abort",
+          "header_hex": "de036f9241f45917",
+          "closed_gate_groups": 37
+        },
+        {
+          "relative_frame_range": [
+            14,
+            14
+          ],
+          "kind": "unaligned",
+          "header_hex": "de030f38c5",
+          "closed_gate_groups": 9
+        },
+        {
+          "relative_frame_range": [
+            14,
+            14
+          ],
+          "kind": "abort",
+          "header_hex": "543d9794f3",
+          "closed_gate_groups": 8
+        }
+      ],
+      "observed_gate_transitions_near_request": [
+        {
+          "relative_frame": 6,
+          "open": false
+        },
+        {
+          "relative_frame": 16,
+          "open": true
+        }
+      ]
+    },
+    "interpretation": "The analog observation precedes modulation, and the I-modem pre-gate input follows demapping. A CRC-valid TX frame does not prove emitted PCM. Matching prefixes on malformed frames do not count as successful delivery. Absence is bounded to these captures.",
+    "recorded_transport": {
+      "line_sample_window": [
+        456800,
+        512800
+      ],
+      "downstream": {
+        "source_sample_window": [
+          256401,
+          312401
+        ],
+        "destination_sample_window": [
+          456800,
+          512800
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 443724,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          456800,
+          512800
+        ],
+        "destination_sample_window": [
+          256640,
+          312640
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 544000,
+        "fixed_destination_offset_samples": -200160
+      }
+    }
+  },
+  {
+    "raw_capture_path": "/tmp/courier-x2-queue-rx.2QGp9S/repeat",
+    "environment": {
+      "COURIER_403_RATE_TX_TRACE": "queue"
+    },
+    "command": [
+      ".venv/bin/python",
+      "tools/probe_imodem_analog_pair.py",
+      "--wallclock",
+      "--traffic-seconds",
+      "90",
+      "--link-diagnostics",
+      "--analog-settings",
+      "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+      "--imodem-settings",
+      "S54=0S58=48&A3&B1Q0",
+      "--imodem-nvram",
+      "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+      "--instructions",
+      "3000000000",
+      "--analog-instructions",
+      "2000000000",
+      "--output",
+      "repeat",
+      "--trace-link-errors",
+      "--analog-tx-level",
+      "8",
+      "--analog-link-diagnostics",
+      "--analog-trace-link-errors",
+      "--analog-frame-source",
+      "dsp-xf",
+      "--clock-mode",
+      "coupled",
+      "--analog-trace-lapm",
+      "--trace-lapm",
+      "--analog-dsp-write-watch",
+      "006f",
+      "--trace-upstream-descrambler"
+    ],
+    "audit_command": [
+      ".venv/bin/python",
+      "-m",
+      "tools.audit_x2_upstream_tx",
+      "repeat",
+      "--transport",
+      "--descrambler"
+    ],
+    "input_sha256": {
+      "result.json": "0e5e9fb678294cf9ab8c1bc448d3eeb086ba36ea58283762114253a9410121b9",
+      "imodem-upstream-descrambler.jsonl": "a490b4c7021583a04571456b124703f3a45a23cc8b65fe2880f66d06efb34ed8",
+      "analog-rx.wav": "ceff873d4e3e5e949b54889271e94f5cee9d7004fbf8bb4107b2ccfa0d146b97",
+      "analog-tx.wav": "0146d4b3a55f99362b46c5cf9e6fe02ebcb96d75c466ee98b944343c6688f220",
+      "imodem-rx.g711": "3a506e768a4d9436efec1dab5a2b40c0d48bb1ea1c5b1e7746f0697f9a97a58f",
+      "imodem-tx.g711": "432f4fd6a2854e92584564000dad8b038237b6f4b8d2ae7a37a359d970dc61fe"
+    },
+    "record_gap_deciseconds": {
+      "analog": 59,
+      "imodem": 31
+    },
+    "rate_request_line_frame": 2955,
+    "traffic_verified": false,
+    "diagnostics_verified": true,
+    "analog_rx_gap": {
+      "seconds": 5.82,
+      "before": {
+        "relative_line_frame": 0,
+        "header_hex": "01fa14cfb1f155d4",
+        "type": "I",
+        "address": 1,
+        "ns": 125,
+        "nr": 10,
+        "pf": 0
+      },
+      "after": {
+        "relative_line_frame": 291,
+        "header_hex": "01fc525893a450c8",
+        "type": "I",
+        "address": 1,
+        "ns": 126,
+        "nr": 41,
+        "pf": 0
+      }
+    },
+    "analog_tx_queue": {
+      "crc_valid_frames_all_types": 4,
+      "descrambler_tap": 5,
+      "capture_runs": 1,
+      "unverified_snapshots": 0,
+      "unsupported_rows": 0,
+      "pre_request_snapshots": 16,
+      "expected_rr_observations": [],
+      "exact_neighbor_hash_matches": [
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101f46334",
+          "frame_sha256": "de04617a53920d2be3ff473b8e69bc982171d5261100203661d2357ded539fff",
+          "first_relative_instruction": -1381097,
+          "last_relative_instruction": -1303208,
+          "imodem_pre_gate_ranges": [
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101f67117",
+          "frame_sha256": "39dfc4542152b15368603839e75ef7775380194a71987758b335cf6180ff80fa",
+          "first_relative_instruction": -1264321,
+          "last_relative_instruction": -1205848,
+          "imodem_pre_gate_ranges": [
+            [
+              2,
+              2
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101f80ffe",
+          "frame_sha256": "3fea42f435dda1ddab3c2859833742867d4b430476afe84f4b0acc448d8f95fa",
+          "first_relative_instruction": -1050020,
+          "last_relative_instruction": -952765,
+          "imodem_pre_gate_ranges": [
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "crc_valid": true,
+          "kind": "frame",
+          "header_hex": "0101fa1ddd",
+          "frame_sha256": "3b170afcfe12f9a7d11611de6232b395216a66fa24c17c60171b7647807e035e",
+          "first_relative_instruction": -719671,
+          "last_relative_instruction": -641956,
+          "imodem_pre_gate_ranges": [
+            [
+              3,
+              3
+            ]
+          ]
+        }
+      ],
+      "raw_continuation_to_expected_rr": [],
+      "decoded_group_instruction_spans": [
+        [
+          -3095746,
+          55661
+        ]
+      ]
+    },
+    "imodem_pre_gate": {
+      "nr": 126,
+      "expected_rr_p0_with_fcs_hex": "0101fc2bb8",
+      "analog_staged_relative_frames": [],
+      "valid_exact_native_rr_p0_ranges": [],
+      "malformed_prefix_observations": [],
+      "valid_peer_rr_p1_same_nr_ranges": [
+        [
+          135,
+          135
+        ]
+      ],
+      "capture_gaps": 0,
+      "malformed_near_request": [
+        {
+          "relative_frame_range": [
+            4,
+            4
+          ],
+          "kind": "unaligned",
+          "header_hex": "0330fc0438541e89",
+          "closed_gate_groups": 0
+        },
+        {
+          "relative_frame_range": [
+            4,
+            6
+          ],
+          "kind": "abort",
+          "header_hex": "1011111111111111",
+          "closed_gate_groups": 8
+        },
+        {
+          "relative_frame_range": [
+            14,
+            14
+          ],
+          "kind": "abort",
+          "header_hex": "3a29bada5c90655c",
+          "closed_gate_groups": 37
+        }
+      ],
+      "observed_gate_transitions_near_request": [
+        {
+          "relative_frame": 6,
+          "open": false
+        },
+        {
+          "relative_frame": 16,
+          "open": true
+        }
+      ]
+    },
+    "interpretation": "The analog observation precedes modulation, and the I-modem pre-gate input follows demapping. A CRC-valid TX frame does not prove emitted PCM. Matching prefixes on malformed frames do not count as successful delivery. Absence is bounded to these captures.",
+    "recorded_transport": {
+      "line_sample_window": [
+        468800,
+        524800
+      ],
+      "downstream": {
+        "source_sample_window": [
+          268401,
+          324401
+        ],
+        "destination_sample_window": [
+          468800,
+          524800
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 443004,
+        "fixed_destination_offset_samples": 200399
+      },
+      "upstream": {
+        "source_sample_window": [
+          468800,
+          524800
+        ],
+        "destination_sample_window": [
+          268640,
+          324640
+        ],
+        "compared_samples": 56000,
+        "mismatches": 0,
+        "first_mismatch_source_sample": null,
+        "anchor_source_sample": 543280,
+        "fixed_destination_offset_samples": -200160
+      }
+    }
+  }
+]

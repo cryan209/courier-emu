@@ -14,6 +14,7 @@ def analyze(trace, *, start_line_frame=None, end_line_frame=None):
     counts, invalid = Counter(), Counter()
     controls, gaps, busy_intervals = [], [], []
     previous_i, busy = {}, {}
+    previous_rx_nr = None
     packets = trace['packets']
     for before, after in zip(packets, packets[1:]):
         if (after['line_frame'] < before['line_frame']
@@ -49,6 +50,13 @@ def analyze(trace, *, start_line_frame=None, end_line_frame=None):
                **decoded, 'flow_flags': packet['flow_flags'],
                'rx_read': packet['rx_read'], 'rx_write': packet['rx_write'],
                'state_hex': packet['state_hex'], 'timer_reload': packet['timer_reload']}
+        if 'tx_payload_ring' in packet:
+            row['tx_payload_ring'] = packet['tx_payload_ring']
+        if direction == 'rx' and 'nr' in decoded:
+            row['previous_rx_nr'] = previous_rx_nr
+            row['rx_nr_delta_mod128'] = (None if previous_rx_nr is None
+                                         else (decoded['nr'] - previous_rx_nr) % 128)
+            previous_rx_nr = decoded['nr']
         if kind == 'I':
             old = previous_i.get(direction)
             if old is not None and (row['line_frame'] - old['line_frame']) * scale >= .5:
@@ -77,7 +85,9 @@ def analyze(trace, *, start_line_frame=None, end_line_frame=None):
                 and (start_line_frame is None or e['line_frame'] >= start_line_frame)
                 and (end_line_frame is None or e['line_frame'] < end_line_frame)],
             'interpretation': 'RX requires both firmware and ring CRC verification; TX is CPU staging only. '
-                              'RNR-to-RR intervals describe observations, not proof of peer reception or lost ACKs.'}
+                              'RNR-to-RR intervals describe observations, not proof of peer reception or lost ACKs. '
+                              'RX N(R) deltas are modulo 128 against the preceding verified RX header; '
+                              'a large delta is not classified as protocol progress.'}
 
 
 def main():
