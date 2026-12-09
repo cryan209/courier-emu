@@ -1304,6 +1304,43 @@ next boundary to test is the first peer mode-change symbol: that is a
 better candidate for a safe receive handoff than a fixed hold or the later
 four-match branch. [Verified native timeline, with hashes for the local raw capture](../artifacts/imodem-x2-pattern-boundary/summary.json).
 
+### The downstream peer sends a recognizable pre-transition sequence
+
+`tools/audit_x2_downstream_transition.py` locks the I-modem's startup phase
+using pre-request CRC witnesses, then scans forward without rephasing or
+skipping a group. Eight calls share **4,344 consecutive descrambled bits**
+(181 complete groups, 135.75 ms) immediately before the first group that
+cannot represent a startup symbol. This suffix contains no HDLC flag.
+Its first six 24-bit groups all decode to `A4000D` (LSB first).
+
+The same six-group prefix was tested without fitting it to six more calls:
+a LAPM-only control, a stock failure and four shorter line-grid controls.
+Each had the two adjacent source hits expected from seven repetitions of
+the 24-bit word. The first hit fell **90–1,122 samples (11.25–140.25 ms)**
+after the last CRC-valid frame's complete closing group across all 14
+calls. The hit itself moved from +687 to +1,305 line samples relative to
+the request frame; neither a fixed mailbox delay nor the first impossible
+group locates it reliably.
+
+At the analog pre-gate tap, full-frame hashes with FCS establish one fixed
+bit offset per call. **All 13 captures that reached the prefix** matched
+through all 144 bits, uniquely at the expected position, and first
+diverged on bit 145. The 48 ms hold capture ended before the prefix and
+cannot confirm the receiver side. The early `F7E0` gate write preceded
+those observations; the `F851` follow-up write came about 31–35 thousand
+DSP instructions after the final matching group. Across the 13 paired
+witnesses, **81 I-frames** matched source PCM and analog pre-gate, and closed
+between `F7E0` and the prefix. They are not evidence of CPU delivery.
+
+This is a measured receiver-side boundary, not yet a gate guard. A
+six-group detector without lookahead would deliver the first 144 bits
+before recognizing them. Conversely, matching this pattern in a bounded
+set of calls does not certify it against arbitrary LAPM payload. A narrow
+next experiment should observe the native recognition state while checking
+whether the downstream tail can be drained without passing those bits to
+HDLC. The upstream ACK handoff remains separate.
+[Discovery and holdout replays](../artifacts/imodem-x2-downstream-transition/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \

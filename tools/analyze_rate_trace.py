@@ -73,7 +73,8 @@ def decode_run(rows, *, tap=None, include_raw_runs=False):
             event['closing_flag_first_group_instruction'] = rows[flag_first][0]
     return dict(first_instruction=rows[0][0], last_instruction=rows[-1][0],
                 groups=len(rows), bits=len(bits), events=events,
-                **({'raw_bits': bits} if include_raw_runs else {}))
+                **({'raw_bits': bits, 'raw_groups': list(zip(starts, (row[0] for row in rows)))}
+                   if include_raw_runs else {}))
 
 
 def analyze(trace, *, include_raw_runs=False):
@@ -129,7 +130,7 @@ def analyze(trace, *, include_raw_runs=False):
                 raise ValueError('no unique TX ring descrambler with two distinct CRC-valid frames')
             tap, decoded = qualified[0]
         else:
-            decoded = [decode_run(run) for run in supported_runs]
+            decoded = [decode_run(run, include_raw_runs=include_raw_runs) for run in supported_runs]
         results.append(dict(pc=event['pc'], data=event['data'], line_frame=event['line_frame'],
                             bit_source=source, descrambler_tap=tap,
                             capture_runs=len(runs), unverified_snapshots=excluded,

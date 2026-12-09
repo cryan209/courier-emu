@@ -56,6 +56,15 @@ def test_overlapping_captures_recover_exact_frame_without_duplicate_bits():
     assert result[0]['decoded_runs'][0]['groups'] == len(rows)
 
 
+def test_opt_in_rx_raw_bits_keep_same_core_group_positions():
+    _, rows = encoded_rows()
+    capture = report([snapshot(rows[:14]), snapshot(rows[12:])])
+    decoded, = analyze(capture, include_raw_runs=True)[0]['decoded_runs']
+    assert decoded['raw_bits'] == [(row[5] >> b) & 1 for row in rows for b in range(row[6])]
+    assert decoded['raw_groups'] == [(i * 8, row[0]) for i, row in enumerate(rows)]
+    assert 'raw_bits' not in analyze(capture)[0]['decoded_runs'][0]
+
+
 def test_rx_preroll_recovers_a_frame_straddling_the_request():
     data, rows = encoded_rows()
     capture = report([snapshot(rows[10:])])
