@@ -51,6 +51,9 @@ BIT_CAPTURES = {'rx': RX_BIT_CAPTURE, 'tx': TX_BIT_CAPTURE, 'tx_queue': TX_QUEUE
                 'tx_dequeue': TX_DEQUEUE_CAPTURE, 'tx_symbol': TX_SYMBOL_CAPTURE,
                 'tx_symbol_ring': TX_SYMBOL_RING_CAPTURE, 'tx_shaper': TX_SHAPER_CAPTURE,
                 'tx_mixer': TX_MIXER_CAPTURE}
+# Explicit paired-call diagnostic settings; no extra native hook is armed.
+NATIVE_RECOGNIZER_RANGE = (0xf7cd, 0xf854)
+NATIVE_RECOGNIZER_CELL = 0x0360
 CELLS = (0x6f, 0x31c, 0x320, 0x322, 0x326, 0x327, 0x3c0, 0x3c2,
          0x39f, 0x3c3, 0x3c4, 0x3c8, 0x3ca, 0x3cd, 0x3e4, 0x3e7)
 
@@ -219,6 +222,17 @@ class RomRateTrace:
                 if request_index <= end <= request_index + 3000:
                     event['native_dac_capture'] = dict(start=start, end=end,
                         samples=core.line_tx_samples(start), clock_events=core.line_tx_clock_events())
+            if (self.bit_source == 'rx' and getattr(bridge, '_dsp_trace_range', None) == NATIVE_RECOGNIZER_RANGE
+                    and getattr(bridge, 'dsp_write_watch', None) == NATIVE_RECOGNIZER_CELL):
+                # Waiting for the call to finish lets later overlay traffic
+                # evict these entries. Copy only the existing bounded rings
+                # while they still bracket the promotion of this DSP epoch.
+                origin = event['snapshots'][0]['dsp']['instructions']
+                state = core.state()
+                stores = [w for w in core.data_events() if w['address'] == NATIVE_RECOGNIZER_CELL
+                          and origin <= w['instruction'] < state['instructions']]
+                event['native_recognizer'] = dict(start_instruction=origin, end_instruction=state['instructions'],
+                    writes=stores, pc_trace=core.pc_trace())
             event['capture_complete'] = True
             self.pending = None
             return

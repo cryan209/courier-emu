@@ -1,0 +1,122 @@
+{
+  "raw_capture_path": "/tmp/courier-x2-native-recognizer.rqahx0/request-scoped",
+  "trace_marker_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+  "capture_inputs_sha256": {
+    "result.json": "c1aeae61470ee733f99ae7f20df09151f19c1ef8c16dd2270ae16c60d4137d93",
+    "imodem-tx.g711": "4e778ae764904d709d460fdb627f0c33010be769ca56829ce5cab2838758f177",
+    "analog-rx.wav": "932cc0968a7a4d06b68c8a5416401f7f9df815d0160912dfbdd1f09a4dc2596d",
+    "analog-tx.wav": "f986d36f9a36db159ebf5c460dab2406adcdc28f23b86ca04203ba1a5275460e",
+    "imodem-rx.g711": "1f9d1af69e686d525f4ee44f52b1a3ca0f2b5b38909b95697d8cc16a8a9c89c0"
+  },
+  "traffic_verified": true,
+  "diagnostics_verified": false,
+  "record_gap_deciseconds": {
+    "analog": 40,
+    "imodem": 11
+  },
+  "diagnostic_errors": {
+    "analog": "timeout while returning",
+    "imodem": null
+  },
+  "marker_first_instruction": 1686347316,
+  "marker_last_instruction": 1686466230,
+  "retained_scoped_write_count": 173,
+  "retained_pc_rows": 4096,
+  "first_retained_shift_store_relative_to_marker_first": -4822629,
+  "expected_word_shift_stores_before_marker": 0,
+  "gate_close_pc_retained": false,
+  "first_phase_compares": 57,
+  "first_phase_match_count_changes": [
+    {
+      "compare_index": 0,
+      "count": 1
+    },
+    {
+      "compare_index": 44,
+      "count": 2
+    },
+    {
+      "compare_index": 50,
+      "count": 3
+    },
+    {
+      "compare_index": 56,
+      "count": 4
+    }
+  ],
+  "followup_compare_calls": 17,
+  "followup_branch_executed": true,
+  "timed_comparator_accumulator_word_stores": [
+    {
+      "compare_pc": 63484,
+      "word": 29127,
+      "store_instruction": 1686374580,
+      "store_instruction_relative_to_marker_first": 27264
+    },
+    {
+      "compare_pc": 63484,
+      "word": 29127,
+      "store_instruction": 1686397798,
+      "store_instruction_relative_to_marker_first": 50482
+    },
+    {
+      "compare_pc": 63484,
+      "word": 29127,
+      "store_instruction": 1686420570,
+      "store_instruction_relative_to_marker_first": 73254
+    },
+    {
+      "compare_pc": 63536,
+      "word": 29176,
+      "store_instruction": 1686493629,
+      "store_instruction_relative_to_marker_first": 146313
+    }
+  ],
+  "pair_command": [
+    ".venv/bin/python",
+    "tools/probe_imodem_analog_pair.py",
+    "--wallclock",
+    "--traffic-seconds",
+    "90",
+    "--link-diagnostics",
+    "--analog-settings",
+    "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36",
+    "--imodem-settings",
+    "S54=0S58=48&A3&B1Q0",
+    "--imodem-nvram",
+    "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+    "--instructions",
+    "3000000000",
+    "--analog-instructions",
+    "2000000000",
+    "--output",
+    "/tmp/courier-x2-native-recognizer.rqahx0/request-scoped",
+    "--trace-link-errors",
+    "--analog-tx-level",
+    "8",
+    "--analog-link-diagnostics",
+    "--analog-trace-link-errors",
+    "--analog-frame-source",
+    "dsp-xf",
+    "--clock-mode",
+    "coupled",
+    "--analog-trace-lapm",
+    "--trace-lapm",
+    "--analog-dsp-write-watch",
+    "0360",
+    "--analog-dsp-trace-range",
+    "f7cd:f854"
+  ],
+  "environment": {
+    "COURIER_LINE_FRAME_MS": 20,
+    "COURIER_LINE_WINDOW": 1,
+    "COURIER_DSP_TRACE_LIMIT": 4096
+  },
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.audit_x2_native_recognizer",
+    "/tmp/courier-x2-native-recognizer.rqahx0/request-scoped",
+    "artifacts/imodem-x2-downstream-transition/summary.json"
+  ]
+}

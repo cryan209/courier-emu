@@ -82,6 +82,25 @@ def test_preroll_and_request_record_adc_queue_units(clocked, unit):
     assert event['snapshots'][0]['codec_rx'] == expected
 
 
+def test_opt_in_native_recognizer_ring_is_retained_in_request_epoch():
+    m, _, core, trace = setup()
+    m.dsp_bridge._dsp_trace_range = (0xf7cd, 0xf854)
+    m.dsp_bridge.dsp_write_watch = 0x0360
+    core.state = lambda: dict(pc=BIT_PC, instructions=core.frame * 100)
+    stores = [dict(address=0x360, instruction=n) for n in (50, 150, 200000)]
+    core.data_events = lambda: stores
+    core.pc_trace = lambda: [dict(pc=0xf80e, op=0x9003, acc=0)]
+    core.frame = 1
+    trace.on_code(m.uc, 0x94041, 3, None)
+    core.frame += 1920
+    trace.sample()
+    captured = trace.events[0]['native_recognizer']
+    assert captured['start_instruction'] == 100
+    assert captured['end_instruction'] == 192100
+    assert captured['writes'] == [stores[1]]
+    assert captured['pc_trace'] == core.pc_trace()
+
+
 def test_unknown_bit_signature_is_not_decoded_and_requests_are_bounded():
     m, api, core, trace = setup(limit=1)
     core.signature = (0,) * len(BIT_SIGNATURE)

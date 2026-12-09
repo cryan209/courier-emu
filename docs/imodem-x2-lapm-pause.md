@@ -1341,6 +1341,49 @@ whether the downstream tail can be drained without passing those bits to
 HDLC. The upstream ACK handoff remains separate.
 [Discovery and holdout replays](../artifacts/imodem-x2-downstream-transition/summary.json).
 
+### A bounded drain is possible in replay, but payload is not a gate guard
+
+`tools/replay_x2_receive_guard.py` walks the retained analog demapper groups
+in order, holding up to **144 bits** (4.5 ms at the 32 kb/s startup rate)
+before releasing whole groups. In all 13 qualified replays it reproduced
+the exact old-rate prefix, including the **81 CRC-valid I-frames** that
+closed after the stock gate. It released none of the observed marker. This
+never fed guest firmware and does not demonstrate live CPU delivery.
+
+The check also constructs an ordinary CRC-valid HDLC I-frame containing
+`0d 00 a4` repeated six times in its payload. The marker is group-aligned
+and survives HDLC bit stuffing. The same guard stops at that payload and
+loses the valid frame. The lookahead size is practical for these captures;
+the content-only stop decision is not.
+[Offline replay and counterexample](../artifacts/imodem-x2-receive-guard/offline-lookahead.json).
+
+In the archived call with exact `F80E` first-execution evidence, that branch
+ran **75,300 DSP instructions after** the analog tap's first marker group
+and before its last matching group. The native four-match result is too
+late to close an unbuffered receive path at the start of the marker.
+[Same-core ordering](../artifacts/imodem-x2-receive-guard/archived-native-order.json).
+
+A new stock-timing call retained the native recognizer rings **at the end
+of the request window**, not at hangup, when later activity had evicted
+these entries. `tools/audit_x2_native_recognizer.py` uniquely matched a
+consecutive sequence of `F7FC`/`F830` accumulator words to the clocked
+`F7D5` shift-register stores on the same DSP. The first retained `71C7`
+word associated with `F7FC` came **27,264 DSP instructions after** the
+first pre-gate marker group, followed by two more at +50,482 and +73,254.
+The `71F8` follow-up was at +146,313. No retained `F7D5` store had `71C7`
+before the marker. The PC ring still did not reach the initial gate write,
+and the first retained compare count was already one; this does not date
+its initialization or rule out a different earlier signal. Traffic passed
+at 4.0 s, but the analog `ATO` diagnostic timed out and diagnostics failed.
+
+The known native recognition comes **inside** the marker rather than
+before it. A live lab candidate would need to confirm native promotion
+while holding the relevant demapper groups, and let those groups continue
+as data when the prefix occurs in a frame without that confirmation.
+It must also preserve native timeout behavior and test the upstream ACK
+path independently. No guard is installed in the emulator.
+[Request-scoped native trace audit](../artifacts/imodem-x2-receive-guard/request-scoped-native-order.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \

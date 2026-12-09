@@ -1,0 +1,31 @@
+{
+  "raw_capture_path": "artifacts/imodem-rate-trigger-quality",
+  "trace_marker_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+  "capture_inputs_sha256": {
+    "result.json": "21f3d2b79a5df90f8e1eae645a1c7dad28a7b6f8c1934138a43716b8276f02f6",
+    "imodem-tx.g711": "9045d681ab12e547d808af13c61ec8ccfe3668f7e703bb4b823b440fbfe87dd1",
+    "analog-rx.wav": "68e23627a28c258c9399fcd75921c6f30f6ca1903d2d1757dbbb31c5e1dae422",
+    "analog-tx.wav": "246fe61053a9e6599dbc82608317a3e038f44cb02116ce591ec5a17f5c1bbbba",
+    "imodem-rx.g711": "8bea7e93341240b0c78460a7d0501d8c3bd806125d54bca9bd75dd19761daa57"
+  },
+  "input_sha256": {
+    "result.json": "21f3d2b79a5df90f8e1eae645a1c7dad28a7b6f8c1934138a43716b8276f02f6",
+    "analog-dsp-program.bin": "41d0da06dc80f1ed5ec817b7ec2fa430d80299002c6334547451b4eea319cc0f",
+    "analog-dsp-first-exec.bin": "bfea5dddafd97473ebd4431cdd19375bb19d50b897a177c488975f88b05a8e05"
+  },
+  "gate_close_instruction": 1611541118,
+  "marker_first_instruction": 1616392511,
+  "native_four_match_instruction": 1616467811,
+  "marker_last_instruction": 1616511176,
+  "native_four_match_relative_to_marker_first": 75300,
+  "native_followup_write_instruction": 1616545462,
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.audit_x2_native_recognizer",
+    "artifacts/imodem-rate-trigger-quality",
+    "artifacts/imodem-x2-downstream-transition/summary.json",
+    "--first-exec-dir",
+    "artifacts/imodem-rate-trigger-quality/analog-dsp/21807"
+  ]
+}

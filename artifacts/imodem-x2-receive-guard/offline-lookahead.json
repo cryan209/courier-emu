@@ -1,0 +1,184 @@
+{
+  "transition_report": "artifacts/imodem-x2-downstream-transition/summary.json",
+  "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+  "runs": [
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64",
+      "role": "discovery",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 7856,
+      "expected_cutoff_bit": 7856,
+      "crc_valid_i_frames_after_stock_gate_replayed": 8,
+      "consumed_bits": 8000,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 7856
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64-repeat",
+      "role": "discovery",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 7856,
+      "expected_cutoff_bit": 7856,
+      "crc_valid_i_frames_after_stock_gate_replayed": 3,
+      "consumed_bits": 8000,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 7856
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch1024",
+      "role": "discovery",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 8024,
+      "expected_cutoff_bit": 8024,
+      "crc_valid_i_frames_after_stock_gate_replayed": 10,
+      "consumed_bits": 8168,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 8024
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/0ms",
+      "role": "discovery",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 7928,
+      "expected_cutoff_bit": 7928,
+      "crc_valid_i_frames_after_stock_gate_replayed": 9,
+      "consumed_bits": 8072,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 7928
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms",
+      "role": "discovery",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 8336,
+      "expected_cutoff_bit": 8336,
+      "crc_valid_i_frames_after_stock_gate_replayed": 7,
+      "consumed_bits": 8480,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 8336
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/48ms",
+      "role": "discovery",
+      "verdict": "no_complete_receiver_marker_witness"
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/run",
+      "role": "discovery",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 5408,
+      "expected_cutoff_bit": 5408,
+      "crc_valid_i_frames_after_stock_gate_replayed": 9,
+      "consumed_bits": 5552,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 5408
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/repeat",
+      "role": "discovery",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 5408,
+      "expected_cutoff_bit": 5408,
+      "crc_valid_i_frames_after_stock_gate_replayed": 2,
+      "consumed_bits": 5552,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 5408
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-lapm-only",
+      "role": "holdout",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 8336,
+      "expected_cutoff_bit": 8336,
+      "crc_valid_i_frames_after_stock_gate_replayed": 4,
+      "consumed_bits": 8480,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 8336
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-pushed-x2.JN91hd/run",
+      "role": "holdout",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 7928,
+      "expected_cutoff_bit": 7928,
+      "crc_valid_i_frames_after_stock_gate_replayed": 5,
+      "consumed_bits": 8072,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 7928
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/5ms-window1",
+      "role": "holdout",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 6512,
+      "expected_cutoff_bit": 6512,
+      "crc_valid_i_frames_after_stock_gate_replayed": 2,
+      "consumed_bits": 6656,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 6512
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-repeat",
+      "role": "holdout",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 6920,
+      "expected_cutoff_bit": 6920,
+      "crc_valid_i_frames_after_stock_gate_replayed": 8,
+      "consumed_bits": 7064,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 6920
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window2",
+      "role": "holdout",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 7568,
+      "expected_cutoff_bit": 7568,
+      "crc_valid_i_frames_after_stock_gate_replayed": 7,
+      "consumed_bits": 7712,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 7568
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window1",
+      "role": "holdout",
+      "verdict": "exact_old_rate_prefix",
+      "released_bits": 6920,
+      "expected_cutoff_bit": 6920,
+      "crc_valid_i_frames_after_stock_gate_replayed": 7,
+      "consumed_bits": 7064,
+      "peak_buffer_bits": 144,
+      "detected": true,
+      "marker_starts_after_bits": 6920
+    }
+  ],
+  "counterexample": {
+    "payload_marker_hex": "0d00a40d00a40d00a40d00a40d00a40d00a4",
+    "intact_frame_sha256": "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9",
+    "intact_frame_crc_valid": true,
+    "guarded_frame_crc_valid": false,
+    "consumed_bits": 176,
+    "peak_buffer_bits": 144,
+    "detected": true,
+    "marker_starts_after_bits": 32
+  },
+  "interpretation": "Offline demapper-group replay only. No firmware, CPU or LAPM state was changed. A content-only guard loses the valid synthetic frame; a native state predicate would still be required to arm a bounded drain.",
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.replay_x2_receive_guard",
+    "artifacts/imodem-x2-downstream-transition/summary.json"
+  ]
+}
