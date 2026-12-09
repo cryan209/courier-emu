@@ -113,11 +113,14 @@ def test_mailbox_iret_releases_dsp_paced_board_tick(tmp_path, path, mode):
     complete = tmp_path / 'flash.bin'
     complete.write_bytes(assemble_flash(boot.read_bytes(), path.read_bytes(), b'\xff' * 0x4000))
     image = load_image(complete, firmware_mode=mode)
+    with pytest.raises(ValueError, match="Cannot identify .* active DTE framing"):
+        CourierMachine(image, dte_framing='8N1')
     profile = profile_for(image)
     for canonical in (0x677F1, 0x677F8):
         assert image.data[profile.address(canonical)] == 0xCF  # actual IRET
     machine = CourierMachine(image, with_dsp=True, serial_input=b'ATI0\r', tick_source='dsp')
     try:
+        assert machine.dte_framing == 'stored'
         result = machine.run(4_000_000).to_dict()
         assert result['error'] is None
         assert result['ticks'] > 100

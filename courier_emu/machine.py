@@ -563,11 +563,7 @@ class CourierMachine:
         if dte_framing is not None and dte_framing not in DTE_FRAMINGS:
             raise ValueError("Invalid DTE framing")
         self._dte_framing_override = dte_framing
-        self.dte_framing = dte_framing or DEFAULT_DTE_FRAMING
-        self._dte_framing_address = locate_dte_framing(image.data)
-        self._dte_attention_seen = False
-        if dte_framing != "stored" and self._dte_framing_address is None:
-            raise ValueError("Cannot identify this firmware's active DTE framing; use stored framing")
+        self._select_dte_framing(image.data)
         self.hardware_map = courier_machine_map(image)
         self.quad_terminal = QuadTerminal() if quad_terminal else None
         if self.quad_terminal is not None:
@@ -1001,6 +997,15 @@ class CourierMachine:
             return False
         vector = bytes(uc.mem_read(INT0_VECTOR * 4, 4))
         return any(vector)
+
+    def _select_dte_framing(self, image_data: bytes) -> None:
+        address = locate_dte_framing(image_data)
+        override = self._dte_framing_override
+        if address is None and override not in (None, "stored"):
+            raise ValueError("Cannot identify this firmware's active DTE framing; use stored framing")
+        self._dte_framing_address = address
+        self.dte_framing = override or (DEFAULT_DTE_FRAMING if address is not None else "stored")
+        self._dte_attention_seen = False
 
     def _accept_dte_attention(self, uc: Any) -> None:
         """Complete format discovery at the byte-oriented attention adapter.
@@ -3617,11 +3622,8 @@ class CourierMachine:
                 raise ValueError('no guarded execution profile for switched supervisor')
             # Memory mapping is driven by chip-select writes, not this PC.
             # The entry hook only selects the guarded DTE execution ABI.
+            self._select_dte_framing(image.data)
             self.image = image
-            self._dte_framing_address = locate_dte_framing(image.data)
-            self._dte_attention_seen = False
-            if self._dte_framing_override not in (None, "stored") and self._dte_framing_address is None:
-                raise ValueError("Cannot identify switched supervisor's active DTE framing")
             self.hardware_map = courier_machine_map(image)
             self._profile3453 = profile
             self._pc_canonical = {actual: canonical for canonical, actual in profile.pc.items()}

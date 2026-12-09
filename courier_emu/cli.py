@@ -1098,8 +1098,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument(
         "--dte-framing", choices=DTE_FRAMINGS,
-        help="terminal format completed by the byte attention adapter (default: 8N1); "
-             "stored leaves the firmware's setting untouched",
+        help="terminal format completed by the byte attention adapter (default: 8N1 "
+             "on recognized firmware, otherwise stored); stored leaves the firmware's setting untouched",
     )
     run.add_argument(
         "--serial-pty",

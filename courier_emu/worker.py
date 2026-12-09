@@ -115,7 +115,7 @@ def main() -> int:
     parser.add_argument('--serial-output', type=Path)
     parser.add_argument("--serial-input-hex", default="")
     parser.add_argument("--dte-framing", choices=DTE_FRAMINGS,
-                        help="terminal format (default: 8N1)")
+                        help="terminal format (default: 8N1 on recognized firmware, otherwise stored)")
     parser.add_argument("--serial-after-connect-hex", action="append", default=[])
     parser.add_argument("--serial-after-connect-delay-ms", type=int, default=0)
     parser.add_argument("--serial-schedule", action="append", default=[],

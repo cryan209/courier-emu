@@ -138,11 +138,13 @@ publishing a format, leaving an unprovisioned modem at 9600/7E1. After CONNECT,
 parity appeared as accented characters in an eight-bit GUI. Changing the GUI
 view to seven bits hid that mismatch and could hide legitimate eight-bit data.
 
-Console/pty runs now default to `--dte-framing 8N1`. The adapter publishes the
-selected format when accepting AT, after boot has loaded its profile. The GUI
-also explicitly defaults to 8N1 and offers stored framing and 7E1/7O1/7M1.
-`--dte-framing stored` performs no setting write; batch runs retain stored
-framing by default. No factory EEPROM image is installed or changed.
+Console, pty, GUI, and batch runs default to 8N1 when the active framing
+byte is identified. The adapter publishes the selected format when accepting
+AT, after boot has loaded its profile. For firmware with an unidentified or
+ambiguous layout (including the captured 3453 BC and C supervisors), the
+implicit default leaves firmware framing untouched. An explicit non-stored
+CLI override still requires an identified layout. `--dte-framing stored`
+performs no setting write. No factory EEPROM image is installed or changed.
 
 The active framing byte is identified by the full ATI4 WORDLEN-reader prologue,
 including its alternate-format branch. ATI5's stored-profile reader must not

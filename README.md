@@ -312,10 +312,11 @@ sessions show an idle panel rather than stale lit LEDs. The terminal's **Text
 display** defaults to **8-bit text (Latin-1)**, preserving all eight bits.
 **7-bit text (strip parity, opt-in)** is available for inspecting a known 7E1
 stream. Display conversion doesn't change the modem's serial format.
-The actual DTE default is **8N1** for analog and I-Modem sessions, including
-batch runs, the console, the GUI, and quickstart. The analog byte attention
-adapter applies it when the guest accepts AT; the I-Modem loads it at boot,
-even in a temporary session. Check with `ATI4`: `PARITY=N  WORDLEN=8`.
+The DTE default is **8N1** for I-Modem sessions and analog firmware with a
+recognized framing layout, including batch runs, the console, and the GUI.
+The analog byte attention adapter applies it when the guest accepts AT; the
+I-Modem loads it at boot, even in a temporary quickstart session. Check with
+`ATI4`: `PARITY=N  WORDLEN=8`.
 Use **DTE format** in the GUI or `--dte-framing 7E1` (also `7O1` and `7M1`
 where supported) to override it. Select `stored` to leave firmware framing
 alone, including when reproducing an erased-store I-Modem boot with
