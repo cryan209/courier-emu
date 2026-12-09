@@ -77,6 +77,24 @@ def test_short_cts_stop_does_not_restart_an_inflight_character():
     assert bytes(uart.rx) == b'AB'
 
 
+@pytest.mark.parametrize('poll_during_stop', [False, True])
+def test_resume_between_polls_cannot_release_catchup_burst(poll_during_stop):
+    uart = channel()
+    uart.feed(b'ABCDE')
+    uart.advance(0)
+    uart.write(uart.base + MCR, MCR_RTS)
+    if poll_during_stop:
+        uart.advance(5)
+    uart.write(uart.base + MCR, 0)
+    uart.advance(100)
+    assert bytes(uart.rx) == b'AB'
+    assert bytes(uart.staged) == b'CDE'
+    uart.advance(109)
+    assert bytes(uart.rx) == b'AB'
+    uart.advance(110)
+    assert bytes(uart.rx) == b'ABC'
+
+
 def test_stopped_poll_gap_cannot_retime_the_inflight_character():
     uart = channel()
     uart.poll_period = 5

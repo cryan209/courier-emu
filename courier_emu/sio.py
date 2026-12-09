@@ -325,6 +325,12 @@ class SerialChannel:
                 self._next_byte = instructions + max(1, character_time)
             self._flow_paused = True
         elif self._flow_paused:
+            # CTS may resume before the next service poll. If the in-flight
+            # character is due, finish just that character, not a burst
+            # charged to the elapsed time while the wire was stopped.
+            if self._rx_inflight and instructions >= self._next_byte:
+                self._receive(self.staged.popleft())
+                self._rx_inflight = False
             if not self._rx_inflight:
                 self._next_byte = instructions + max(1, character_time)
             self._flow_paused = False
@@ -550,6 +556,7 @@ class SerialChannel:
             was_blocked = self._host_transmit_blocked()
             self.mcr = value
             if not was_blocked and self._host_transmit_blocked():
+                self._flow_paused = True
                 self.flow_control_stops += 1
             return
         if offset == SCR:
