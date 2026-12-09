@@ -1258,6 +1258,52 @@ verified in-order sequence instead; without the ROM it labels the fallback
 as unverified. This changes no traffic verdict, guest behavior, or retry
 timer. [Checked sequence reports](../artifacts/imodem-x2-receive-order/summary.json).
 
+### Analog DSP service batch and trace-free controls
+
+The pair probe can forward `--analog-dsp-batch N` to the analog worker;
+leaving it unset preserves the worker default. The test changes how often
+the worker services the C50, not the CPU/DSP cycle ratio, 20 ms line
+exchanges, negotiated settings, workload, or verification limits.
+
+- **Default 256, traces off:** the unchanged compressed workload failed
+  with a **6.1 s** analog record gap and passing diagnostics. The ROM
+  LAPM/error observers, DSP write watch, and continuous native capture
+  were off. This reproduces the traffic failure without the diagnostic
+  hooks; it does not independently identify a missing frame.
+- **Batch 1024:** traffic and diagnostics passed with a **4.4 s** record gap.
+  Original `N(S)=31..40` decoded CRC-valid before the analog gate and had
+  no exact CPU match. `V(R)` progress paused **3.78 s**.
+- **Batch 64:** the first call passed both verdicts with a **1.3 s** record
+  gap, but originals `16..23` still missed the analog CPU. Out-of-order
+  `24/25` appeared before `16` advanced `V(R)` **1.20 s** after the last
+  in-order frame. This is faster recovery, not preservation of the tail.
+
+- **Batch 64 repeat:** traffic failed at **6.0 s** with passing diagnostics.
+  Original `N(S)=12..14` decoded CRC-valid upstream of the analog gate but
+  had no exact CPU match. No `RR12/P=0` was staged at the analog CPU near
+  the request. In the bounded receive capture, raw ADC queue depth was
+  **58–191 line samples**, and the cumulative empty-frame counter did not
+  advance across the request.
+
+There were zero reported connected analog ADC empty frames in all four
+calls. Each traced call matched 56,000 samples per PCM direction. Reducing
+the service batch is not a reliable remedy; the default is unchanged.
+[Batch controls and replay commands](../artifacts/imodem-x2-dsp-quantum/summary.json).
+
+### Native peer-pattern recognition comes later than valid old-mode frames
+
+A separate replay of the archived 6.0 s quality-trigger failure matches
+both the `F7E0` and `F851` first-execution counters to their `006F` writes
+on one analog DSP clock. The gate was closed before all four observed
+valid closing flags (`N(S)=48..51`) and no retained gate write intervened
+before `F80E`. The native four-match branch (`F7FC` tests `71C7`, `F802`
+checks count four) was first taken **3,352,886 DSP instructions after** the
+last observed valid flag. This is a later protocol landmark, not the first
+training symbol or proof that the intervening bits were all user data. The
+next boundary to test is the first peer mode-change symbol: that is a
+better candidate for a safe receive handoff than a fixed hold or the later
+four-match branch. [Verified native timeline, with hashes for the local raw capture](../artifacts/imodem-x2-pattern-boundary/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \

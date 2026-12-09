@@ -1,0 +1,88 @@
+{
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.audit_x2_pattern_boundary",
+    "artifacts/imodem-rate-trigger-quality/result.json",
+    "artifacts/imodem-rate-trigger-quality/analog-dsp/21807"
+  ],
+  "input_sha256": {
+    "artifacts/imodem-rate-trigger-quality/result.json": "21f3d2b79a5df90f8e1eae645a1c7dad28a7b6f8c1934138a43716b8276f02f6",
+    "artifacts/imodem-rate-trigger-quality/analog-dsp/21807/analog-dsp-program.bin": "41d0da06dc80f1ed5ec817b7ec2fa430d80299002c6334547451b4eea319cc0f",
+    "artifacts/imodem-rate-trigger-quality/analog-dsp/21807/analog-dsp-first-exec.bin": "bfea5dddafd97473ebd4431cdd19375bb19d50b897a177c488975f88b05a8e05"
+  },
+  "rate_request_line_frame": 2880,
+  "traffic_verified": false,
+  "diagnostics_verified": null,
+  "gate_close": {
+    "address": 111,
+    "instruction": 1611541118,
+    "pc": 63457,
+    "value": 2279
+  },
+  "promotion_four_match_instruction": 1616467811,
+  "promotion_followup_write": {
+    "address": 111,
+    "instruction": 1616545462,
+    "pc": 63570,
+    "value": 2275
+  },
+  "retained_gate_writes_between_close_and_match": [],
+  "gap_to_match_after_last_observed_valid_flag": 3352886,
+  "capture_end_instruction": 1616537722,
+  "frames": [
+    {
+      "decoded": {
+        "address": 1,
+        "control": 96,
+        "type": "I",
+        "ns": 48,
+        "nr": 29,
+        "pf": 0
+      },
+      "frame_sha256": "579a6220b06338da6f4c0f1e8f6fd45779c99d455595c7f3ddd925bcf0ecbf16",
+      "flag_first_instruction": 1611895220,
+      "flag_last_instruction": 1611918358
+    },
+    {
+      "decoded": {
+        "address": 1,
+        "control": 98,
+        "type": "I",
+        "ns": 49,
+        "nr": 33,
+        "pf": 0
+      },
+      "frame_sha256": "aed154101a52545396adb83f8eff6dace4babbbff4aa3547d8cfeda1f3d3cb96",
+      "flag_first_instruction": 1612732705,
+      "flag_last_instruction": 1612732753
+    },
+    {
+      "decoded": {
+        "address": 1,
+        "control": 100,
+        "type": "I",
+        "ns": 50,
+        "nr": 39,
+        "pf": 0
+      },
+      "frame_sha256": "d5e8709453b596200f8a95085e894c90622903e1baaac0baeb057b220c8a148f",
+      "flag_first_instruction": 1613018509,
+      "flag_last_instruction": 1613041538
+    },
+    {
+      "decoded": {
+        "address": 1,
+        "control": 102,
+        "type": "I",
+        "ns": 51,
+        "nr": 39,
+        "pf": 0
+      },
+      "frame_sha256": "eb89301de6cfbad43cc3d90182788eb3fadca8bfd4d68397d476d94ad6a11169",
+      "flag_first_instruction": 1613114877,
+      "flag_last_instruction": 1613114925
+    }
+  ],
+  "interpretation": "Same-core instruction ordering only. The four-match branch is not the first training symbol, and absence of additional valid HDLC frames is not a safe drain cutoff. No gate behavior was changed."
+}
