@@ -1143,6 +1143,16 @@ capture. The gate closed during that frame and before its closing flag.
 The report retains CPU times for exact-hash matches: the following `N(S)=39`
 matched at **+197 line frames**, during recovery, not during promotion.
 
+A clean checkout of `2213558` reproduced the **5.9 s** record-gap failure
+with passing diagnostics. The original `N(S)=125` matched by full hash in
+the I-modem framer, startup PCM and analog pre-gate capture, but not at the
+analog CPU CRC gate. The analog gate closed during the frame, **259,582 DSP
+instructions before the first closing-flag group**. Both PCM directions
+matched all 56,000 compared samples. This run verifies the failure on the
+published source, independently of other local worktree edits. It predates
+the `185bf37` CTS pacing follow-up, which addresses host input bursts, not
+the DSP promotion gate.
+
 [Report, input hashes and replay commands](../artifacts/imodem-x2-downstream-flag/summary.json).
 
 ```sh
