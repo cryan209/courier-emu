@@ -1505,6 +1505,54 @@ qualification must protect those tail cases and recheck the upstream ACK
 handoff independently.
 [Live lab runs and replay commands](../artifacts/imodem-x2-paced-receive/summary.json).
 
+### Deliberate tail stress and piggybacked upstream acknowledgments
+
+A fourth 32-group lab call passed traffic and diagnostics at **1.1 s**, with
+eight more original downstream I-frames (`115..122`) advancing `V(R)` before
+stock reopen. Two deliberately oversized LAPM-only lab reserves tested the
+assumption that the held tail was idle:
+
+| Held groups | Maximum analog record gap | Diagnostics | Original downstream frames |
+| ---: | ---: | --- | --- |
+| 128 | 1.0 s | analog `ATO` timeout | `49..54` advanced `V(R)` before reopen |
+| 512 | 1.4 s | pass | `104..106` advanced; **`107..111` were withheld and discarded** |
+
+These are lab controls, not alternate defaults. The 512-group run passed
+exact traffic despite losing five CRC-valid originals, so the short gap
+alone is still not a preservation verdict. Replaying that same input through
+the original 403 deframer with modeled bank credits recovered **24/24**
+qualified frames. An unserviced burst at confirmation recovered **19/24**,
+exactly as many as discarding the held data. Live tail recovery still needs
+paced receive-bank service that does not change training. In 21 previous
+qualified replays the smallest observed interval from the last valid
+closing group to native confirmation was **536 bits** (67 groups), enough
+for a 32-group reserve in those calls, not a protocol guarantee.
+
+The 403 LAPM observer now signature-checks the original `C000..CFFF` TX
+ring reader and records a complete staging hash with expected FCS for
+I-frames. `tools/audit_x2_upstream_ack_carriers.py` compares these against
+independent I-modem pre-gate and CPU CRC witnesses, and verifies `V(A)`
+writes against the original NAC. Absence of a standalone RR does not mean
+absence of an acknowledgment:
+
+- In the 32-group call the analog staged upstream `I N(S)=71/N(R)=123` at
+  **+15** line frames. At **+21** the I-modem received the exact copy and
+  advanced `V(A)` **115→123**. The first observed closed-gate group was
+  at +14. The 128-group control likewise advanced **49→55** via a data
+  frame at +21. These acknowledged downstream progress after handoff;
+  they are not evidence that the old upstream tail survived.
+- Upstream `I N(S)=69` and `70`, carrying `N(R)=115`, were staged at the
+  request in the 32-group run but never matched the peer in the bounded
+  window. The same complete payloads later reached the peer at **+57**
+  carrying `N(R)=124` and `125`. Rebuilding the original headers and FCS
+  over those later payloads reproduced the original staging hashes. The
+  original ACK-bearing copies are still unaccounted for; the trace does
+  not establish whether the native formatter emitted them.
+
+[Stress and ACK witness reports](../artifacts/imodem-x2-paced-tail/). No
+live firmware or emulator behavior from either lab patch is enabled on
+`main`.
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \

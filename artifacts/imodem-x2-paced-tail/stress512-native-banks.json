@@ -1,0 +1,299 @@
+{
+  "rom": "dumps/courier-board-21210-capture-403/courier-board.rom",
+  "rom_sha256": "f1c91621fbf14aad34547056feb4425e64fcf0b38ec5d57f86c9f432ca999db6",
+  "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+  "reserve_bits": 4096,
+  "tight_tail_control": {
+    "credit": {
+      "peak_occupied_banks": 1,
+      "full_bank_group_attempts": 0,
+      "tail_service_opportunities": 22,
+      "gate_closed": false,
+      "words_published": 38,
+      "non_octet_words": [
+        65024,
+        65280
+      ],
+      "exact_ordered_frames": true,
+      "crc_valid_frames": 1,
+      "frame_sha256": [
+        "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+      ]
+    },
+    "withhold": {
+      "peak_occupied_banks": 6,
+      "full_bank_group_attempts": 18,
+      "tail_service_opportunities": 0,
+      "gate_closed": false,
+      "words_published": 21,
+      "non_octet_words": [
+        65024
+      ],
+      "exact_ordered_frames": false,
+      "crc_valid_frames": 0,
+      "frame_sha256": []
+    },
+    "periodic": [
+      {
+        "groups_per_service": 1,
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 24,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 3,
+        "peak_occupied_banks": 3,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 8,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 5,
+        "peak_occupied_banks": 5,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 4,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 6,
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 4,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 7,
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 2,
+        "tail_service_opportunities": 3,
+        "gate_closed": false,
+        "words_published": 36,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 0,
+        "frame_sha256": []
+      },
+      {
+        "groups_per_service": 8,
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 6,
+        "tail_service_opportunities": 3,
+        "gate_closed": false,
+        "words_published": 33,
+        "non_octet_words": [
+          65024
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 0,
+        "frame_sha256": []
+      }
+    ]
+  },
+  "runs": [
+    {
+      "raw_capture_path": "/tmp/courier-x2-paced-tail.FvWL8V/stress512-lapm-only",
+      "input_sha256": {
+        "result.json": "19c81b0a97ddf08b6c40da06a9a43f8a0a68cd0c2fdc9ad50d9d83ab99fa1bb4",
+        "imodem-tx.g711": "3bbd21e907108bbbb0d9f7fc15bd9aa548ae959688632c9eae9dff9ba33c5306",
+        "analog-rx.wav": "75c0d032c269c55483c578a4c7fa09e683ea1e77cc2c4b479ba6a53a454efc2f",
+        "analog-tx.wav": "c1c263fb9393ec925c3511317785d682e0de52b022bff843b4c5a330b18b2e87",
+        "imodem-rx.g711": "1be0dc13e42fbc494594f2e88df83611feca2ecc2b870f98333e9b5d2bc05e3c"
+      },
+      "groups": 987,
+      "final_groups_held_until_confirmation": 487,
+      "expected_valid_frames_before_gate": 14,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 381,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 14,
+        "frame_sha256": [
+          "aec13a2abbb6eafcbbef0e4a5cc39460370cdacbb4a45ad509c831e972b6c255",
+          "1cb9520cdddba5f22c2db8ae128e0bafbf3cede92396df88ce1d57da12be5230",
+          "c0104dd616c75cb6cdcb7ede80883afad97c354f94472620164432011f18ede6",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6",
+          "29e533fa58f854989ffb4c206e1e0ed2bffdd4476b5fa5b7c8e933e8794981bd",
+          "1177dd8ad3a050401aee2bb583bdfb48fe9c530c8fec057936b49500798a3e07",
+          "dd3c3dabf9636ff595120ed32833fe8b26966b947fe4b23b72de0d41060077c8",
+          "66bdaf4751654e6071ef988a2e8d09df2ab5bfddd9c8256b6c3d988bae23060a",
+          "6b20d8a79efc68f28647d69411b83f6af2a60e33ab01ae560464cd325feac451",
+          "9b532b269b1b76d7c77331c7f0085131b29b4dd5a1716547917cbe925f2a7c1f",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 486,
+        "gate_closed": false,
+        "words_published": 986,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 24,
+        "frame_sha256": [
+          "aec13a2abbb6eafcbbef0e4a5cc39460370cdacbb4a45ad509c831e972b6c255",
+          "1cb9520cdddba5f22c2db8ae128e0bafbf3cede92396df88ce1d57da12be5230",
+          "c0104dd616c75cb6cdcb7ede80883afad97c354f94472620164432011f18ede6",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6",
+          "29e533fa58f854989ffb4c206e1e0ed2bffdd4476b5fa5b7c8e933e8794981bd",
+          "1177dd8ad3a050401aee2bb583bdfb48fe9c530c8fec057936b49500798a3e07",
+          "dd3c3dabf9636ff595120ed32833fe8b26966b947fe4b23b72de0d41060077c8",
+          "66bdaf4751654e6071ef988a2e8d09df2ab5bfddd9c8256b6c3d988bae23060a",
+          "6b20d8a79efc68f28647d69411b83f6af2a60e33ab01ae560464cd325feac451",
+          "9b532b269b1b76d7c77331c7f0085131b29b4dd5a1716547917cbe925f2a7c1f",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "e4db33f14384268def11ec8ebf7affc5049fae6ddf42d81e46f924cea1adf671",
+          "89d7da305dc39b349dbbb17a2274ab648457cc750a2ef0cdf3e5826bb2bc7d7e",
+          "2400a79850700d1c6d50573dfa3f27d4d5df134348ccf1afd2185a0028787560",
+          "38eeb0602fc564f0cb06085daad1c63253b5ce0f52a3d78ecb17b7f331acf379",
+          "67bab6dd2a446f801e6789d9d2f74c09a0c7cc0741a85f62ab7ebc7d19a6edaf",
+          "4f4404e5af62352af36b9ef43af23cfc5c7d4f8de0e99934221be1fc5b8de36e",
+          "a40fa0e17aa5fe5d01542731a996466e9d55601d06d13abe6a2c36bdd0ef6b4d",
+          "e01960ab017217425ebe185056bea22cf3054afbae56b7f034de1ba030322956"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 481,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 505,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 19,
+        "frame_sha256": [
+          "aec13a2abbb6eafcbbef0e4a5cc39460370cdacbb4a45ad509c831e972b6c255",
+          "1cb9520cdddba5f22c2db8ae128e0bafbf3cede92396df88ce1d57da12be5230",
+          "c0104dd616c75cb6cdcb7ede80883afad97c354f94472620164432011f18ede6",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6",
+          "29e533fa58f854989ffb4c206e1e0ed2bffdd4476b5fa5b7c8e933e8794981bd",
+          "1177dd8ad3a050401aee2bb583bdfb48fe9c530c8fec057936b49500798a3e07",
+          "dd3c3dabf9636ff595120ed32833fe8b26966b947fe4b23b72de0d41060077c8",
+          "66bdaf4751654e6071ef988a2e8d09df2ab5bfddd9c8256b6c3d988bae23060a",
+          "6b20d8a79efc68f28647d69411b83f6af2a60e33ab01ae560464cd325feac451",
+          "9b532b269b1b76d7c77331c7f0085131b29b4dd5a1716547917cbe925f2a7c1f",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "e4db33f14384268def11ec8ebf7affc5049fae6ddf42d81e46f924cea1adf671",
+          "89d7da305dc39b349dbbb17a2274ab648457cc750a2ef0cdf3e5826bb2bc7d7e",
+          "2400a79850700d1c6d50573dfa3f27d4d5df134348ccf1afd2185a0028787560"
+        ]
+      },
+      "burst_only_omits_final_idle": false,
+      "burst_words_missing": 481,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 499,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 19,
+        "frame_sha256": [
+          "aec13a2abbb6eafcbbef0e4a5cc39460370cdacbb4a45ad509c831e972b6c255",
+          "1cb9520cdddba5f22c2db8ae128e0bafbf3cede92396df88ce1d57da12be5230",
+          "c0104dd616c75cb6cdcb7ede80883afad97c354f94472620164432011f18ede6",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6",
+          "29e533fa58f854989ffb4c206e1e0ed2bffdd4476b5fa5b7c8e933e8794981bd",
+          "1177dd8ad3a050401aee2bb583bdfb48fe9c530c8fec057936b49500798a3e07",
+          "dd3c3dabf9636ff595120ed32833fe8b26966b947fe4b23b72de0d41060077c8",
+          "66bdaf4751654e6071ef988a2e8d09df2ab5bfddd9c8256b6c3d988bae23060a",
+          "6b20d8a79efc68f28647d69411b83f6af2a60e33ab01ae560464cd325feac451",
+          "9b532b269b1b76d7c77331c7f0085131b29b4dd5a1716547917cbe925f2a7c1f",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "e4db33f14384268def11ec8ebf7affc5049fae6ddf42d81e46f924cea1adf671",
+          "89d7da305dc39b349dbbb17a2274ab648457cc750a2ef0cdf3e5826bb2bc7d7e",
+          "2400a79850700d1c6d50573dfa3f27d4d5df134348ccf1afd2185a0028787560"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": false
+    }
+  ],
+  "excluded": [],
+  "interpretation": "Separate DSP component only. The receive bank has real native publication checks, while CPU credits are modeled. This does not replay original training, CPU acceptance, or ACK timing.",
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.replay_x2_native_banks",
+    "dumps/courier-board-21210-capture-403/courier-board.rom",
+    "artifacts/imodem-x2-downstream-transition/summary.json",
+    "/tmp/courier-x2-paced-tail.FvWL8V/stress512-lapm-only",
+    "--reserve-bits",
+    "4096"
+  ]
+}

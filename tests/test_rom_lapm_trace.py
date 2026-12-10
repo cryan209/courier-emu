@@ -1,9 +1,11 @@
+from hashlib import sha256
 from types import SimpleNamespace
 
 import pytest
 
 from courier_emu import x86_interpreter as api
-from courier_emu.rom_lapm_trace import LAYOUTS, RomLapmTrace, SIGNATURES, decode_header
+from courier_emu.rom_lapm_trace import (LAYOUTS, RomLapmTrace, SIGNATURES,
+                                       TX_403_PAYLOAD_SIGNATURES, decode_header)
 from courier_emu.v120 import crc16
 
 
@@ -107,6 +109,36 @@ def test_tx_stage_bounds_and_limits_are_explicit():
     m.dsp_bridge.line.frames += 10
     trace.on_code(uc, 0x8cb26, 5, None)
     assert trace.counts['tx_staged'] == 2  # Frozen, not continuously accumulating.
+
+
+@pytest.mark.parametrize('signed', [True, False])
+def test_staged_i_frame_uses_original_transmit_ring_wrap_and_expected_fcs(signed):
+    m = machine()
+    uc = m.uc
+    if signed:
+        for pc, words in TX_403_PAYLOAD_SIGNATURES.items():
+            uc.mem_write(pc, words)
+    uc.mem_write(0x2c1, b'\x03')
+    header = bytes.fromhex('037cba')
+    uc.mem_write(0xaf5, header)
+    uc.word(0x24e, 0xcfff)
+    uc.word(0x2c2, 4)
+    uc.mem_write(0xcfff, b'A')
+    uc.mem_write(0xc000, b'BCD')
+    trace = RomLapmTrace(m)
+    trace.on_code(uc, 0x8cb26, 5, None)
+    packet, = trace.packets
+    if signed:
+        frame = header + b'ABCD'
+        fcs = (crc16(frame) ^ 0xffff).to_bytes(2, 'little')
+        assert packet['staged_length_with_expected_fcs'] == len(frame)+2
+        assert packet['staged_sha256_with_expected_fcs'] == sha256(frame+fcs).hexdigest()
+    else:
+        assert 'staged_sha256_with_expected_fcs' not in packet
+    uc.word(0x2c2, 4097)
+    trace.on_code(uc, 0x8cb26, 5, None)
+    assert 'staged_sha256_with_expected_fcs' not in trace.packets[-1]
+    assert bool(trace.packets[-1].get('invalid_tx_payload_bounds')) == signed
 
 
 @pytest.mark.parametrize('native', [False, True])

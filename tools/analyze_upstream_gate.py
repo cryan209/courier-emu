@@ -15,7 +15,7 @@ from tools.imodem_upstream_gate import (BUFFER_FIELDS, BUFFER_READER_SIGNATURE, 
                                         TX_SIGNATURE)
 
 
-def analyze(records, *, include_raw_runs=False):
+def analyze(records, *, include_raw_runs=False, include_complete_frames=False):
     records = list(records)
     if len(records) < 2:
         raise ValueError('incomplete receive-gate capture')
@@ -77,7 +77,7 @@ def analyze(records, *, include_raw_runs=False):
         for event in hdlc_events(bits):
             first = bisect_right(starts, max(0, event['start_bit'])) - 1
             last = bisect_right(starts, event['end_bit'] - 1) - 1
-            packet = bytes.fromhex(event.pop('complete_hex'))
+            packet = bytes.fromhex(event['complete_hex'] if include_complete_frames else event.pop('complete_hex'))
             event.update(run=run_index, octets=len(packet), header_hex=packet[:8].hex(),
                          frame_sha256=sha256(packet).hexdigest(),
                          first_observed_line_frame=run[first][0],

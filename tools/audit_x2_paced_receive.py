@@ -71,7 +71,7 @@ def report_frames(events, source_counts, *, arm, last, packet_rows, confirmed, c
     return frames
 
 
-def audit(folder, marker, rom):
+def audit(folder, marker, rom, *, expected_reserve=32):
     raw = (folder/'result.json').read_bytes()
     result = json.loads(raw)
     analog = result['analog']
@@ -92,7 +92,7 @@ def audit(folder, marker, rom):
     end, emitted, first, last, queued = map(int, (end, emitted, first, last, queued))
     lab = dict(arm_instruction=arm, end_instruction=end, reason=reason, emitted_groups=emitted,
                first_input_instruction=first, last_input_instruction=last, queued_groups=queued)
-    if reason != 'native-followup' or not emitted or queued != 32:
+    if reason != 'native-followup' or not emitted or queued != expected_reserve:
         return dict(base, verdict='lab_path_did_not_finish', lab=lab)
     t = load(folder)
     hits = pattern_hits(t['bits'], marker, aligned=True)
@@ -135,6 +135,9 @@ def audit(folder, marker, rom):
     source = Counter(sha256(bytes.fromhex(e['complete_hex'])).hexdigest()
                      for e in hdlc_events(t['bits']) if e['crc_valid'])
     raw_old = [e for e in rx['events'] if e['last_group_instruction'] < witness['marker_first_instruction']]
+    last_valid = max((e['last_group_instruction'] for e in raw_old
+                      if e['crc_valid'] and source[e['frame_sha256']] == 1), default=None)
+    trailing_groups = sum(last_valid < i < end for i in groups) if last_valid is not None else None
     vr_rows = {w['cpu_retired']: w for w in trace['states'] if w['offset'] == VR}
     confirmed = {r['cpu_retired']: {k: vr_rows[r['vr_write_retired']][k]
                  for k in ('cpu_instructions', 'cpu_retired', 'line_frame', 'old', 'value')}
@@ -165,6 +168,7 @@ def audit(folder, marker, rom):
     order_report = receive_order_audit(result, rom)
     return dict(base, verdict='audited', lab=lab, rate_request_line_frame=frame,
                 idle_prefix_held_before_marker_bits=idle['marker_in_pending'],
+                groups_after_last_valid_flag_before_followup=trailing_groups,
                 upstream_ack_for_last_old_frame=upstream,
                 analog_receive_order=order_report['longest_receive_advance_gap'],
                 input_sha256=t['metadata']['input_sha256'], first_marker_instruction=witness['marker_first_instruction'],
@@ -185,11 +189,14 @@ def main():
     p.add_argument('folder', type=Path)
     p.add_argument('transition_report', type=Path)
     p.add_argument('rom', type=Path)
+    p.add_argument('--expected-reserve', type=int, choices=(32, 128, 512), default=32,
+                   help='expect the selected lab reserve in 8-bit groups')
     args = p.parse_args()
     try:
         data = json.loads(args.transition_report.read_bytes())
         marker = list(map(int, data['first_shared_groups_bits_lsb_first']))
-        print(json.dumps(audit(args.folder, marker, CourierRom.load(args.rom)), indent=2))
+        print(json.dumps(audit(args.folder, marker, CourierRom.load(args.rom),
+                               expected_reserve=args.expected_reserve), indent=2))
     except (OSError, ValueError, KeyError, wave.Error) as exc:
         p.error(str(exc))
 

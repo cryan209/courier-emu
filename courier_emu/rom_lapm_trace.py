@@ -1,6 +1,6 @@
 """Passive, bounded, signature-checked original-firmware LAPM observations.
 
-TX records are CPU-staged headers, not proof of transmission on wire. RX
+TX records observe CPU staging, not transmission on wire. RX
 records distinguish the firmware CRC gate from an independently checked ring.
 No guest memory, registers, scheduling, or interrupt state is modified.
 """
@@ -14,6 +14,12 @@ SIGNATURES = {
     0x8c91e: bytes.fromhex('c606c60201'),
     0x8cb26: bytes.fromhex('c606c60201'),
     0x8c741: bytes.fromhex('e861fbb400c6067f0b01c606640b00b005'),
+}
+# 403 stages BX/CX as the payload pointer/length, then the serial encoder
+# reads from DS and wraps D000 to C000 before calculating the final FCS.
+TX_403_PAYLOAD_SIGNATURES = {
+    0x8cb06: bytes.fromhex('891e4e02890ec202b8f50aa3c402972bc7a2c102'),
+    0x90baf: bytes.fromhex('be00c0eb11ff0ec20274ed8b364e02ac81fe00d073ea89364e02'),
 }
 LAYOUTS = {
     '403': dict(signatures=SIGNATURES, rx_pc=0x907b3, tx_pcs=(0x8c91e, 0x8cb26), ram=0,
@@ -87,6 +93,8 @@ class RomLapmTrace:
         for pc, signature in layout['signatures'].items():
             if bytes(uc.mem_read(pc, len(signature))) != signature:
                 raise ValueError(f'unsupported {profile} LAPM signature at {pc:05x}')
+        self.tx_payload_verified = profile == '403' and all(
+            bytes(uc.mem_read(pc, len(sig))) == sig for pc, sig in TX_403_PAYLOAD_SIGNATURES.items())
         self.hooks = [uc.hook_add(code, self.on_code, None, pc, pc)
                       for pc in (layout['rx_pc'], *layout['tx_pcs'])]
         base = layout['ram'] * 16
@@ -180,6 +188,19 @@ class RomLapmTrace:
             event.update(header_length=length, header_hex=data.hex(), decoded=decode_header(data),
                          payload_pointer=self.word(uc, base, layout['payload_pointer']),
                          payload_length=self.word(uc, base, layout['payload_length']))
+            if self.tx_payload_verified and event['decoded']['type'] == 'I' and length == 3 and address == 0x8cb26:
+                pointer, count = event['payload_pointer'], event['payload_length']
+                if 0xc000 <= pointer < 0xd000 and 0 < count <= 0x1000:
+                    first = min(count, 0xd000-pointer)
+                    body = bytes(uc.mem_read(base+pointer, first))
+                    if first < count:
+                        body += bytes(uc.mem_read(base+0xc000, count-first))
+                    packet = data + body
+                    fcs = (crc16(packet) ^ 0xffff).to_bytes(2, 'little')
+                    event.update(staged_length_with_expected_fcs=len(packet)+2,
+                                 staged_sha256_with_expected_fcs=sha256(packet+fcs).hexdigest())
+                else:
+                    event['invalid_tx_payload_bounds'] = True
         self.packets.append(event)
 
     def on_write(self, uc, access, address, size, value, user_data):
@@ -210,6 +231,8 @@ class RomLapmTrace:
                 'flow_state_offsets': list(self.layout['flow_states']),
                 'packet_limit': self.packet_limit, 'state_limit': self.state_limit,
                 'counts': dict(self.counts), 'packets': list(self.packets), 'states': list(self.states),
-                'tx_semantics': 'CPU-staged header, not proof of wire transmission',
+                'tx_payload_signature_verified': self.tx_payload_verified,
+                'tx_semantics': 'CPU-staged header and, when verified, payload hash with expected FCS; '
+                                'not proof of wire transmission',
                 'state_write_semantics': 'pre-write values; pc_observed may follow the writer instruction',
                 'timestamp_semantics': 'service/line-frame observations, not interpolated physical event times'}

@@ -13,7 +13,7 @@ from courier_emu.rom_rate_trace import BIT_SIGNATURE
 from courier_emu.v120 import crc16
 from tools.audit_x2_downstream_transition import load
 from tools.imodem_receive_boundary import hdlc_events
-from tools.replay_x2_native_drain import assess
+from tools.replay_x2_native_drain import RESERVE_BITS, assess
 from tools.replay_x2_receive_guard import counterexample_frame
 
 
@@ -188,15 +188,19 @@ def main():
     parser.add_argument('transition_report', type=Path)
     parser.add_argument('captures', nargs='*', type=Path, help='additional known-input capture directories')
     parser.add_argument('--archived', action='store_true', help='include the transition report captures')
+    parser.add_argument('--reserve-bits', type=int, default=RESERVE_BITS,
+                        help='replay a configured receive reserve, including deliberate lab stress sizes')
     args = parser.parse_args()
     if not args.archived and not args.captures:
         parser.error('provide --archived or at least one additional capture')
     program = load_image(args.rom).dsp_program_segments()[0]
     baseline = json.loads(args.transition_report.read_bytes())
     marker = list(map(int, baseline['first_shared_groups_bits_lsb_first']))
-    evidence = assess(baseline, holdout=args.captures, holdout_only=not args.archived)
+    evidence = assess(baseline, reserve_bits=args.reserve_bits, holdout=args.captures,
+                      holdout_only=not args.archived)
     print(json.dumps(dict(rom=str(args.rom), rom_sha256=sha256(args.rom.read_bytes()).hexdigest(),
                           transition_report_sha256=sha256(args.transition_report.read_bytes()).hexdigest(),
+                          reserve_bits=args.reserve_bits,
                           tight_tail_control=tight_control(program, marker),
                           runs=[run_capture(program, row) for row in evidence['runs'] if row.get('qualified')],
                           excluded=[{k: row[k] for k in ('raw_capture_path', 'verdict')}

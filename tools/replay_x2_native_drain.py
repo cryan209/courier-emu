@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline causal replay of a bounded downstream drain with native confirmation."""
 from argparse import ArgumentParser
+from bisect import bisect_left
 from collections import deque
 from hashlib import sha256
 import json
@@ -161,6 +162,9 @@ def assess(report, *, reserve_bits=RESERVE_BITS, holdout=(), holdout_only=False)
                       released_bits=len(released), all_old_crc_frames_exact_in_order=exact,
                       qualified=qualified, expected_marker_bit=expected_marker, crc_valid_old_frames=len(old),
                       marker_bits_released=max(0, len(released)-expected_marker),
+                      bits_after_last_valid_flag_group_before_confirmation=(
+                          replay['bits_seen_at_confirmation'] - ends[bisect_left(ends, old[-1]['end_bit'])]
+                          if old else None),
                       exact_late_data_frames=(sum(e['decoded']['type'] == 'I' for e in late) if qualified else 0),
                       **replay)
         if replay['observed_marker_bit'] is not None:
