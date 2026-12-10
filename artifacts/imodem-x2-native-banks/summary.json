@@ -1,0 +1,2274 @@
+{
+  "rom": "dumps/courier-board-21210-capture-403/courier-board.rom",
+  "rom_sha256": "f1c91621fbf14aad34547056feb4425e64fcf0b38ec5d57f86c9f432ca999db6",
+  "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+  "tight_tail_control": {
+    "credit": {
+      "peak_occupied_banks": 1,
+      "full_bank_group_attempts": 0,
+      "tail_service_opportunities": 22,
+      "gate_closed": false,
+      "words_published": 38,
+      "non_octet_words": [
+        65024,
+        65280
+      ],
+      "exact_ordered_frames": true,
+      "crc_valid_frames": 1,
+      "frame_sha256": [
+        "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+      ]
+    },
+    "withhold": {
+      "peak_occupied_banks": 6,
+      "full_bank_group_attempts": 18,
+      "tail_service_opportunities": 0,
+      "gate_closed": false,
+      "words_published": 21,
+      "non_octet_words": [
+        65024
+      ],
+      "exact_ordered_frames": false,
+      "crc_valid_frames": 0,
+      "frame_sha256": []
+    },
+    "periodic": [
+      {
+        "groups_per_service": 1,
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 24,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 3,
+        "peak_occupied_banks": 3,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 8,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 5,
+        "peak_occupied_banks": 5,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 4,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 6,
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 4,
+        "gate_closed": false,
+        "words_published": 38,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 1,
+        "frame_sha256": [
+          "ea2c4c2fa9d2120452792610cf0016197de2c5c41c030bf77dbf85a21f0116b9"
+        ]
+      },
+      {
+        "groups_per_service": 7,
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 2,
+        "tail_service_opportunities": 3,
+        "gate_closed": false,
+        "words_published": 36,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 0,
+        "frame_sha256": []
+      },
+      {
+        "groups_per_service": 8,
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 6,
+        "tail_service_opportunities": 3,
+        "gate_closed": false,
+        "words_published": 33,
+        "non_octet_words": [
+          65024
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 0,
+        "frame_sha256": []
+      }
+    ]
+  },
+  "runs": [
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64",
+      "input_sha256": {
+        "result.json": "f6037cab5856cf1dc22cd226b0a24fdd59137c74441c71fcc974e8e05fc4bf6f",
+        "imodem-tx.g711": "823b74c5adc73f11d9a9094c45a4e439d7edcb7437e11f88f87752859a06700f",
+        "analog-rx.wav": "93674086d3d20a6a2313259e69b672b61153bc6ea1bdf2f09456d02c157042bb",
+        "analog-tx.wav": "3c46c4c0acf59426c55af2802141c79fde7080b4b5845ef306d4a2b0608a9564",
+        "imodem-rx.g711": "d4bc5d09ebd6084282ed80e8569e31ffda7a863a5057c1ecb992b8f64e37db18"
+      },
+      "groups": 979,
+      "final_groups_held_until_confirmation": 8,
+      "expected_valid_frames_before_gate": 5,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 370,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 5,
+        "frame_sha256": [
+          "e1ae58542f55c2cb4da54eac480f2f71680d3784c1baa72002b50c9a36bd358d",
+          "21e7e8e328be9f5b649fef1f834010e5b0098ebc3c76138eed9e8aabfe887d9a",
+          "189327b7739c428dcf0e72cfbffc8507cccfd6c0eed411ce88342f8e570fe5b6",
+          "6293b3f30a17410969b4cd937056fd0f3094fef65eeb9afc554c1b1b3ae1297e",
+          "252a67f29bf7f98d408da658d10a769df7c638ddd3429d8d844913171b7bf269"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 7,
+        "gate_closed": false,
+        "words_published": 971,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 13,
+        "frame_sha256": [
+          "e1ae58542f55c2cb4da54eac480f2f71680d3784c1baa72002b50c9a36bd358d",
+          "21e7e8e328be9f5b649fef1f834010e5b0098ebc3c76138eed9e8aabfe887d9a",
+          "189327b7739c428dcf0e72cfbffc8507cccfd6c0eed411ce88342f8e570fe5b6",
+          "6293b3f30a17410969b4cd937056fd0f3094fef65eeb9afc554c1b1b3ae1297e",
+          "252a67f29bf7f98d408da658d10a769df7c638ddd3429d8d844913171b7bf269",
+          "2fbaffb57f54741c41bb2ffb79b842e68c353de36e78830b08a77cb864430a11",
+          "3abe74427920cdbdb68ca7921f5d096bec36577fad0d4cfdf18ca62b1c792176",
+          "ce96ae5e8d4c3eb9484dfa1877eadb0021506de077b2da502bb21d4b9f0f05ce",
+          "cf92d4b1ffff93d23af83119828a918919d6ccf55d71157399748b2014bfb294",
+          "d303130c348b0c81ecd72c48b4b4455f8a1e0687fad0e0185d7d0c2e75e010cc",
+          "53b34bfe68dd419f8df5c26818e383f1db2b4dc71ac24921afa41241a7416af3",
+          "28d0bdc60dc60c1fdfe023ccb8e0d2347082f6f1df2e3563be83133d0c34d8e7",
+          "3f23d48dafd89da3aa8b2ff8783314df6a4a03b9361ec7b9bfee948b3862971b"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 2,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 969,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 13,
+        "frame_sha256": [
+          "e1ae58542f55c2cb4da54eac480f2f71680d3784c1baa72002b50c9a36bd358d",
+          "21e7e8e328be9f5b649fef1f834010e5b0098ebc3c76138eed9e8aabfe887d9a",
+          "189327b7739c428dcf0e72cfbffc8507cccfd6c0eed411ce88342f8e570fe5b6",
+          "6293b3f30a17410969b4cd937056fd0f3094fef65eeb9afc554c1b1b3ae1297e",
+          "252a67f29bf7f98d408da658d10a769df7c638ddd3429d8d844913171b7bf269",
+          "2fbaffb57f54741c41bb2ffb79b842e68c353de36e78830b08a77cb864430a11",
+          "3abe74427920cdbdb68ca7921f5d096bec36577fad0d4cfdf18ca62b1c792176",
+          "ce96ae5e8d4c3eb9484dfa1877eadb0021506de077b2da502bb21d4b9f0f05ce",
+          "cf92d4b1ffff93d23af83119828a918919d6ccf55d71157399748b2014bfb294",
+          "d303130c348b0c81ecd72c48b4b4455f8a1e0687fad0e0185d7d0c2e75e010cc",
+          "53b34bfe68dd419f8df5c26818e383f1db2b4dc71ac24921afa41241a7416af3",
+          "28d0bdc60dc60c1fdfe023ccb8e0d2347082f6f1df2e3563be83133d0c34d8e7",
+          "3f23d48dafd89da3aa8b2ff8783314df6a4a03b9361ec7b9bfee948b3862971b"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 2,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 963,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 13,
+        "frame_sha256": [
+          "e1ae58542f55c2cb4da54eac480f2f71680d3784c1baa72002b50c9a36bd358d",
+          "21e7e8e328be9f5b649fef1f834010e5b0098ebc3c76138eed9e8aabfe887d9a",
+          "189327b7739c428dcf0e72cfbffc8507cccfd6c0eed411ce88342f8e570fe5b6",
+          "6293b3f30a17410969b4cd937056fd0f3094fef65eeb9afc554c1b1b3ae1297e",
+          "252a67f29bf7f98d408da658d10a769df7c638ddd3429d8d844913171b7bf269",
+          "2fbaffb57f54741c41bb2ffb79b842e68c353de36e78830b08a77cb864430a11",
+          "3abe74427920cdbdb68ca7921f5d096bec36577fad0d4cfdf18ca62b1c792176",
+          "ce96ae5e8d4c3eb9484dfa1877eadb0021506de077b2da502bb21d4b9f0f05ce",
+          "cf92d4b1ffff93d23af83119828a918919d6ccf55d71157399748b2014bfb294",
+          "d303130c348b0c81ecd72c48b4b4455f8a1e0687fad0e0185d7d0c2e75e010cc",
+          "53b34bfe68dd419f8df5c26818e383f1db2b4dc71ac24921afa41241a7416af3",
+          "28d0bdc60dc60c1fdfe023ccb8e0d2347082f6f1df2e3563be83133d0c34d8e7",
+          "3f23d48dafd89da3aa8b2ff8783314df6a4a03b9361ec7b9bfee948b3862971b"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch64-repeat",
+      "input_sha256": {
+        "result.json": "fd2b3b44824aa0e3b4172de7134e3cd097321dbeecd32fcba22b52e626d1cc12",
+        "imodem-tx.g711": "ba74f2f29a031899d08c3316a7f05c096eb835c325236995106ac4ec24a7ce83",
+        "analog-rx.wav": "ab09c2231d819741b596ec26d55b399a255b714ee653c122e397cbcbf5279bc7",
+        "analog-tx.wav": "3130a0b312715da1b6d0342bb65985a47fad914d1268a480de8e2bf61a6840e0",
+        "imodem-rx.g711": "01fc5b5ed66a1d3ce39ac54ecdf966c949b90ad170de8bf8e55ad5142c3df66c"
+      },
+      "groups": 978,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 7,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 368,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 7,
+        "frame_sha256": [
+          "a6e819688e0595c06bf64757e4b6c05cf2d9d02db7d93267e8357328f00d995a",
+          "9150c6fc6c0311efafa42225d19cdf7adc7411d2d9f52cdb4de9d9891d33a393",
+          "2de289c9c121b21319ab65a856b90943babf494312a807f08c4e5b63576976b7",
+          "614455d3713080263d947beded924404980c89cc79197e9e21fb64167626bea9",
+          "9fbb2b6428734c9c3773ca8198b715fc90f59346838fed76ffc6dd6c704555d2",
+          "e1d466b6513ee07c6b65300c34ef2ec14878749f7d37e47e149c78def59d7975",
+          "4999f75fdce51fb5253d5d179d2f394d8a2f9182d297ff5a388edd692d916d92"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 973,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "a6e819688e0595c06bf64757e4b6c05cf2d9d02db7d93267e8357328f00d995a",
+          "9150c6fc6c0311efafa42225d19cdf7adc7411d2d9f52cdb4de9d9891d33a393",
+          "2de289c9c121b21319ab65a856b90943babf494312a807f08c4e5b63576976b7",
+          "614455d3713080263d947beded924404980c89cc79197e9e21fb64167626bea9",
+          "9fbb2b6428734c9c3773ca8198b715fc90f59346838fed76ffc6dd6c704555d2",
+          "e1d466b6513ee07c6b65300c34ef2ec14878749f7d37e47e149c78def59d7975",
+          "4999f75fdce51fb5253d5d179d2f394d8a2f9182d297ff5a388edd692d916d92",
+          "61f7a8f34b0efc9f259b7c86607923b24cce1e42295a9d5ec676a5bfaf474a34",
+          "6be4df0fe5ef6298ea95bbb37a078ba7cf9c49b584dbdcbf1b3afe7cae52432c",
+          "3a81835c2999a06efb17637b7cbdccc6168006db70400e46d6b0cdcc5d85fa26"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 972,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "a6e819688e0595c06bf64757e4b6c05cf2d9d02db7d93267e8357328f00d995a",
+          "9150c6fc6c0311efafa42225d19cdf7adc7411d2d9f52cdb4de9d9891d33a393",
+          "2de289c9c121b21319ab65a856b90943babf494312a807f08c4e5b63576976b7",
+          "614455d3713080263d947beded924404980c89cc79197e9e21fb64167626bea9",
+          "9fbb2b6428734c9c3773ca8198b715fc90f59346838fed76ffc6dd6c704555d2",
+          "e1d466b6513ee07c6b65300c34ef2ec14878749f7d37e47e149c78def59d7975",
+          "4999f75fdce51fb5253d5d179d2f394d8a2f9182d297ff5a388edd692d916d92",
+          "61f7a8f34b0efc9f259b7c86607923b24cce1e42295a9d5ec676a5bfaf474a34",
+          "6be4df0fe5ef6298ea95bbb37a078ba7cf9c49b584dbdcbf1b3afe7cae52432c",
+          "3a81835c2999a06efb17637b7cbdccc6168006db70400e46d6b0cdcc5d85fa26"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 966,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "a6e819688e0595c06bf64757e4b6c05cf2d9d02db7d93267e8357328f00d995a",
+          "9150c6fc6c0311efafa42225d19cdf7adc7411d2d9f52cdb4de9d9891d33a393",
+          "2de289c9c121b21319ab65a856b90943babf494312a807f08c4e5b63576976b7",
+          "614455d3713080263d947beded924404980c89cc79197e9e21fb64167626bea9",
+          "9fbb2b6428734c9c3773ca8198b715fc90f59346838fed76ffc6dd6c704555d2",
+          "e1d466b6513ee07c6b65300c34ef2ec14878749f7d37e47e149c78def59d7975",
+          "4999f75fdce51fb5253d5d179d2f394d8a2f9182d297ff5a388edd692d916d92",
+          "61f7a8f34b0efc9f259b7c86607923b24cce1e42295a9d5ec676a5bfaf474a34",
+          "6be4df0fe5ef6298ea95bbb37a078ba7cf9c49b584dbdcbf1b3afe7cae52432c",
+          "3a81835c2999a06efb17637b7cbdccc6168006db70400e46d6b0cdcc5d85fa26"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-dsp-quantum.SYhNkV/batch1024",
+      "input_sha256": {
+        "result.json": "5542bfb7ad08c3e0457486598efdd896f6be8b3a2a74ad4bd6a68e2a13553ee9",
+        "imodem-tx.g711": "451128186b79f3c17569f55d29532c1ad74dfd25709f1eb9fbbaf7648f671d6c",
+        "analog-rx.wav": "61f9bae05f5ca9b2dfc6d2b38456738ec96eb3cd76504c5b9818139052734c25",
+        "analog-tx.wav": "1d5a2ae1171c7dc72537149d94b7fc54056061c199b9188dbb4c69d308a67276",
+        "imodem-rx.g711": "b7e8a33b6d2eb7cd24ecb9d561c49c3991fef74529b7dcf66afe46befbea9891"
+      },
+      "groups": 999,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 5,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 391,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 5,
+        "frame_sha256": [
+          "fce8e834e71905f3cca2210f39c427fd27583ed166668830a82aaa0990f8e89f",
+          "7b2d4df294983d7cb13af30a20fef9d32a29e75d96af54f21fa13d8b7dbc1aa7",
+          "5c5314fca7377e96e5f4346ea21f5193c41faa622f278d2d3c15e7672edc146d",
+          "099d20a902ca9ff1a5d3cf4cbe4adedc1b8d3bcdd3f9abf0cfeff17a543b6d9a",
+          "b795eb868e460293e7606c4a04659181120e9046e58cd20d0c598cc58829c4cc"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 992,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 15,
+        "frame_sha256": [
+          "fce8e834e71905f3cca2210f39c427fd27583ed166668830a82aaa0990f8e89f",
+          "7b2d4df294983d7cb13af30a20fef9d32a29e75d96af54f21fa13d8b7dbc1aa7",
+          "5c5314fca7377e96e5f4346ea21f5193c41faa622f278d2d3c15e7672edc146d",
+          "099d20a902ca9ff1a5d3cf4cbe4adedc1b8d3bcdd3f9abf0cfeff17a543b6d9a",
+          "b795eb868e460293e7606c4a04659181120e9046e58cd20d0c598cc58829c4cc",
+          "30f1262c221cefdc27ed8240ec906de1818e8dd603e8b7f1b9d013fecfa38c2d",
+          "3ecdb56cde1ca4751affdc48c599bccb50ba0d49a0a420918fd0d12ee2cd4c1f",
+          "51897ff44f5d80f9352b93b29950a188d9d8fa9a137ff63563d15d7eef587c72",
+          "411e4f8a373a91aa985133b453d7693aa5a29d6dec574ebccfdf1f58a85b02ac",
+          "37a72cbbb66512bdd03f4913a1b840b937daf793fbe4dfa2901eb496f098c1bb",
+          "d6b6c0d75ae6099e6f6df80481021e75113c5be6050263022c247a38215726a8",
+          "64b68a78840d6a2520d9239b2edb2f612cc4042ea2dcd234fbb927806ed8f559",
+          "2cb21bf2d96dac9a24015f439c527c4c3cfbf3fe6fb7db5833e5b8d5668fbff1",
+          "89976c2d307449d33e5344b6780ea37f1004915f00d410699362a5a2ce665db6",
+          "dbbe5868819cdadc6f62c60ae750ed059980f787ad978df21720b9e317de3cac"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 991,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 15,
+        "frame_sha256": [
+          "fce8e834e71905f3cca2210f39c427fd27583ed166668830a82aaa0990f8e89f",
+          "7b2d4df294983d7cb13af30a20fef9d32a29e75d96af54f21fa13d8b7dbc1aa7",
+          "5c5314fca7377e96e5f4346ea21f5193c41faa622f278d2d3c15e7672edc146d",
+          "099d20a902ca9ff1a5d3cf4cbe4adedc1b8d3bcdd3f9abf0cfeff17a543b6d9a",
+          "b795eb868e460293e7606c4a04659181120e9046e58cd20d0c598cc58829c4cc",
+          "30f1262c221cefdc27ed8240ec906de1818e8dd603e8b7f1b9d013fecfa38c2d",
+          "3ecdb56cde1ca4751affdc48c599bccb50ba0d49a0a420918fd0d12ee2cd4c1f",
+          "51897ff44f5d80f9352b93b29950a188d9d8fa9a137ff63563d15d7eef587c72",
+          "411e4f8a373a91aa985133b453d7693aa5a29d6dec574ebccfdf1f58a85b02ac",
+          "37a72cbbb66512bdd03f4913a1b840b937daf793fbe4dfa2901eb496f098c1bb",
+          "d6b6c0d75ae6099e6f6df80481021e75113c5be6050263022c247a38215726a8",
+          "64b68a78840d6a2520d9239b2edb2f612cc4042ea2dcd234fbb927806ed8f559",
+          "2cb21bf2d96dac9a24015f439c527c4c3cfbf3fe6fb7db5833e5b8d5668fbff1",
+          "89976c2d307449d33e5344b6780ea37f1004915f00d410699362a5a2ce665db6",
+          "dbbe5868819cdadc6f62c60ae750ed059980f787ad978df21720b9e317de3cac"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 985,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 15,
+        "frame_sha256": [
+          "fce8e834e71905f3cca2210f39c427fd27583ed166668830a82aaa0990f8e89f",
+          "7b2d4df294983d7cb13af30a20fef9d32a29e75d96af54f21fa13d8b7dbc1aa7",
+          "5c5314fca7377e96e5f4346ea21f5193c41faa622f278d2d3c15e7672edc146d",
+          "099d20a902ca9ff1a5d3cf4cbe4adedc1b8d3bcdd3f9abf0cfeff17a543b6d9a",
+          "b795eb868e460293e7606c4a04659181120e9046e58cd20d0c598cc58829c4cc",
+          "30f1262c221cefdc27ed8240ec906de1818e8dd603e8b7f1b9d013fecfa38c2d",
+          "3ecdb56cde1ca4751affdc48c599bccb50ba0d49a0a420918fd0d12ee2cd4c1f",
+          "51897ff44f5d80f9352b93b29950a188d9d8fa9a137ff63563d15d7eef587c72",
+          "411e4f8a373a91aa985133b453d7693aa5a29d6dec574ebccfdf1f58a85b02ac",
+          "37a72cbbb66512bdd03f4913a1b840b937daf793fbe4dfa2901eb496f098c1bb",
+          "d6b6c0d75ae6099e6f6df80481021e75113c5be6050263022c247a38215726a8",
+          "64b68a78840d6a2520d9239b2edb2f612cc4042ea2dcd234fbb927806ed8f559",
+          "2cb21bf2d96dac9a24015f439c527c4c3cfbf3fe6fb7db5833e5b8d5668fbff1",
+          "89976c2d307449d33e5344b6780ea37f1004915f00d410699362a5a2ce665db6",
+          "dbbe5868819cdadc6f62c60ae750ed059980f787ad978df21720b9e317de3cac"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/0ms",
+      "input_sha256": {
+        "result.json": "8bf5447088437a4de608388128a6e954ab04f515af9b4b9fb0b45e00c89e5b1b",
+        "imodem-tx.g711": "65129f05122d3acd6b33b9ac6315c63e218380b43c9c5650692ff007d7f092d0",
+        "analog-rx.wav": "f5fa38809e93b2d5996e65f00512af0db4d2e941232b8874d5ae34edf621b1e2",
+        "analog-tx.wav": "ffab10a3e0d654356d8494751310f4b255c5f8355eef060da9cdf2c6f6be6201",
+        "imodem-rx.g711": "6a102f227fd9911dce57b95981905b2ce930b6cc778436533d42e993c6984961"
+      },
+      "groups": 988,
+      "final_groups_held_until_confirmation": 8,
+      "expected_valid_frames_before_gate": 17,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 379,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 17,
+        "frame_sha256": [
+          "f5e0de21ac47c4376d1ccef16af8cba2de8b06ada4bbc6195ef91d3fb6cb598d",
+          "63f278c446eedc761d4076376b075677755f206fa985db525b7d3df15a8b9dd7",
+          "c158516886b692a345eee839b7cb3ae83c9bce24f4278238cb5bd812993a2b14",
+          "71e58b1cea2a3b3ca241ec71828d0e6a63e2f1f3465180fe87e7d5160ed7af46",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 7,
+        "gate_closed": false,
+        "words_published": 980,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 27,
+        "frame_sha256": [
+          "f5e0de21ac47c4376d1ccef16af8cba2de8b06ada4bbc6195ef91d3fb6cb598d",
+          "63f278c446eedc761d4076376b075677755f206fa985db525b7d3df15a8b9dd7",
+          "c158516886b692a345eee839b7cb3ae83c9bce24f4278238cb5bd812993a2b14",
+          "71e58b1cea2a3b3ca241ec71828d0e6a63e2f1f3465180fe87e7d5160ed7af46",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee",
+          "24f03b6c2e90b2aff7b77f31342f16e06277d413552d3ae11ac63f2b8d581fe1",
+          "63b93a3caddbf51509c4aa77fa8abfd2b46282bda46506db9f904c7ed8e26bf2",
+          "f71d0cbca61328e674bc82b4e03e9e73ca7451c739fbbe9b593e944efec1a06d",
+          "bdbf8d59a670500368215cfd722b55f01b2c7d1c4bec9144ef354c75237b7803",
+          "428e85beed587e09865e102a11e1d1c9d574d7fa734a18057dc2ee8d7bcc1a9e",
+          "4f80dc86bc4fefd7347b45123dadea1d999a285c96f7ded654f21184fe348640",
+          "b9b043c82e9224c70c80fb74d0b528991168a33606954cbfba3518b259b5def4",
+          "1bc18f34681493ab7fbf783c8c42a058f5464c9f95804884823d776e8f45189f",
+          "6304367e9d36dc2fa8d62412bc6a6d4ab07f4990c644739c954ed64352fdd3e6",
+          "2dc6d347d3e92add5570de831fb32e214e82df3cc98fedb9ee076c5481d18ee2"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 2,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 978,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 27,
+        "frame_sha256": [
+          "f5e0de21ac47c4376d1ccef16af8cba2de8b06ada4bbc6195ef91d3fb6cb598d",
+          "63f278c446eedc761d4076376b075677755f206fa985db525b7d3df15a8b9dd7",
+          "c158516886b692a345eee839b7cb3ae83c9bce24f4278238cb5bd812993a2b14",
+          "71e58b1cea2a3b3ca241ec71828d0e6a63e2f1f3465180fe87e7d5160ed7af46",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee",
+          "24f03b6c2e90b2aff7b77f31342f16e06277d413552d3ae11ac63f2b8d581fe1",
+          "63b93a3caddbf51509c4aa77fa8abfd2b46282bda46506db9f904c7ed8e26bf2",
+          "f71d0cbca61328e674bc82b4e03e9e73ca7451c739fbbe9b593e944efec1a06d",
+          "bdbf8d59a670500368215cfd722b55f01b2c7d1c4bec9144ef354c75237b7803",
+          "428e85beed587e09865e102a11e1d1c9d574d7fa734a18057dc2ee8d7bcc1a9e",
+          "4f80dc86bc4fefd7347b45123dadea1d999a285c96f7ded654f21184fe348640",
+          "b9b043c82e9224c70c80fb74d0b528991168a33606954cbfba3518b259b5def4",
+          "1bc18f34681493ab7fbf783c8c42a058f5464c9f95804884823d776e8f45189f",
+          "6304367e9d36dc2fa8d62412bc6a6d4ab07f4990c644739c954ed64352fdd3e6",
+          "2dc6d347d3e92add5570de831fb32e214e82df3cc98fedb9ee076c5481d18ee2"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 2,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 972,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 27,
+        "frame_sha256": [
+          "f5e0de21ac47c4376d1ccef16af8cba2de8b06ada4bbc6195ef91d3fb6cb598d",
+          "63f278c446eedc761d4076376b075677755f206fa985db525b7d3df15a8b9dd7",
+          "c158516886b692a345eee839b7cb3ae83c9bce24f4278238cb5bd812993a2b14",
+          "71e58b1cea2a3b3ca241ec71828d0e6a63e2f1f3465180fe87e7d5160ed7af46",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee",
+          "24f03b6c2e90b2aff7b77f31342f16e06277d413552d3ae11ac63f2b8d581fe1",
+          "63b93a3caddbf51509c4aa77fa8abfd2b46282bda46506db9f904c7ed8e26bf2",
+          "f71d0cbca61328e674bc82b4e03e9e73ca7451c739fbbe9b593e944efec1a06d",
+          "bdbf8d59a670500368215cfd722b55f01b2c7d1c4bec9144ef354c75237b7803",
+          "428e85beed587e09865e102a11e1d1c9d574d7fa734a18057dc2ee8d7bcc1a9e",
+          "4f80dc86bc4fefd7347b45123dadea1d999a285c96f7ded654f21184fe348640",
+          "b9b043c82e9224c70c80fb74d0b528991168a33606954cbfba3518b259b5def4",
+          "1bc18f34681493ab7fbf783c8c42a058f5464c9f95804884823d776e8f45189f",
+          "6304367e9d36dc2fa8d62412bc6a6d4ab07f4990c644739c954ed64352fdd3e6",
+          "2dc6d347d3e92add5570de831fb32e214e82df3cc98fedb9ee076c5481d18ee2"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms",
+      "input_sha256": {
+        "result.json": "5bf077142a1a28223e72504cf665d5be7ab819c64c45418760a3fd9113a255d0",
+        "imodem-tx.g711": "1aead0bcfa182b066aac940495ae8630f7dcd729fcf7dc13e4278fa10f2006ed",
+        "analog-rx.wav": "1bd5b5be88102998ee1f209fa95f5c594c29266a3b517473b1fa954b11d06649",
+        "analog-tx.wav": "dcf3dee2c8ee5cacc1fe351c46a312927ece4149187b3be3c31a32b0138cba40",
+        "imodem-rx.g711": "3e870f1ca655e33ca6384d672377d518ff0a12775dff72ab9a5e1ffec7fbb237"
+      },
+      "groups": 1038,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 10,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 425,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "d2144d078eabb1092ed346df3256d34075cd376e0887e5b5faaae2343d20d06a",
+          "07efe7601a1fccb200511d59a5f309338b32bd822b85365f4a46c4e563cd96e6",
+          "897cb99b546c208b126496bec57049514c8516c6646459a0a72268ea115e3cca",
+          "6bdf8e6553bf448cd74203b003b45fef6f62de7bf356f8e8557c0db0ce89a2f7",
+          "d6586b72ca5bee55e68fdd00f178a1bba564cb05f799f68d053367725c14f2a4",
+          "de90b0080c6f23663ae0f2efa6463e8849b80847dc6e0d4e6f3b45d3587a8026",
+          "bcaf331fb7b6b0f0b9b62dc5a303dbf0d8653e5ff29b1cca96bbfc6dc597f378",
+          "a6bef434057b5ea25e28733d1ae020971ed0e372e034044c0e6dd8bee3919139",
+          "b355b60352a3fd92999474a5db806902867fc975dd71399a4e762fda6fec4413",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 1029,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 20,
+        "frame_sha256": [
+          "d2144d078eabb1092ed346df3256d34075cd376e0887e5b5faaae2343d20d06a",
+          "07efe7601a1fccb200511d59a5f309338b32bd822b85365f4a46c4e563cd96e6",
+          "897cb99b546c208b126496bec57049514c8516c6646459a0a72268ea115e3cca",
+          "6bdf8e6553bf448cd74203b003b45fef6f62de7bf356f8e8557c0db0ce89a2f7",
+          "d6586b72ca5bee55e68fdd00f178a1bba564cb05f799f68d053367725c14f2a4",
+          "de90b0080c6f23663ae0f2efa6463e8849b80847dc6e0d4e6f3b45d3587a8026",
+          "bcaf331fb7b6b0f0b9b62dc5a303dbf0d8653e5ff29b1cca96bbfc6dc597f378",
+          "a6bef434057b5ea25e28733d1ae020971ed0e372e034044c0e6dd8bee3919139",
+          "b355b60352a3fd92999474a5db806902867fc975dd71399a4e762fda6fec4413",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "36960a5eb9eb19452400c982e38ef570708c91b7dcaac24a106b738d4aa0f34a",
+          "8aa10ff0114dea6edecad8ff296ab5c82ba0f9281d7552020da76486e9e95d27",
+          "e6335061b62aa99337a8995a58455c5817bb8a08ae9bb2e3c4de2aa53d068e6c",
+          "3f82ef833565eceb51e2cd7b0ab52d9264b09e4bdec2bed2849ee38bcdaf55b5",
+          "063014526554432180a870be04586b4a60c73c468d12aa003ffbb965a46b5e7b",
+          "ab4c734ea83ba65e404f490465036d696bbd567563e2bb8e8f8adada54152527",
+          "c0e2c8f482d43552118b729cf4cbd13001d60c89d4b0aa7664d230908c6e5fd9"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 1028,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 20,
+        "frame_sha256": [
+          "d2144d078eabb1092ed346df3256d34075cd376e0887e5b5faaae2343d20d06a",
+          "07efe7601a1fccb200511d59a5f309338b32bd822b85365f4a46c4e563cd96e6",
+          "897cb99b546c208b126496bec57049514c8516c6646459a0a72268ea115e3cca",
+          "6bdf8e6553bf448cd74203b003b45fef6f62de7bf356f8e8557c0db0ce89a2f7",
+          "d6586b72ca5bee55e68fdd00f178a1bba564cb05f799f68d053367725c14f2a4",
+          "de90b0080c6f23663ae0f2efa6463e8849b80847dc6e0d4e6f3b45d3587a8026",
+          "bcaf331fb7b6b0f0b9b62dc5a303dbf0d8653e5ff29b1cca96bbfc6dc597f378",
+          "a6bef434057b5ea25e28733d1ae020971ed0e372e034044c0e6dd8bee3919139",
+          "b355b60352a3fd92999474a5db806902867fc975dd71399a4e762fda6fec4413",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "36960a5eb9eb19452400c982e38ef570708c91b7dcaac24a106b738d4aa0f34a",
+          "8aa10ff0114dea6edecad8ff296ab5c82ba0f9281d7552020da76486e9e95d27",
+          "e6335061b62aa99337a8995a58455c5817bb8a08ae9bb2e3c4de2aa53d068e6c",
+          "3f82ef833565eceb51e2cd7b0ab52d9264b09e4bdec2bed2849ee38bcdaf55b5",
+          "063014526554432180a870be04586b4a60c73c468d12aa003ffbb965a46b5e7b",
+          "ab4c734ea83ba65e404f490465036d696bbd567563e2bb8e8f8adada54152527",
+          "c0e2c8f482d43552118b729cf4cbd13001d60c89d4b0aa7664d230908c6e5fd9"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 1022,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 20,
+        "frame_sha256": [
+          "d2144d078eabb1092ed346df3256d34075cd376e0887e5b5faaae2343d20d06a",
+          "07efe7601a1fccb200511d59a5f309338b32bd822b85365f4a46c4e563cd96e6",
+          "897cb99b546c208b126496bec57049514c8516c6646459a0a72268ea115e3cca",
+          "6bdf8e6553bf448cd74203b003b45fef6f62de7bf356f8e8557c0db0ce89a2f7",
+          "d6586b72ca5bee55e68fdd00f178a1bba564cb05f799f68d053367725c14f2a4",
+          "de90b0080c6f23663ae0f2efa6463e8849b80847dc6e0d4e6f3b45d3587a8026",
+          "bcaf331fb7b6b0f0b9b62dc5a303dbf0d8653e5ff29b1cca96bbfc6dc597f378",
+          "a6bef434057b5ea25e28733d1ae020971ed0e372e034044c0e6dd8bee3919139",
+          "b355b60352a3fd92999474a5db806902867fc975dd71399a4e762fda6fec4413",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "36960a5eb9eb19452400c982e38ef570708c91b7dcaac24a106b738d4aa0f34a",
+          "8aa10ff0114dea6edecad8ff296ab5c82ba0f9281d7552020da76486e9e95d27",
+          "e6335061b62aa99337a8995a58455c5817bb8a08ae9bb2e3c4de2aa53d068e6c",
+          "3f82ef833565eceb51e2cd7b0ab52d9264b09e4bdec2bed2849ee38bcdaf55b5",
+          "063014526554432180a870be04586b4a60c73c468d12aa003ffbb965a46b5e7b",
+          "ab4c734ea83ba65e404f490465036d696bbd567563e2bb8e8f8adada54152527",
+          "c0e2c8f482d43552118b729cf4cbd13001d60c89d4b0aa7664d230908c6e5fd9"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/run",
+      "input_sha256": {
+        "result.json": "99c3f9f1733d659709f5712cee98603dd7832a87c5ec3cb524c4e79f0c2e257c",
+        "imodem-tx.g711": "2d7c245327c3e448ada5d3c61d880175141c95631f4d81eb37e8db16171592a0",
+        "analog-rx.wav": "14feeb3cade077164cb8b53504d75c558ba7da6e20109244486c6bedd8c07295",
+        "analog-tx.wav": "3fea16e92f40045b14982860fc488df31a4926d94c5e744ab9efb85bd28bed91",
+        "imodem-rx.g711": "e6737005a0639653bba0f12c02f7f5659e2eb58835ea308e780ad8725b5dc1e9"
+      },
+      "groups": 672,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 0,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 66,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 0,
+        "frame_sha256": []
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 667,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 13,
+        "frame_sha256": [
+          "896b9d77e7bc02a80a1938c7e4fc820339d3cdd37a5db81d7644e4b04aa4ecf6",
+          "905f504a71779ca5ad1fbd9e13a8dc0e1be354e0aa631b914839627e4bc0a10d",
+          "3005af522434dd47174664692a53dca7463d70bce9c4de65a7ec1880278590f5",
+          "e3f400536df66580b2b219c29741190e8c61e6624af44c0f07a7f4c7dc1947a1",
+          "f0668675d52d6becf27f7c717b3076155479c0f5223e3ce381092f36ee808487",
+          "f6007f07d05d35c2e0116450f488cd977ca4309e507eafc84b874513fb07f021",
+          "d15fd1f582ac38db7e47cdfb47af6a74e0019a2e52c96ed710c7daa382855705",
+          "ab45fc09de757a0d2c0e45ae37d2006768726da539428eb7d38cc4017e56cc5f",
+          "1e05b6db96295cd0070d7084d72fce2f45c719092eb4cf3ac7af1d981dc23887",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 666,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 13,
+        "frame_sha256": [
+          "896b9d77e7bc02a80a1938c7e4fc820339d3cdd37a5db81d7644e4b04aa4ecf6",
+          "905f504a71779ca5ad1fbd9e13a8dc0e1be354e0aa631b914839627e4bc0a10d",
+          "3005af522434dd47174664692a53dca7463d70bce9c4de65a7ec1880278590f5",
+          "e3f400536df66580b2b219c29741190e8c61e6624af44c0f07a7f4c7dc1947a1",
+          "f0668675d52d6becf27f7c717b3076155479c0f5223e3ce381092f36ee808487",
+          "f6007f07d05d35c2e0116450f488cd977ca4309e507eafc84b874513fb07f021",
+          "d15fd1f582ac38db7e47cdfb47af6a74e0019a2e52c96ed710c7daa382855705",
+          "ab45fc09de757a0d2c0e45ae37d2006768726da539428eb7d38cc4017e56cc5f",
+          "1e05b6db96295cd0070d7084d72fce2f45c719092eb4cf3ac7af1d981dc23887",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 660,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 13,
+        "frame_sha256": [
+          "896b9d77e7bc02a80a1938c7e4fc820339d3cdd37a5db81d7644e4b04aa4ecf6",
+          "905f504a71779ca5ad1fbd9e13a8dc0e1be354e0aa631b914839627e4bc0a10d",
+          "3005af522434dd47174664692a53dca7463d70bce9c4de65a7ec1880278590f5",
+          "e3f400536df66580b2b219c29741190e8c61e6624af44c0f07a7f4c7dc1947a1",
+          "f0668675d52d6becf27f7c717b3076155479c0f5223e3ce381092f36ee808487",
+          "f6007f07d05d35c2e0116450f488cd977ca4309e507eafc84b874513fb07f021",
+          "d15fd1f582ac38db7e47cdfb47af6a74e0019a2e52c96ed710c7daa382855705",
+          "ab45fc09de757a0d2c0e45ae37d2006768726da539428eb7d38cc4017e56cc5f",
+          "1e05b6db96295cd0070d7084d72fce2f45c719092eb4cf3ac7af1d981dc23887",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-source.NTOpBH/repeat",
+      "input_sha256": {
+        "result.json": "d97b93ec6ec83b1d5ba2473d45623176e7d6a248bec3d195216146f4f2c2df62",
+        "imodem-tx.g711": "085a87d91b128cb4197206f12e2896640523859fbcfa5e9004880b1c0286aeb3",
+        "analog-rx.wav": "787645f5506f40855725061b3d1450a83ffaaf021a6ddac410e30b58f633ac21",
+        "analog-tx.wav": "d9a7afa1e4b1ef6e732dffa115646ee31a22c56aec4895d2bff6a3d0239d0f6e",
+        "imodem-rx.g711": "675f9617a92d7dfec2cc290233fb9cd7dc594fb22a1c8f342849a5d494c9438c"
+      },
+      "groups": 672,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 0,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 66,
+        "non_octet_words": [],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 0,
+        "frame_sha256": []
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 671,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 4,
+        "frame_sha256": [
+          "6a4f435a4befa9ffdb4b0c3f78c9c38b377da573d3134b497922ce792b329e8f",
+          "13f5b0cecbac8bb0dc3f8d04e49ac3e1c15c77ceadf4fca5352cc1b5b2e4528a",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 670,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 4,
+        "frame_sha256": [
+          "6a4f435a4befa9ffdb4b0c3f78c9c38b377da573d3134b497922ce792b329e8f",
+          "13f5b0cecbac8bb0dc3f8d04e49ac3e1c15c77ceadf4fca5352cc1b5b2e4528a",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 664,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 4,
+        "frame_sha256": [
+          "6a4f435a4befa9ffdb4b0c3f78c9c38b377da573d3134b497922ce792b329e8f",
+          "13f5b0cecbac8bb0dc3f8d04e49ac3e1c15c77ceadf4fca5352cc1b5b2e4528a",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/12ms-lapm-only",
+      "input_sha256": {
+        "result.json": "14478cfcf589c88aebfea35b516aa82c00e2dc4bc42b95d63a701c30dd7f9ed8",
+        "imodem-tx.g711": "1447386cb3ca79a42d5a46a7e1e1a465ec2502b8f60295119fec50ba6fa6d65c",
+        "analog-rx.wav": "e99742d7eedd7df8e1c58639edd788d88438771855469d69ee38874df89f46e1",
+        "analog-tx.wav": "1192765bd0c4732e8718bc4cc6c0f15e10626dbc8f96040b069512fe1ef06b1e",
+        "imodem-rx.g711": "8f8cc59b3bd5e9f8bfaa83f850e8b71d0f0ef994e628b15d49280b9a0022894a"
+      },
+      "groups": 1038,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 7,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 428,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 7,
+        "frame_sha256": [
+          "beeda0053f4b653c327c4ddbad48d621c1acb79bb6d5ae337b69562592f5ff75",
+          "79e9c7bc07f918757a74ae12997ba4c2a55bb160929c06651ac631b03a01d2ec",
+          "1e9e9a83cf25d9c1b1655e637fa1510d1832da69953ac28082f6df588d3de87a",
+          "d59533ea76b2c1f1618b664a9d568fa4e6198fa1c1346a5a58968d659265f237",
+          "9be0b9d332d57db0864ff3f57b518b3ed5730a731cb362c7ce5ae3bbabe0dc5b",
+          "a411d9d5363bbec6e4bf882fbffb784573c49e7c729698725d0822a74eb1c5ef",
+          "642dfd99975dd9b91e760ccbd6f30ee320e473e8e18e755652f343d8f975d224"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 1036,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 11,
+        "frame_sha256": [
+          "beeda0053f4b653c327c4ddbad48d621c1acb79bb6d5ae337b69562592f5ff75",
+          "79e9c7bc07f918757a74ae12997ba4c2a55bb160929c06651ac631b03a01d2ec",
+          "1e9e9a83cf25d9c1b1655e637fa1510d1832da69953ac28082f6df588d3de87a",
+          "d59533ea76b2c1f1618b664a9d568fa4e6198fa1c1346a5a58968d659265f237",
+          "9be0b9d332d57db0864ff3f57b518b3ed5730a731cb362c7ce5ae3bbabe0dc5b",
+          "a411d9d5363bbec6e4bf882fbffb784573c49e7c729698725d0822a74eb1c5ef",
+          "642dfd99975dd9b91e760ccbd6f30ee320e473e8e18e755652f343d8f975d224",
+          "d87fbf33e16929107fec669711b7c25e3eaf8b60dfb57e05d62d2053eca93b8f",
+          "c6b2740b05b7ecbaa0d56ff9f9e106d6a3a7ca2087e2589bc32e420089a0b356",
+          "c45be44ebbb39d454993b2aa697bdb9a9333ab24027de1eb4254739af3fa8d2e",
+          "7ee0fa29b85edf0dc0190202bc75bb0b675907c9dd8b984525b66561be3f0c33"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 1035,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 11,
+        "frame_sha256": [
+          "beeda0053f4b653c327c4ddbad48d621c1acb79bb6d5ae337b69562592f5ff75",
+          "79e9c7bc07f918757a74ae12997ba4c2a55bb160929c06651ac631b03a01d2ec",
+          "1e9e9a83cf25d9c1b1655e637fa1510d1832da69953ac28082f6df588d3de87a",
+          "d59533ea76b2c1f1618b664a9d568fa4e6198fa1c1346a5a58968d659265f237",
+          "9be0b9d332d57db0864ff3f57b518b3ed5730a731cb362c7ce5ae3bbabe0dc5b",
+          "a411d9d5363bbec6e4bf882fbffb784573c49e7c729698725d0822a74eb1c5ef",
+          "642dfd99975dd9b91e760ccbd6f30ee320e473e8e18e755652f343d8f975d224",
+          "d87fbf33e16929107fec669711b7c25e3eaf8b60dfb57e05d62d2053eca93b8f",
+          "c6b2740b05b7ecbaa0d56ff9f9e106d6a3a7ca2087e2589bc32e420089a0b356",
+          "c45be44ebbb39d454993b2aa697bdb9a9333ab24027de1eb4254739af3fa8d2e",
+          "7ee0fa29b85edf0dc0190202bc75bb0b675907c9dd8b984525b66561be3f0c33"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 1029,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 11,
+        "frame_sha256": [
+          "beeda0053f4b653c327c4ddbad48d621c1acb79bb6d5ae337b69562592f5ff75",
+          "79e9c7bc07f918757a74ae12997ba4c2a55bb160929c06651ac631b03a01d2ec",
+          "1e9e9a83cf25d9c1b1655e637fa1510d1832da69953ac28082f6df588d3de87a",
+          "d59533ea76b2c1f1618b664a9d568fa4e6198fa1c1346a5a58968d659265f237",
+          "9be0b9d332d57db0864ff3f57b518b3ed5730a731cb362c7ce5ae3bbabe0dc5b",
+          "a411d9d5363bbec6e4bf882fbffb784573c49e7c729698725d0822a74eb1c5ef",
+          "642dfd99975dd9b91e760ccbd6f30ee320e473e8e18e755652f343d8f975d224",
+          "d87fbf33e16929107fec669711b7c25e3eaf8b60dfb57e05d62d2053eca93b8f",
+          "c6b2740b05b7ecbaa0d56ff9f9e106d6a3a7ca2087e2589bc32e420089a0b356",
+          "c45be44ebbb39d454993b2aa697bdb9a9333ab24027de1eb4254739af3fa8d2e",
+          "7ee0fa29b85edf0dc0190202bc75bb0b675907c9dd8b984525b66561be3f0c33"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-pushed-x2.JN91hd/run",
+      "input_sha256": {
+        "result.json": "c9d3bcffdf3ee05924eaf7ed4ec2976692c9e7649ecf96f223ba99c12fa95946",
+        "imodem-tx.g711": "184f5b96cfc48804c432c0c1885b1fe5b5834191cf1aca6329efaa4cf5c7b04a",
+        "analog-rx.wav": "6c0e517f1367bce24b9e439f49cebc7e9b1583e5ffed8ea368b79651e592bc8e",
+        "analog-tx.wav": "acf3fe46b6d1eb98801d30bc9869e3ac7690cd6f1f26133824c2fdf2607f4b87",
+        "imodem-rx.g711": "85a8b0b20af4a7409c9ca418f6bb601c85b58bc72c25c19e6cd71ef9f755e64f"
+      },
+      "groups": 987,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 19,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 379,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 19,
+        "frame_sha256": [
+          "da0da8b368e83afac236a35b2de0914a026b27234a5d7a3aa19dc38c57334c95",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee",
+          "f2218ba235fd85c76e560dd70bada8c403624bafd212a9975c498fe5d93f36eb",
+          "f131617380b571cc70f407c93c4fc33e1de88b3c369737fc82b1051c1953063a",
+          "82b0729c6ebcce257d847cdaaa218aae0097ae14f2d8ded7f0dbca572b3fe664",
+          "29a5eee1ee3f716d06c2933d53ffed4adfe230261075b29ee39209da0c89da0f"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 981,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 38,
+        "frame_sha256": [
+          "da0da8b368e83afac236a35b2de0914a026b27234a5d7a3aa19dc38c57334c95",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee",
+          "f2218ba235fd85c76e560dd70bada8c403624bafd212a9975c498fe5d93f36eb",
+          "f131617380b571cc70f407c93c4fc33e1de88b3c369737fc82b1051c1953063a",
+          "82b0729c6ebcce257d847cdaaa218aae0097ae14f2d8ded7f0dbca572b3fe664",
+          "29a5eee1ee3f716d06c2933d53ffed4adfe230261075b29ee39209da0c89da0f",
+          "012d79a3aafb3cd6d270bc9b391227beedb85d33c3c6b86a389cbc750fb6e3ba",
+          "88a7f0a1c989f5931f6c87ef289bb29fa31ed02ea702d9a4ff8c4c7eec2d0efc",
+          "ddc59d9f0f7a7468c4197e831597648c4f0e075d9b54fabc9fbfda9f486a6df1",
+          "f1e38a22b603734707246f426fac0478bca148ddf367315cabc508b5be5a6538",
+          "7fcebb4a22990cf4f25d935fd28338b50be2e7dd9302946b2a5da207b89e6141",
+          "fe2689aec97001f3aafdcd48bf5a18fdf577b7c026a88e63d3f3b098cd50a412",
+          "55c76058874719a5561e618edd778f50309b2ba0ba2ab2dc95c69ea0deee01ff",
+          "923b2b749aec066b85b6c8b4f1eacbbbae2a19ced3094945cccdd6958ede004b",
+          "e96775d071174d2034b4134de8772830e71eae001560166d235976c1c5c98ad4",
+          "b6c1a6cf3914a9d6e413335f55be4e315f54b06ba6e6db7ffe4d06781f01dedf",
+          "03e3e4fa74a068c807c87966d8526abdc014b6fbeaed697b9a92f1fb0b58c371",
+          "6879508f7efc8053abca758c76f0f9e4d07c44d467c7d0826e65cf0f254542e7",
+          "bb11a84501c5ae325c43d3c0b0b8d1ff0890c4a575d535387129380c55b621cd",
+          "87d6e2795501d033821122b4b3d3150c89ad021f0a4ec1263a35547b8f5e8790",
+          "ab9581b209b69d09dd733a6804cd3d8288bb3f2420aa60dd3643d389284bd82c",
+          "4b777c9da69e7723d1982f4546d9eee4cfe8fe9f7d73e413a683cb15a3e4d119",
+          "5ca85e8412b42536ce89c8db026b1e731c8c4b35625a5438c24a3118183fd05b",
+          "16414ea20f01d36b88f004efaf53b4431c8b9dc696605c84beeacdca5a8dacb4",
+          "a0fa1abc0754c26e3ec2265f9d56c5689e642b8147370fe4e6f3c78653a4391e"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 980,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 38,
+        "frame_sha256": [
+          "da0da8b368e83afac236a35b2de0914a026b27234a5d7a3aa19dc38c57334c95",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee",
+          "f2218ba235fd85c76e560dd70bada8c403624bafd212a9975c498fe5d93f36eb",
+          "f131617380b571cc70f407c93c4fc33e1de88b3c369737fc82b1051c1953063a",
+          "82b0729c6ebcce257d847cdaaa218aae0097ae14f2d8ded7f0dbca572b3fe664",
+          "29a5eee1ee3f716d06c2933d53ffed4adfe230261075b29ee39209da0c89da0f",
+          "012d79a3aafb3cd6d270bc9b391227beedb85d33c3c6b86a389cbc750fb6e3ba",
+          "88a7f0a1c989f5931f6c87ef289bb29fa31ed02ea702d9a4ff8c4c7eec2d0efc",
+          "ddc59d9f0f7a7468c4197e831597648c4f0e075d9b54fabc9fbfda9f486a6df1",
+          "f1e38a22b603734707246f426fac0478bca148ddf367315cabc508b5be5a6538",
+          "7fcebb4a22990cf4f25d935fd28338b50be2e7dd9302946b2a5da207b89e6141",
+          "fe2689aec97001f3aafdcd48bf5a18fdf577b7c026a88e63d3f3b098cd50a412",
+          "55c76058874719a5561e618edd778f50309b2ba0ba2ab2dc95c69ea0deee01ff",
+          "923b2b749aec066b85b6c8b4f1eacbbbae2a19ced3094945cccdd6958ede004b",
+          "e96775d071174d2034b4134de8772830e71eae001560166d235976c1c5c98ad4",
+          "b6c1a6cf3914a9d6e413335f55be4e315f54b06ba6e6db7ffe4d06781f01dedf",
+          "03e3e4fa74a068c807c87966d8526abdc014b6fbeaed697b9a92f1fb0b58c371",
+          "6879508f7efc8053abca758c76f0f9e4d07c44d467c7d0826e65cf0f254542e7",
+          "bb11a84501c5ae325c43d3c0b0b8d1ff0890c4a575d535387129380c55b621cd",
+          "87d6e2795501d033821122b4b3d3150c89ad021f0a4ec1263a35547b8f5e8790",
+          "ab9581b209b69d09dd733a6804cd3d8288bb3f2420aa60dd3643d389284bd82c",
+          "4b777c9da69e7723d1982f4546d9eee4cfe8fe9f7d73e413a683cb15a3e4d119",
+          "5ca85e8412b42536ce89c8db026b1e731c8c4b35625a5438c24a3118183fd05b",
+          "16414ea20f01d36b88f004efaf53b4431c8b9dc696605c84beeacdca5a8dacb4",
+          "a0fa1abc0754c26e3ec2265f9d56c5689e642b8147370fe4e6f3c78653a4391e"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 974,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 38,
+        "frame_sha256": [
+          "da0da8b368e83afac236a35b2de0914a026b27234a5d7a3aa19dc38c57334c95",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "b8ec78327ef21189d76a005d12d333c8c45f0d6b1a53ac5f0a7b4372a1fecb05",
+          "985280b034868e9af25d4e184c2299547fd2960dce6c3c8ec0736e3d443f9951",
+          "d9e4cb9ae4cad4fed608f0f933ddea451bea64d11a29566efb19e4613d2649ee",
+          "f2218ba235fd85c76e560dd70bada8c403624bafd212a9975c498fe5d93f36eb",
+          "f131617380b571cc70f407c93c4fc33e1de88b3c369737fc82b1051c1953063a",
+          "82b0729c6ebcce257d847cdaaa218aae0097ae14f2d8ded7f0dbca572b3fe664",
+          "29a5eee1ee3f716d06c2933d53ffed4adfe230261075b29ee39209da0c89da0f",
+          "012d79a3aafb3cd6d270bc9b391227beedb85d33c3c6b86a389cbc750fb6e3ba",
+          "88a7f0a1c989f5931f6c87ef289bb29fa31ed02ea702d9a4ff8c4c7eec2d0efc",
+          "ddc59d9f0f7a7468c4197e831597648c4f0e075d9b54fabc9fbfda9f486a6df1",
+          "f1e38a22b603734707246f426fac0478bca148ddf367315cabc508b5be5a6538",
+          "7fcebb4a22990cf4f25d935fd28338b50be2e7dd9302946b2a5da207b89e6141",
+          "fe2689aec97001f3aafdcd48bf5a18fdf577b7c026a88e63d3f3b098cd50a412",
+          "55c76058874719a5561e618edd778f50309b2ba0ba2ab2dc95c69ea0deee01ff",
+          "923b2b749aec066b85b6c8b4f1eacbbbae2a19ced3094945cccdd6958ede004b",
+          "e96775d071174d2034b4134de8772830e71eae001560166d235976c1c5c98ad4",
+          "b6c1a6cf3914a9d6e413335f55be4e315f54b06ba6e6db7ffe4d06781f01dedf",
+          "03e3e4fa74a068c807c87966d8526abdc014b6fbeaed697b9a92f1fb0b58c371",
+          "6879508f7efc8053abca758c76f0f9e4d07c44d467c7d0826e65cf0f254542e7",
+          "bb11a84501c5ae325c43d3c0b0b8d1ff0890c4a575d535387129380c55b621cd",
+          "87d6e2795501d033821122b4b3d3150c89ad021f0a4ec1263a35547b8f5e8790",
+          "ab9581b209b69d09dd733a6804cd3d8288bb3f2420aa60dd3643d389284bd82c",
+          "4b777c9da69e7723d1982f4546d9eee4cfe8fe9f7d73e413a683cb15a3e4d119",
+          "5ca85e8412b42536ce89c8db026b1e731c8c4b35625a5438c24a3118183fd05b",
+          "16414ea20f01d36b88f004efaf53b4431c8b9dc696605c84beeacdca5a8dacb4",
+          "a0fa1abc0754c26e3ec2265f9d56c5689e642b8147370fe4e6f3c78653a4391e"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/5ms-window1",
+      "input_sha256": {
+        "result.json": "ff1436d27e108a5743c41383849e9a358cd8058e79d4d8dbae83fd0550e4b800",
+        "imodem-tx.g711": "d0aa9638a33912cbf0d1bfaf8b299ba6310fa88b731d385c872c2865dd8c633b",
+        "analog-rx.wav": "a1d569f1c30f89f07180edf8bd90c3e09698cdf5439bf46e6b551f52dbc5aeb1",
+        "analog-tx.wav": "9ef07aba53b5f5880e31d5fbc147936c9dd82cc47bf571e963bf46dd7a2dc4dc",
+        "imodem-rx.g711": "28790c2b24b86f40601b8586b31f97cf1e50c7280c6abb106d5f82b0ed3e759d"
+      },
+      "groups": 811,
+      "final_groups_held_until_confirmation": 8,
+      "expected_valid_frames_before_gate": 7,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 379,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 7,
+        "frame_sha256": [
+          "fa31b9b5fe05f253b1a700dd441cd6b5f28bfd1ba7808776a2c4676412b94ea2",
+          "c73ce0acefe550480d62b1853ec7b9a3459fc998a9b76c9664f3a210c9260403",
+          "bc4ad1d3703e4be6bd6a69096f3e10772a24065e1e52be8a9a2a8518b23d6e3f",
+          "519bcf5ec04512c58947a9adde1390dda095da3caa912c803cc8cd73fe52dd04",
+          "8706cb49a4a9e2c53f6057d4dff38d714fc185cf8782e8879adad308c4a040fc",
+          "6369571cb2d07749379f5f30cdbb72be0e167ae61acb9513463f81f2dfd25f12",
+          "54129f0b011de1d7b2c94e608e9760622efcef491811740ea766ccdfdc96fef0"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 7,
+        "gate_closed": false,
+        "words_published": 805,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "fa31b9b5fe05f253b1a700dd441cd6b5f28bfd1ba7808776a2c4676412b94ea2",
+          "c73ce0acefe550480d62b1853ec7b9a3459fc998a9b76c9664f3a210c9260403",
+          "bc4ad1d3703e4be6bd6a69096f3e10772a24065e1e52be8a9a2a8518b23d6e3f",
+          "519bcf5ec04512c58947a9adde1390dda095da3caa912c803cc8cd73fe52dd04",
+          "8706cb49a4a9e2c53f6057d4dff38d714fc185cf8782e8879adad308c4a040fc",
+          "6369571cb2d07749379f5f30cdbb72be0e167ae61acb9513463f81f2dfd25f12",
+          "54129f0b011de1d7b2c94e608e9760622efcef491811740ea766ccdfdc96fef0",
+          "129822a027d5b4d452438163a2abd39a0f2b25ea6376e8bf125e9b37bedd45ee",
+          "15019cf78a3292cfb7f073a269d107f9268d26703f5f53226cf1f0500b08d27a",
+          "3064648359ebb9a26c2aa8b0f0f00ee9f3df6c05f554818310c16623b6bb4bbc"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 2,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 803,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "fa31b9b5fe05f253b1a700dd441cd6b5f28bfd1ba7808776a2c4676412b94ea2",
+          "c73ce0acefe550480d62b1853ec7b9a3459fc998a9b76c9664f3a210c9260403",
+          "bc4ad1d3703e4be6bd6a69096f3e10772a24065e1e52be8a9a2a8518b23d6e3f",
+          "519bcf5ec04512c58947a9adde1390dda095da3caa912c803cc8cd73fe52dd04",
+          "8706cb49a4a9e2c53f6057d4dff38d714fc185cf8782e8879adad308c4a040fc",
+          "6369571cb2d07749379f5f30cdbb72be0e167ae61acb9513463f81f2dfd25f12",
+          "54129f0b011de1d7b2c94e608e9760622efcef491811740ea766ccdfdc96fef0",
+          "129822a027d5b4d452438163a2abd39a0f2b25ea6376e8bf125e9b37bedd45ee",
+          "15019cf78a3292cfb7f073a269d107f9268d26703f5f53226cf1f0500b08d27a",
+          "3064648359ebb9a26c2aa8b0f0f00ee9f3df6c05f554818310c16623b6bb4bbc"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 2,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 797,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "fa31b9b5fe05f253b1a700dd441cd6b5f28bfd1ba7808776a2c4676412b94ea2",
+          "c73ce0acefe550480d62b1853ec7b9a3459fc998a9b76c9664f3a210c9260403",
+          "bc4ad1d3703e4be6bd6a69096f3e10772a24065e1e52be8a9a2a8518b23d6e3f",
+          "519bcf5ec04512c58947a9adde1390dda095da3caa912c803cc8cd73fe52dd04",
+          "8706cb49a4a9e2c53f6057d4dff38d714fc185cf8782e8879adad308c4a040fc",
+          "6369571cb2d07749379f5f30cdbb72be0e167ae61acb9513463f81f2dfd25f12",
+          "54129f0b011de1d7b2c94e608e9760622efcef491811740ea766ccdfdc96fef0",
+          "129822a027d5b4d452438163a2abd39a0f2b25ea6376e8bf125e9b37bedd45ee",
+          "15019cf78a3292cfb7f073a269d107f9268d26703f5f53226cf1f0500b08d27a",
+          "3064648359ebb9a26c2aa8b0f0f00ee9f3df6c05f554818310c16623b6bb4bbc"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-repeat",
+      "input_sha256": {
+        "result.json": "359d05e325828c60b138027e8972aff4daee501529a72694844455bf1db5f730",
+        "imodem-tx.g711": "2143b51a60d7842eb432da48eecf17209248254c86a286762668f21c4b65647f",
+        "analog-rx.wav": "a97acc0332fcb0316d01b14f42b7879d4c9148e17a7cc1b39a77a0741accfbe4",
+        "analog-tx.wav": "2f9ca6d1c0dd07832ced6776371e2b6198f25d9701b4b9693cb55c753f788397",
+        "imodem-rx.g711": "465113ddfaaae449a22f4c99c5e12f84cd3795684a39dca2785b28f4cd7edc8c"
+      },
+      "groups": 861,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 13,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 371,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 13,
+        "frame_sha256": [
+          "00db06c1143e4a9835bc9068fc82dd488f2164311a793f0858a71d2052daec47",
+          "d8a60b7279df9bb7d1808a378d7bd1523d03efd682cd1134fbdd6cf8578d0fba",
+          "167d53f5ddb5b75eca2b89d7bf203bb769a3b0c3ac23f647ea4a10d310bd93cf",
+          "4d894d1405b3b6328cab9deee4ebb9f1c0bedc0c09f2ff0847f28773465d60e6",
+          "e4fe6915e0b64294b308b66826aa12cbddccb66554dc040b9be713a97670b7d0",
+          "6082f9a120acead5fb53b2a73914cbd056bbcc34d5f15e9d90a52f66ab4dc005",
+          "ddb3f9a01d80327bbcf2f8581acfaba9c5b8e21c41e0340f2630b7062451f77b",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "7a49a5532513af2ac63c3bc48b2667ed7ae3418509cb158dacf31dd160eeb8d0",
+          "509e190f9f5a05119232e5176191e6bf00cb20c1bc0daa27b42a725771b79361"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 855,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 21,
+        "frame_sha256": [
+          "00db06c1143e4a9835bc9068fc82dd488f2164311a793f0858a71d2052daec47",
+          "d8a60b7279df9bb7d1808a378d7bd1523d03efd682cd1134fbdd6cf8578d0fba",
+          "167d53f5ddb5b75eca2b89d7bf203bb769a3b0c3ac23f647ea4a10d310bd93cf",
+          "4d894d1405b3b6328cab9deee4ebb9f1c0bedc0c09f2ff0847f28773465d60e6",
+          "e4fe6915e0b64294b308b66826aa12cbddccb66554dc040b9be713a97670b7d0",
+          "6082f9a120acead5fb53b2a73914cbd056bbcc34d5f15e9d90a52f66ab4dc005",
+          "ddb3f9a01d80327bbcf2f8581acfaba9c5b8e21c41e0340f2630b7062451f77b",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "7a49a5532513af2ac63c3bc48b2667ed7ae3418509cb158dacf31dd160eeb8d0",
+          "509e190f9f5a05119232e5176191e6bf00cb20c1bc0daa27b42a725771b79361",
+          "268d4558ee41f73b224f6cbff463c6ee21a54c6e74b32ee62628b356c7e7f6ff",
+          "431b2bde35edf930b5a4bb4d4c656de1556f6192141ed6b6fdc2398770798a10",
+          "e7e51321751db299c7818e155d7a9968ea61bbf2c38a49cf43469cbda6417c6a",
+          "6bcb478285f9a319145eca733a573003efb1e7a27dccb4d030b687a2dc9f7eb9",
+          "39c23ecda76cf52ce308f345176055cc1cbbdb7b779676826175f7b5e09090b1",
+          "8af0d4e26e69b2d41261346d836cf0698363c0c70a244ea7cca1ac5a163f447c",
+          "36e27863fa546311df9f5a4b31252edbe19a61496098a936b9cb7e3518bb9403",
+          "0c59c1d874d62794b7c90ed195e67b51dd20e2affdc1c1f7d2cdfcfb227623a6"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 854,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 21,
+        "frame_sha256": [
+          "00db06c1143e4a9835bc9068fc82dd488f2164311a793f0858a71d2052daec47",
+          "d8a60b7279df9bb7d1808a378d7bd1523d03efd682cd1134fbdd6cf8578d0fba",
+          "167d53f5ddb5b75eca2b89d7bf203bb769a3b0c3ac23f647ea4a10d310bd93cf",
+          "4d894d1405b3b6328cab9deee4ebb9f1c0bedc0c09f2ff0847f28773465d60e6",
+          "e4fe6915e0b64294b308b66826aa12cbddccb66554dc040b9be713a97670b7d0",
+          "6082f9a120acead5fb53b2a73914cbd056bbcc34d5f15e9d90a52f66ab4dc005",
+          "ddb3f9a01d80327bbcf2f8581acfaba9c5b8e21c41e0340f2630b7062451f77b",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "7a49a5532513af2ac63c3bc48b2667ed7ae3418509cb158dacf31dd160eeb8d0",
+          "509e190f9f5a05119232e5176191e6bf00cb20c1bc0daa27b42a725771b79361",
+          "268d4558ee41f73b224f6cbff463c6ee21a54c6e74b32ee62628b356c7e7f6ff",
+          "431b2bde35edf930b5a4bb4d4c656de1556f6192141ed6b6fdc2398770798a10",
+          "e7e51321751db299c7818e155d7a9968ea61bbf2c38a49cf43469cbda6417c6a",
+          "6bcb478285f9a319145eca733a573003efb1e7a27dccb4d030b687a2dc9f7eb9",
+          "39c23ecda76cf52ce308f345176055cc1cbbdb7b779676826175f7b5e09090b1",
+          "8af0d4e26e69b2d41261346d836cf0698363c0c70a244ea7cca1ac5a163f447c",
+          "36e27863fa546311df9f5a4b31252edbe19a61496098a936b9cb7e3518bb9403",
+          "0c59c1d874d62794b7c90ed195e67b51dd20e2affdc1c1f7d2cdfcfb227623a6"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 848,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 21,
+        "frame_sha256": [
+          "00db06c1143e4a9835bc9068fc82dd488f2164311a793f0858a71d2052daec47",
+          "d8a60b7279df9bb7d1808a378d7bd1523d03efd682cd1134fbdd6cf8578d0fba",
+          "167d53f5ddb5b75eca2b89d7bf203bb769a3b0c3ac23f647ea4a10d310bd93cf",
+          "4d894d1405b3b6328cab9deee4ebb9f1c0bedc0c09f2ff0847f28773465d60e6",
+          "e4fe6915e0b64294b308b66826aa12cbddccb66554dc040b9be713a97670b7d0",
+          "6082f9a120acead5fb53b2a73914cbd056bbcc34d5f15e9d90a52f66ab4dc005",
+          "ddb3f9a01d80327bbcf2f8581acfaba9c5b8e21c41e0340f2630b7062451f77b",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "7a49a5532513af2ac63c3bc48b2667ed7ae3418509cb158dacf31dd160eeb8d0",
+          "509e190f9f5a05119232e5176191e6bf00cb20c1bc0daa27b42a725771b79361",
+          "268d4558ee41f73b224f6cbff463c6ee21a54c6e74b32ee62628b356c7e7f6ff",
+          "431b2bde35edf930b5a4bb4d4c656de1556f6192141ed6b6fdc2398770798a10",
+          "e7e51321751db299c7818e155d7a9968ea61bbf2c38a49cf43469cbda6417c6a",
+          "6bcb478285f9a319145eca733a573003efb1e7a27dccb4d030b687a2dc9f7eb9",
+          "39c23ecda76cf52ce308f345176055cc1cbbdb7b779676826175f7b5e09090b1",
+          "8af0d4e26e69b2d41261346d836cf0698363c0c70a244ea7cca1ac5a163f447c",
+          "36e27863fa546311df9f5a4b31252edbe19a61496098a936b9cb7e3518bb9403",
+          "0c59c1d874d62794b7c90ed195e67b51dd20e2affdc1c1f7d2cdfcfb227623a6"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window2",
+      "input_sha256": {
+        "result.json": "d88815cc653e27265760f3bdbe3f011dc3ee37221903a7dc41093a4f6a816022",
+        "imodem-tx.g711": "f5b31d336573b085776294d5d2a0e1052b4b7e268f8e79333ff248341d01bb5f",
+        "analog-rx.wav": "03520879bd3b082b16ae439930f4881684ff885367fab2a7501eb70b70ac9fe8",
+        "analog-tx.wav": "6d5c73c7d6320de9e95772cc01ad8b5dc5af32b3ce3bc74818bea727a8785f12",
+        "imodem-rx.g711": "b2d57584678ee3b38d22da38de3bd7df11cdc738fb6671348e2661837c869ca3"
+      },
+      "groups": 942,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 5,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 372,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 5,
+        "frame_sha256": [
+          "1b33f9ce2010810e10543a09b015508fdb8259690cf9f3fb78eafd20c16f1cb9",
+          "594b215dfe924bb8511da04e3607dcf8f303b82f2be1b126eac6047aff8c6a6d",
+          "cd82f19ea282a95bd82bc00f41637dd670793447db1c389bf390abda609b562a",
+          "1f2d7911267a83adb10641c82ba858ba33cffd06b9c00aa3422247d07c6423c8",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 935,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 15,
+        "frame_sha256": [
+          "1b33f9ce2010810e10543a09b015508fdb8259690cf9f3fb78eafd20c16f1cb9",
+          "594b215dfe924bb8511da04e3607dcf8f303b82f2be1b126eac6047aff8c6a6d",
+          "cd82f19ea282a95bd82bc00f41637dd670793447db1c389bf390abda609b562a",
+          "1f2d7911267a83adb10641c82ba858ba33cffd06b9c00aa3422247d07c6423c8",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6",
+          "29e533fa58f854989ffb4c206e1e0ed2bffdd4476b5fa5b7c8e933e8794981bd",
+          "9cdd797c13b6243d8c7a1c8201b313de794bf53fd72e01874925466fc485b314",
+          "5675caf4ac9656093838940abe63a3e4dd8499ca24c6a962e82dbf3672a5dd7e",
+          "4c5f157d1d0de58058886b2323a95fc19fc8bee93584b15e6649522af57ad612",
+          "d5c53a132a227c5adde1adec21f2b63935b0aeda45e854a226dd7028a613e3be",
+          "936a109131b48906b4a606b0671c81db35a3a0a60e53660d6a92faef6ed30077",
+          "ccfe2371aa83f364cfbaa033599291a62f4c8e0f427f4c43050a562af498f82c",
+          "691f0afaa495a2158d468b6784b43da96e3f34010ab22456b1e25307aa8134cf"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 934,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 15,
+        "frame_sha256": [
+          "1b33f9ce2010810e10543a09b015508fdb8259690cf9f3fb78eafd20c16f1cb9",
+          "594b215dfe924bb8511da04e3607dcf8f303b82f2be1b126eac6047aff8c6a6d",
+          "cd82f19ea282a95bd82bc00f41637dd670793447db1c389bf390abda609b562a",
+          "1f2d7911267a83adb10641c82ba858ba33cffd06b9c00aa3422247d07c6423c8",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6",
+          "29e533fa58f854989ffb4c206e1e0ed2bffdd4476b5fa5b7c8e933e8794981bd",
+          "9cdd797c13b6243d8c7a1c8201b313de794bf53fd72e01874925466fc485b314",
+          "5675caf4ac9656093838940abe63a3e4dd8499ca24c6a962e82dbf3672a5dd7e",
+          "4c5f157d1d0de58058886b2323a95fc19fc8bee93584b15e6649522af57ad612",
+          "d5c53a132a227c5adde1adec21f2b63935b0aeda45e854a226dd7028a613e3be",
+          "936a109131b48906b4a606b0671c81db35a3a0a60e53660d6a92faef6ed30077",
+          "ccfe2371aa83f364cfbaa033599291a62f4c8e0f427f4c43050a562af498f82c",
+          "691f0afaa495a2158d468b6784b43da96e3f34010ab22456b1e25307aa8134cf"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 928,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 15,
+        "frame_sha256": [
+          "1b33f9ce2010810e10543a09b015508fdb8259690cf9f3fb78eafd20c16f1cb9",
+          "594b215dfe924bb8511da04e3607dcf8f303b82f2be1b126eac6047aff8c6a6d",
+          "cd82f19ea282a95bd82bc00f41637dd670793447db1c389bf390abda609b562a",
+          "1f2d7911267a83adb10641c82ba858ba33cffd06b9c00aa3422247d07c6423c8",
+          "76a052471a8a307ed29ab009e1d2b545c66ff226b33c5e3aeb5a0826744af134",
+          "6df27617155db7a23d2fda0051ae371c448647aad6e482e2464a6fb6c7027c88",
+          "fafc155ade1862cb886d75a8145adb7bcaafe7260453d8cf22977e3a2c0f4de6",
+          "29e533fa58f854989ffb4c206e1e0ed2bffdd4476b5fa5b7c8e933e8794981bd",
+          "9cdd797c13b6243d8c7a1c8201b313de794bf53fd72e01874925466fc485b314",
+          "5675caf4ac9656093838940abe63a3e4dd8499ca24c6a962e82dbf3672a5dd7e",
+          "4c5f157d1d0de58058886b2323a95fc19fc8bee93584b15e6649522af57ad612",
+          "d5c53a132a227c5adde1adec21f2b63935b0aeda45e854a226dd7028a613e3be",
+          "936a109131b48906b4a606b0671c81db35a3a0a60e53660d6a92faef6ed30077",
+          "ccfe2371aa83f364cfbaa033599291a62f4c8e0f427f4c43050a562af498f82c",
+          "691f0afaa495a2158d468b6784b43da96e3f34010ab22456b1e25307aa8134cf"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-line-grid.wj4ysA/10ms-window1",
+      "input_sha256": {
+        "result.json": "3174193b3cf9b4f174ce131139ea43b101bd284d027d8b0968cc2fbd70c9ec2a",
+        "imodem-tx.g711": "841384a817093ee14a1c1aa9047a12041ebe4204a231aeeaea4613dd02e8a355",
+        "analog-rx.wav": "5b4a9eb3d3ba374bf9c4dc33aa58c1482c44f8bf820e5bb1bce426b315d9a195",
+        "analog-tx.wav": "cc1f26f1f7d88198062c99143f85050f08ef4422451dd39eaee20680dd692373",
+        "imodem-rx.g711": "2870f8ec817092acc24eb4d9b37dfdc5bb73fb89d63791d3a128b2d96c13bbf0"
+      },
+      "groups": 862,
+      "final_groups_held_until_confirmation": 8,
+      "expected_valid_frames_before_gate": 10,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 371,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 10,
+        "frame_sha256": [
+          "96d08e17c6fe51e27d27fe0ea4db2edf5a81f34248ac2da61a0b06d4a9f94c09",
+          "ace89f8b51efe52d10fd778ca6c4e73c0525d988007eab7e0936367ee6fb9e76",
+          "fba1b76ba7d5479c9647bdce992214fa538653a61f65d7b3487ebd35cfbe0a98",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "0c9a91ec5a29294078d1714039af3355ab16bbb7a2ea2016cb6004679b6cdf76",
+          "7616ebff48c6bd270db201f71bfafdbd5b00de8444e04ad0e087c3e5c51c68fd",
+          "2a42e60190cca1ae64b1ec5dae5fb63fc3df369f2f6bec4c470f995d853be5dc"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 7,
+        "gate_closed": false,
+        "words_published": 857,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 17,
+        "frame_sha256": [
+          "96d08e17c6fe51e27d27fe0ea4db2edf5a81f34248ac2da61a0b06d4a9f94c09",
+          "ace89f8b51efe52d10fd778ca6c4e73c0525d988007eab7e0936367ee6fb9e76",
+          "fba1b76ba7d5479c9647bdce992214fa538653a61f65d7b3487ebd35cfbe0a98",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "0c9a91ec5a29294078d1714039af3355ab16bbb7a2ea2016cb6004679b6cdf76",
+          "7616ebff48c6bd270db201f71bfafdbd5b00de8444e04ad0e087c3e5c51c68fd",
+          "2a42e60190cca1ae64b1ec5dae5fb63fc3df369f2f6bec4c470f995d853be5dc",
+          "7c75c51d02c5df0ec18fc543b6e14be624c27d74694856776200f448577a8446",
+          "a4dce8d454d03612d19123a28eda3cce2bd1d95ca6056cbca5f71c0edbcf73b8",
+          "17b93184827fef7721cf995f9c98a1a959c70025469ba534cf80dc4188cbc737",
+          "1e92948e84851366c767ef87ff0ebb1163f3e625ea848d28108c0601593a3f4c",
+          "45fb49986b0bfbf363e3a14dce52f798a35f2c34b031ff98fee15402841aba60",
+          "1f19eee89078ef72e885dd3691bf258bf9ab6476bddb294194ea8cfbf6b70969",
+          "9654816fe7ea801bd14f930c7ab28ca8f1f1856d4f1ab81bb19c9a7ba8302d76"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 2,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 855,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 17,
+        "frame_sha256": [
+          "96d08e17c6fe51e27d27fe0ea4db2edf5a81f34248ac2da61a0b06d4a9f94c09",
+          "ace89f8b51efe52d10fd778ca6c4e73c0525d988007eab7e0936367ee6fb9e76",
+          "fba1b76ba7d5479c9647bdce992214fa538653a61f65d7b3487ebd35cfbe0a98",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "0c9a91ec5a29294078d1714039af3355ab16bbb7a2ea2016cb6004679b6cdf76",
+          "7616ebff48c6bd270db201f71bfafdbd5b00de8444e04ad0e087c3e5c51c68fd",
+          "2a42e60190cca1ae64b1ec5dae5fb63fc3df369f2f6bec4c470f995d853be5dc",
+          "7c75c51d02c5df0ec18fc543b6e14be624c27d74694856776200f448577a8446",
+          "a4dce8d454d03612d19123a28eda3cce2bd1d95ca6056cbca5f71c0edbcf73b8",
+          "17b93184827fef7721cf995f9c98a1a959c70025469ba534cf80dc4188cbc737",
+          "1e92948e84851366c767ef87ff0ebb1163f3e625ea848d28108c0601593a3f4c",
+          "45fb49986b0bfbf363e3a14dce52f798a35f2c34b031ff98fee15402841aba60",
+          "1f19eee89078ef72e885dd3691bf258bf9ab6476bddb294194ea8cfbf6b70969",
+          "9654816fe7ea801bd14f930c7ab28ca8f1f1856d4f1ab81bb19c9a7ba8302d76"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 2,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 849,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 17,
+        "frame_sha256": [
+          "96d08e17c6fe51e27d27fe0ea4db2edf5a81f34248ac2da61a0b06d4a9f94c09",
+          "ace89f8b51efe52d10fd778ca6c4e73c0525d988007eab7e0936367ee6fb9e76",
+          "fba1b76ba7d5479c9647bdce992214fa538653a61f65d7b3487ebd35cfbe0a98",
+          "952bb414e192fd4cc10640129b2637323f327ff70a969e8c4fca53dec9c2f54c",
+          "f3e265aa7316621ca0dccd82e40cd4cbe55eb610e212525b96f44c32079734d1",
+          "c23d4b64c33c6105dd7654feccb3acea10131707219bc409ca52ff0c919e29b9",
+          "a5614272e807d07eff8484824242386628d8599dd286f4927f73d4f361fa8aca",
+          "0c9a91ec5a29294078d1714039af3355ab16bbb7a2ea2016cb6004679b6cdf76",
+          "7616ebff48c6bd270db201f71bfafdbd5b00de8444e04ad0e087c3e5c51c68fd",
+          "2a42e60190cca1ae64b1ec5dae5fb63fc3df369f2f6bec4c470f995d853be5dc",
+          "7c75c51d02c5df0ec18fc543b6e14be624c27d74694856776200f448577a8446",
+          "a4dce8d454d03612d19123a28eda3cce2bd1d95ca6056cbca5f71c0edbcf73b8",
+          "17b93184827fef7721cf995f9c98a1a959c70025469ba534cf80dc4188cbc737",
+          "1e92948e84851366c767ef87ff0ebb1163f3e625ea848d28108c0601593a3f4c",
+          "45fb49986b0bfbf363e3a14dce52f798a35f2c34b031ff98fee15402841aba60",
+          "1f19eee89078ef72e885dd3691bf258bf9ab6476bddb294194ea8cfbf6b70969",
+          "9654816fe7ea801bd14f930c7ab28ca8f1f1856d4f1ab81bb19c9a7ba8302d76"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/tmp/courier-x2-native-drain.Rhu7S8/compressed",
+      "input_sha256": {
+        "result.json": "f5bfe00f22652eb82856905cc9fd46eec25c57ec533f36d2fefc4aa6d62e3f6c",
+        "imodem-tx.g711": "26d49db47558d469f79eb7e096abd1dac1c5028da9f00217215ef7f18d14b208",
+        "analog-rx.wav": "50c7b0cf67117d15a6a1b35c2f34de184693fe0978d9999e7bf1e737db4715f9",
+        "analog-tx.wav": "9809ad904d4a83ae85b0c04a1c9b64e9198f4ed2fe3415d6d2e5287dda50cc5f",
+        "imodem-rx.g711": "0b521e749510b1821e4b32448fbc6e46292e7afb78a336c6a6aa03b46b09b226"
+      },
+      "groups": 987,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 6,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 377,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 6,
+        "frame_sha256": [
+          "d6464a0433428d694cb1ca52df2bee56d55c9015659c7061226254958af646a8",
+          "62371e02cb79898ac55358f5ce7f6e3aa753d850e12ef5c76f62d4e955039a7d",
+          "fd4e3129dc21dcbde5654264f751eda14cf5056bb30a992aae2508c6b614129b",
+          "2bd6a9bbb52ddbc4bcfa331718094c83570e678d6cf564914880407f784c7947",
+          "7d714ed2612ccafc7375ce9ed4c9de3b0c04e2ab7e8a8a98b8f0ad0019ae5852",
+          "aa31a03ff11433f4f77ced76fec5a0620afc55c87e290e294a39a885006c48ed"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 980,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 20,
+        "frame_sha256": [
+          "d6464a0433428d694cb1ca52df2bee56d55c9015659c7061226254958af646a8",
+          "62371e02cb79898ac55358f5ce7f6e3aa753d850e12ef5c76f62d4e955039a7d",
+          "fd4e3129dc21dcbde5654264f751eda14cf5056bb30a992aae2508c6b614129b",
+          "2bd6a9bbb52ddbc4bcfa331718094c83570e678d6cf564914880407f784c7947",
+          "7d714ed2612ccafc7375ce9ed4c9de3b0c04e2ab7e8a8a98b8f0ad0019ae5852",
+          "aa31a03ff11433f4f77ced76fec5a0620afc55c87e290e294a39a885006c48ed",
+          "809ad5a7ca488f9fba39bb70cec32f7c880d0a7ee7a54dab6bd1215a7a62b048",
+          "4797da5b9c3267db24bd5c985262c79c8fbc46188c3acfdd042c065162cabf42",
+          "62b8a2753a636764f9ab929f2b47d42a9bc9ccc66f12a6396191baf160396025",
+          "588f65979ff831457e7e72eef7a73a98442be4846f04bb6bb615a73960d0d7fa",
+          "b79ec2d31a816be5cd720034fd88d41a8a73b806b91109f56f41a09703814ed3",
+          "0bf35e99be051dc43a8f5a59f56da7f42a466f62559b626c3aa1a2f0dc8d7182",
+          "3ddf237f836f8f29a77e59e7902f3a783f1bb16fe035d3ef2318657988bec585",
+          "aea2a7d07c97380abab166482a2e419d6dc6afafe044a316ad7f59c5b2855db5",
+          "484fabc1f5b528eb63cbf9cb77993fcda4080819882987fd80a18cb3b0cb487d",
+          "092177322d6f5a2e1a1e15ee0254f64bf44b293877ff70799f89c5d506bf35ef",
+          "a2b27cdcb837486a10f7f18ea055f894e11a9fd5ef93851f6cfa5444fc00f4b4",
+          "e067190d9e170231b9bab170722cc5e5daecb98c0c24f1c1b1d7a1b7f00ff42d",
+          "d0308e396234d53682be9920f08b14f38a188185cd383db2e07b7193468634cb",
+          "ed75c53a401a940f315e74b4511a0575a5eee5b8147c94a3556bf20998314148"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 979,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 20,
+        "frame_sha256": [
+          "d6464a0433428d694cb1ca52df2bee56d55c9015659c7061226254958af646a8",
+          "62371e02cb79898ac55358f5ce7f6e3aa753d850e12ef5c76f62d4e955039a7d",
+          "fd4e3129dc21dcbde5654264f751eda14cf5056bb30a992aae2508c6b614129b",
+          "2bd6a9bbb52ddbc4bcfa331718094c83570e678d6cf564914880407f784c7947",
+          "7d714ed2612ccafc7375ce9ed4c9de3b0c04e2ab7e8a8a98b8f0ad0019ae5852",
+          "aa31a03ff11433f4f77ced76fec5a0620afc55c87e290e294a39a885006c48ed",
+          "809ad5a7ca488f9fba39bb70cec32f7c880d0a7ee7a54dab6bd1215a7a62b048",
+          "4797da5b9c3267db24bd5c985262c79c8fbc46188c3acfdd042c065162cabf42",
+          "62b8a2753a636764f9ab929f2b47d42a9bc9ccc66f12a6396191baf160396025",
+          "588f65979ff831457e7e72eef7a73a98442be4846f04bb6bb615a73960d0d7fa",
+          "b79ec2d31a816be5cd720034fd88d41a8a73b806b91109f56f41a09703814ed3",
+          "0bf35e99be051dc43a8f5a59f56da7f42a466f62559b626c3aa1a2f0dc8d7182",
+          "3ddf237f836f8f29a77e59e7902f3a783f1bb16fe035d3ef2318657988bec585",
+          "aea2a7d07c97380abab166482a2e419d6dc6afafe044a316ad7f59c5b2855db5",
+          "484fabc1f5b528eb63cbf9cb77993fcda4080819882987fd80a18cb3b0cb487d",
+          "092177322d6f5a2e1a1e15ee0254f64bf44b293877ff70799f89c5d506bf35ef",
+          "a2b27cdcb837486a10f7f18ea055f894e11a9fd5ef93851f6cfa5444fc00f4b4",
+          "e067190d9e170231b9bab170722cc5e5daecb98c0c24f1c1b1d7a1b7f00ff42d",
+          "d0308e396234d53682be9920f08b14f38a188185cd383db2e07b7193468634cb",
+          "ed75c53a401a940f315e74b4511a0575a5eee5b8147c94a3556bf20998314148"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 973,
+        "non_octet_words": [
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 20,
+        "frame_sha256": [
+          "d6464a0433428d694cb1ca52df2bee56d55c9015659c7061226254958af646a8",
+          "62371e02cb79898ac55358f5ce7f6e3aa753d850e12ef5c76f62d4e955039a7d",
+          "fd4e3129dc21dcbde5654264f751eda14cf5056bb30a992aae2508c6b614129b",
+          "2bd6a9bbb52ddbc4bcfa331718094c83570e678d6cf564914880407f784c7947",
+          "7d714ed2612ccafc7375ce9ed4c9de3b0c04e2ab7e8a8a98b8f0ad0019ae5852",
+          "aa31a03ff11433f4f77ced76fec5a0620afc55c87e290e294a39a885006c48ed",
+          "809ad5a7ca488f9fba39bb70cec32f7c880d0a7ee7a54dab6bd1215a7a62b048",
+          "4797da5b9c3267db24bd5c985262c79c8fbc46188c3acfdd042c065162cabf42",
+          "62b8a2753a636764f9ab929f2b47d42a9bc9ccc66f12a6396191baf160396025",
+          "588f65979ff831457e7e72eef7a73a98442be4846f04bb6bb615a73960d0d7fa",
+          "b79ec2d31a816be5cd720034fd88d41a8a73b806b91109f56f41a09703814ed3",
+          "0bf35e99be051dc43a8f5a59f56da7f42a466f62559b626c3aa1a2f0dc8d7182",
+          "3ddf237f836f8f29a77e59e7902f3a783f1bb16fe035d3ef2318657988bec585",
+          "aea2a7d07c97380abab166482a2e419d6dc6afafe044a316ad7f59c5b2855db5",
+          "484fabc1f5b528eb63cbf9cb77993fcda4080819882987fd80a18cb3b0cb487d",
+          "092177322d6f5a2e1a1e15ee0254f64bf44b293877ff70799f89c5d506bf35ef",
+          "a2b27cdcb837486a10f7f18ea055f894e11a9fd5ef93851f6cfa5444fc00f4b4",
+          "e067190d9e170231b9bab170722cc5e5daecb98c0c24f1c1b1d7a1b7f00ff42d",
+          "d0308e396234d53682be9920f08b14f38a188185cd383db2e07b7193468634cb",
+          "ed75c53a401a940f315e74b4511a0575a5eee5b8147c94a3556bf20998314148"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "/tmp/courier-x2-native-drain.Rhu7S8/lapm-only",
+      "input_sha256": {
+        "result.json": "43a2f1760d4f1e36cea89a346f2e8289d6ea7524e2bd860d4eb38e999fde4c61",
+        "imodem-tx.g711": "40790212804930d50898cc996864df45fd81a26b14af94744327dcb02a6f727a",
+        "analog-rx.wav": "616e4fff0c6336af701e7d85df89bc0837c4e7b2dc6aa18c3117e459838a0530",
+        "analog-tx.wav": "9c8c46bf8baa28113ac2c8fe6c06a4a6c0dd2205226585671a24fb609bf3c986",
+        "imodem-rx.g711": "4d6b698708ecbc4e7472833740ff59bf305f89ac1dc32745dcb00e1351a01a5a"
+      },
+      "groups": 987,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 19,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 381,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 19,
+        "frame_sha256": [
+          "1196337910fb20c48beface024ea042f1e8b4615021e0eecdb0db5bbed7c2da0",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "2f5e9f3b98591188d3b1308fba5e8fb315050a20c31629f6592dd11315822ece",
+          "41d4ddc5bfa4607e75b2fe11314859453c7725b9f9b74943a2e4629d559c7a4d",
+          "92699d12f3d085c4eb24fb868f620feb9443740040a17298556a6ae79aa53f82",
+          "ead25bcd163ba4fbfd5e8ce71a8513b24e6b3f3c422640de91d0045d9e25726d"
+        ]
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 986,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 26,
+        "frame_sha256": [
+          "1196337910fb20c48beface024ea042f1e8b4615021e0eecdb0db5bbed7c2da0",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "2f5e9f3b98591188d3b1308fba5e8fb315050a20c31629f6592dd11315822ece",
+          "41d4ddc5bfa4607e75b2fe11314859453c7725b9f9b74943a2e4629d559c7a4d",
+          "92699d12f3d085c4eb24fb868f620feb9443740040a17298556a6ae79aa53f82",
+          "ead25bcd163ba4fbfd5e8ce71a8513b24e6b3f3c422640de91d0045d9e25726d",
+          "129effca7a7a98a6eabcd180b34f7a79b914acad28df26d28d5616448ffa389f",
+          "4c7a0255bdab102170a374f81a08cd17d97491405d85b0d4d917d0d59341e156",
+          "a016eb69eca812b3bb1f41975680218796ac84db8d9dbbc73a972ad85867af5a",
+          "5146181ce118e77b94e1a367f0e901743b95bb10f7495583f1340546da27c781",
+          "72a2fa08e24cc3b578be5ea2c62c004f659787dcef3cd8cc8165956c07894f76",
+          "29892b84816561ae4b2ced02629545edc2be20a86e6412146d3acea6cbe82f0b",
+          "4b777c9da69e7723d1982f4546d9eee4cfe8fe9f7d73e413a683cb15a3e4d119"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 985,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 26,
+        "frame_sha256": [
+          "1196337910fb20c48beface024ea042f1e8b4615021e0eecdb0db5bbed7c2da0",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "2f5e9f3b98591188d3b1308fba5e8fb315050a20c31629f6592dd11315822ece",
+          "41d4ddc5bfa4607e75b2fe11314859453c7725b9f9b74943a2e4629d559c7a4d",
+          "92699d12f3d085c4eb24fb868f620feb9443740040a17298556a6ae79aa53f82",
+          "ead25bcd163ba4fbfd5e8ce71a8513b24e6b3f3c422640de91d0045d9e25726d",
+          "129effca7a7a98a6eabcd180b34f7a79b914acad28df26d28d5616448ffa389f",
+          "4c7a0255bdab102170a374f81a08cd17d97491405d85b0d4d917d0d59341e156",
+          "a016eb69eca812b3bb1f41975680218796ac84db8d9dbbc73a972ad85867af5a",
+          "5146181ce118e77b94e1a367f0e901743b95bb10f7495583f1340546da27c781",
+          "72a2fa08e24cc3b578be5ea2c62c004f659787dcef3cd8cc8165956c07894f76",
+          "29892b84816561ae4b2ced02629545edc2be20a86e6412146d3acea6cbe82f0b",
+          "4b777c9da69e7723d1982f4546d9eee4cfe8fe9f7d73e413a683cb15a3e4d119"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 2,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 979,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 26,
+        "frame_sha256": [
+          "1196337910fb20c48beface024ea042f1e8b4615021e0eecdb0db5bbed7c2da0",
+          "9051a3b7a856bca4e26f254945c88075129dddf55c0bfbfafb153e3cb02730d0",
+          "04e28d630b7cd84d1cdab517e248c5f8489d41b72551724dbbf2b1297fbe5ad8",
+          "c31a5ae0f3c3c60b269991fbbf58a8d2f4b44a2d5d4d0a3de09bf7d9da988888",
+          "bf752c344f62de10b13283a1abf361c367f1ea5cdd1775e033748d48d8109018",
+          "11bf4c0e693df1e157af4705b2a0f3de492b6e8db4643549c98ffbc1ac2a5b68",
+          "e9eaa1e56b9fa7c4f2a18edf8674dc6db66473decf54a5cd2400064f0fb195b6",
+          "16561e7298290fb332d19c9c9c98995ae15a71bb322aa2583371a1c8a22af15b",
+          "781180ad5f571e80f035073f5b0b66523a5f6d36999281f38a08fd0d4e969c88",
+          "ee888d43a2c5d706522088f6922a56ee3937116e79275a9bc03a436b7a8c9f96",
+          "ca15a57031386f7b00c7895b73bb536f893676763e10e91e581d748053279c5b",
+          "8fccc5070ef772cc6b4a943ccc56f6116e6453ec32aa7f18c99655f32402d0de",
+          "68f2b7bd124ac878d77327a86c522877da1f1defbffdab8fc1262c947f51e865",
+          "02bfa19fc430c8c1de1765e82638b2edeeab2dbbe67a91475e1f63e33380145b",
+          "d95d7efbf1522671a7eac8dc7d3b573f9dcb6efc231bea6bbef24f8d3bbcc885",
+          "2f5e9f3b98591188d3b1308fba5e8fb315050a20c31629f6592dd11315822ece",
+          "41d4ddc5bfa4607e75b2fe11314859453c7725b9f9b74943a2e4629d559c7a4d",
+          "92699d12f3d085c4eb24fb868f620feb9443740040a17298556a6ae79aa53f82",
+          "ead25bcd163ba4fbfd5e8ce71a8513b24e6b3f3c422640de91d0045d9e25726d",
+          "129effca7a7a98a6eabcd180b34f7a79b914acad28df26d28d5616448ffa389f",
+          "4c7a0255bdab102170a374f81a08cd17d97491405d85b0d4d917d0d59341e156",
+          "a016eb69eca812b3bb1f41975680218796ac84db8d9dbbc73a972ad85867af5a",
+          "5146181ce118e77b94e1a367f0e901743b95bb10f7495583f1340546da27c781",
+          "72a2fa08e24cc3b578be5ea2c62c004f659787dcef3cd8cc8165956c07894f76",
+          "29892b84816561ae4b2ced02629545edc2be20a86e6412146d3acea6cbe82f0b",
+          "4b777c9da69e7723d1982f4546d9eee4cfe8fe9f7d73e413a683cb15a3e4d119"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    },
+    {
+      "raw_capture_path": "artifacts/imodem-rate-trigger-quality",
+      "input_sha256": {
+        "result.json": "21f3d2b79a5df90f8e1eae645a1c7dad28a7b6f8c1934138a43716b8276f02f6",
+        "imodem-tx.g711": "9045d681ab12e547d808af13c61ec8ccfe3668f7e703bb4b823b440fbfe87dd1",
+        "analog-rx.wav": "68e23627a28c258c9399fcd75921c6f30f6ca1903d2d1757dbbb31c5e1dae422",
+        "analog-tx.wav": "246fe61053a9e6599dbc82608317a3e038f44cb02116ce591ec5a17f5c1bbbba",
+        "imodem-rx.g711": "8bea7e93341240b0c78460a7d0501d8c3bd806125d54bca9bd75dd19761daa57"
+      },
+      "groups": 672,
+      "final_groups_held_until_confirmation": 7,
+      "expected_valid_frames_before_gate": 0,
+      "stock_exact_before_gate": true,
+      "closed_gate_baseline": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": true,
+        "words_published": 66,
+        "non_octet_words": [
+          65024
+        ],
+        "exact_ordered_frames": false,
+        "crc_valid_frames": 0,
+        "frame_sha256": []
+      },
+      "credit_aware_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 6,
+        "gate_closed": false,
+        "words_published": 669,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 4,
+        "frame_sha256": [
+          "579a6220b06338da6f4c0f1e8f6fd45779c99d455595c7f3ddd925bcf0ecbf16",
+          "aed154101a52545396adb83f8eff6dace4babbbff4aa3547d8cfeda1f3d3cb96",
+          "d5e8709453b596200f8a95085e894c90622903e1baaac0baeb057b220c8a148f",
+          "eb89301de6cfbad43cc3d90182788eb3fadca8bfd4d68397d476d94ad6a11169"
+        ]
+      },
+      "burst_component": {
+        "peak_occupied_banks": 6,
+        "full_bank_group_attempts": 1,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 668,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 4,
+        "frame_sha256": [
+          "579a6220b06338da6f4c0f1e8f6fd45779c99d455595c7f3ddd925bcf0ecbf16",
+          "aed154101a52545396adb83f8eff6dace4babbbff4aa3547d8cfeda1f3d3cb96",
+          "d5e8709453b596200f8a95085e894c90622903e1baaac0baeb057b220c8a148f",
+          "eb89301de6cfbad43cc3d90182788eb3fadca8bfd4d68397d476d94ad6a11169"
+        ]
+      },
+      "burst_only_omits_final_idle": true,
+      "burst_words_missing": 1,
+      "aged_groups_only_component": {
+        "peak_occupied_banks": 1,
+        "full_bank_group_attempts": 0,
+        "tail_service_opportunities": 0,
+        "gate_closed": false,
+        "words_published": 662,
+        "non_octet_words": [
+          65024,
+          65280
+        ],
+        "exact_ordered_frames": true,
+        "crc_valid_frames": 4,
+        "frame_sha256": [
+          "579a6220b06338da6f4c0f1e8f6fd45779c99d455595c7f3ddd925bcf0ecbf16",
+          "aed154101a52545396adb83f8eff6dace4babbbff4aa3547d8cfeda1f3d3cb96",
+          "d5e8709453b596200f8a95085e894c90622903e1baaac0baeb057b220c8a148f",
+          "eb89301de6cfbad43cc3d90182788eb3fadca8bfd4d68397d476d94ad6a11169"
+        ]
+      },
+      "final_held_groups_only_publish_idle_close_words": true
+    }
+  ],
+  "excluded": [
+    {
+      "raw_capture_path": "/private/tmp/courier-x2-mailbox-delay.GM3Smq/48ms",
+      "verdict": "no_receiver_marker_witness"
+    }
+  ],
+  "interpretation": "Separate DSP component only. The receive bank has real native publication checks, while CPU credits are modeled. This does not replay original training, CPU acceptance, or ACK timing.",
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.replay_x2_native_banks",
+    "dumps/courier-board-21210-capture-403/courier-board.rom",
+    "artifacts/imodem-x2-downstream-transition/summary.json",
+    "/tmp/courier-x2-native-drain.Rhu7S8/compressed",
+    "/tmp/courier-x2-native-drain.Rhu7S8/lapm-only",
+    "artifacts/imodem-rate-trigger-quality",
+    "--archived"
+  ]
+}

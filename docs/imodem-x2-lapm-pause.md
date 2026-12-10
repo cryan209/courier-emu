@@ -1426,6 +1426,40 @@ Simply bursting held groups into `8304` at `F851` would not test that
 contract. No live receive guard was enabled.
 [Archived and prospective replay evidence](../artifacts/imodem-x2-native-drain/summary.json).
 
+### Original deframer and bank-credit component test
+
+`tools/replay_x2_native_banks.py` runs the original 403 `8304` deframer and
+`8320` output check in an isolated C50. It feeds the retained startup
+receive groups and reads/acknowledges the native six-word bank through
+PA `58..5D`. Only the call trampoline, initial receive state, and CPU credit
+schedule are supplied by the component harness; the actual analog worker
+and firmware image are unchanged. With the stock gate transition the
+component publishes exactly the full pre-close frames in every capture
+(**130**). With the replay cutoff and modeled CPU credits it publishes all
+**264** captured CRC-valid frames in order across the 16 qualified captures,
+including both data and supervisory frames. The 48 ms hold remains excluded
+because its capture does not reach the marker.
+
+There is a useful simplification for these calls: **all 264 frames are
+already complete before the final held groups need releasing**. Feeding
+only groups that aged out of the lookahead before `F851` gives exactly
+those frames through the original deframer. The seven or eight remaining
+old-side groups account only for `FF00` idle/closing words. Submitting
+those groups as an unserviced burst fills all six banks and omits one or
+two idle words, although the CRC payload checks still pass. In a separate
+valid-frame control with data held in the tail, the same burst loses data
+and the closing word; no CRC-valid frame reaches the bank reader. Modeled
+credits preserve it. Thus a burst at `F851` is unsafe, and an unconditional
+drop of the held tail has not been justified for arbitrary traffic.
+
+The next isolated live change can focus on feeding **aged groups at the
+native receive cadence**, rather than replaying a burst after DSP setup.
+It still needs to prove live receive-bank service, preserve the original
+partial-frame state, and handle a last frame that ends inside the held
+tail. This component test does not exercise native CPU LAPM acceptance,
+training, or the upstream ACK handoff.
+[Original-ROM bank replay and credit controls](../artifacts/imodem-x2-native-banks/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \
