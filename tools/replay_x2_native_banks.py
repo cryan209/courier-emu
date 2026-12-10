@@ -23,6 +23,10 @@ BANKS = 6
 BANK_MASK = ((1 << BANKS) - 1) << 8
 ENTRY = 0x210
 RETURN = 0x214
+# Old HDLC state only: remaining ones, partial octet, bit count, dispatch.
+# The input group and output lane cursor are deliberately not transferred.
+DEFRAMER_STATE = (0x0323, 0x0324, 0x0325, 0x0326)
+HDLC_CONTINUATIONS = (0x8335, 0x8345, 0x835a)
 
 
 def configure(core):
@@ -43,7 +47,7 @@ def configure(core):
 
 
 def replay(program, groups, *, tail_group, tail_service, gate_closes_after=None,
-           groups_per_service=None):
+           groups_per_service=None, initial_state=None, save_state=False):
     """Feed whole groups to native 8304; CPU service is explicitly modeled.
 
     `withhold` drains only after the entire tail. `credit` services an
@@ -58,6 +62,12 @@ def replay(program, groups, *, tail_group, tail_service, gate_closes_after=None,
         # Same receive-enable flag as stock. Other bits are held constant
         # in this isolated component with no codec/training task running.
         core.set_data(0x006f, 0x0ecf)
+        if initial_state is not None:
+            if (len(initial_state) != len(DEFRAMER_STATE) or initial_state[-1] not in HDLC_CONTINUATIONS
+                    or any(not 0 <= w <= 0xffff for w in initial_state)):
+                raise ValueError('unrecognized old HDLC continuation')
+            for address, word in zip(DEFRAMER_STATE, initial_state):
+                core.set_data(address, word)
         cursor, output = 0, []
         full_before_group = peak = tail_service_opportunities = 0
         closed = False
@@ -101,8 +111,11 @@ def replay(program, groups, *, tail_group, tail_service, gate_closes_after=None,
                 receive()
                 tail_service_opportunities += 1
         receive()
-        return dict(words=output, peak_occupied_banks=peak, full_bank_group_attempts=full_before_group,
-                    tail_service_opportunities=tail_service_opportunities, gate_closed=closed)
+        result = dict(words=output, peak_occupied_banks=peak, full_bank_group_attempts=full_before_group,
+                      tail_service_opportunities=tail_service_opportunities, gate_closed=closed)
+        if save_state:
+            result['deframer_state'] = [core.data(a) for a in DEFRAMER_STATE]
+        return result
 
 
 def frames(words):
@@ -138,7 +151,7 @@ def tight_control(program, marker):
     return result
 
 
-def run_capture(program, row):
+def qualified_input(row):
     folder = Path(row['raw_capture_path'])
     if not row['qualified']:
         raise ValueError(f'{folder}: receive cutoff not qualified')
@@ -157,6 +170,13 @@ def run_capture(program, row):
     tail_group = sum(start < tail_start_bit for start, _, _ in selected)
     gate = sum(inst < row['arm_instruction'] for _, _, inst in selected)
     expected = [bytes.fromhex(e['complete_hex']) for e in hdlc_events(bits) if e['crc_valid']]
+    return groups, tail_group, gate, expected
+
+
+def run_capture(program, row):
+    folder = Path(row['raw_capture_path'])
+    groups, tail_group, gate, expected = qualified_input(row)
+    bits = [b for group in groups for b in group]
     before_gate = sum(len(g) for g in groups[:gate])
     expected_before_gate = [bytes.fromhex(e['complete_hex']) for e in hdlc_events(bits[:before_gate]) if e['crc_valid']]
     stock = replay(program, groups, tail_group=len(groups), tail_service='credit', gate_closes_after=gate)

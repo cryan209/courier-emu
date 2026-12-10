@@ -1,0 +1,131 @@
+{
+  "rom_sha256": "f1c91621fbf14aad34547056feb4425e64fcf0b38ec5d57f86c9f432ca999db6",
+  "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+  "reserve_bits": 4096,
+  "runs": [
+    {
+      "path": "/tmp/courier-x2-paced-tail.FvWL8V/stress512-lapm-only",
+      "input_sha256": {
+        "result.json": "19c81b0a97ddf08b6c40da06a9a43f8a0a68cd0c2fdc9ad50d9d83ab99fa1bb4",
+        "imodem-tx.g711": "3bbd21e907108bbbb0d9f7fc15bd9aa548ae959688632c9eae9dff9ba33c5306",
+        "analog-rx.wav": "75c0d032c269c55483c578a4c7fa09e683ea1e77cc2c4b479ba6a53a454efc2f",
+        "analog-tx.wav": "c1c263fb9393ec925c3511317785d682e0de52b022bff843b4c5a330b18b2e87",
+        "imodem-rx.g711": "1be0dc13e42fbc494594f2e88df83611feca2ecc2b870f98333e9b5d2bc05e3c"
+      },
+      "verdict": "confirmed_idle_cut",
+      "aged_words": 499,
+      "aged_ends_mid_frame": true,
+      "old_deframer_state_0323_to_0326": [
+        5,
+        0,
+        64,
+        33605
+      ],
+      "shadow_words_exact": true,
+      "crc_valid_aged_frames": 19,
+      "crc_valid_expected_frames": 24,
+      "recovered_tail_crc_sha256": [
+        "38eeb0602fc564f0cb06085daad1c63253b5ce0f52a3d78ecb17b7f331acf379",
+        "67bab6dd2a446f801e6789d9d2f74c09a0c7cc0741a85f62ab7ebc7d19a6edaf",
+        "4f4404e5af62352af36b9ef43af23cfc5c7d4f8de0e99934221be1fc5b8de36e",
+        "a40fa0e17aa5fe5d01542731a996466e9d55601d06d13abe6a2c36bdd0ef6b4d",
+        "e01960ab017217425ebe185056bea22cf3054afbae56b7f034de1ba030322956"
+      ],
+      "isolated_held_words": 487,
+      "words_through_last_valid_close": 381,
+      "trailing_words_not_published": 106,
+      "deadline_ticks": 487,
+      "cases": [
+        {
+          "service_period_ticks": 1,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 24,
+          "words_posted": 381,
+          "ticks": 382,
+          "last_service_tick": 382,
+          "stalls": 0,
+          "peak_occupied_banks": 1,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 3,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 24,
+          "words_posted": 381,
+          "ticks": 384,
+          "last_service_tick": 384,
+          "stalls": 0,
+          "peak_occupied_banks": 3,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 6,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 24,
+          "words_posted": 381,
+          "ticks": 384,
+          "last_service_tick": 384,
+          "stalls": 0,
+          "peak_occupied_banks": 6,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 7,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 24,
+          "words_posted": 381,
+          "ticks": 448,
+          "last_service_tick": 448,
+          "stalls": 62,
+          "peak_occupied_banks": 6,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 16,
+          "exact_ordered_frames": false,
+          "crc_valid_frames": 22,
+          "words_posted": 186,
+          "ticks": 487,
+          "last_service_tick": 480,
+          "stalls": 301,
+          "peak_occupied_banks": 6,
+          "words_unpublished": 195,
+          "words_unacknowledged": 6,
+          "complete": false
+        },
+        {
+          "service_period_ticks": null,
+          "exact_ordered_frames": false,
+          "crc_valid_frames": 19,
+          "words_posted": 6,
+          "ticks": 487,
+          "last_service_tick": 0,
+          "stalls": 481,
+          "peak_occupied_banks": 6,
+          "words_unpublished": 375,
+          "words_unacknowledged": 6,
+          "complete": false
+        }
+      ]
+    }
+  ],
+  "interpretation": "Independent original 8304 deframer and 8320 bank publisher. One publication attempt per modeled tick. No live setup, new-mode traffic, CPU service, native deadline, or resynchronization is assumed.",
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.replay_x2_tail_isolation",
+    "dumps/courier-board-21210-capture-403/courier-board.rom",
+    "artifacts/imodem-x2-downstream-transition/summary.json",
+    "/tmp/courier-x2-paced-tail.FvWL8V/stress512-lapm-only",
+    "--reserve-bits",
+    "4096"
+  ]
+}

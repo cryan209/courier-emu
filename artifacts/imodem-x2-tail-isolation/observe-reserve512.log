@@ -1,0 +1,6 @@
+LAB_PACED_RX armed instruction=1471449856
+LAB_PACED_RX first-delayed-call return=e3e3 instruction=1475501071
+LAB_TAIL pc=f836 instruction=1476446183 gate=08e7 io=313f partial=c800 pending=0002 cont=8345 pos=005c state=0001
+LAB_TAIL pc=f851 instruction=1476453114 gate=08e7 io=3f3f partial=c800 pending=0002 cont=8345 pos=005c state=0001
+LAB_PACED_RX native-followup instruction=1476453114 emitted=121 first=1471459908 last=1472414215 queued=512
+LAB_TAIL first-open-group instruction=1496557510 gate=0ccf pending=0000 pos=005c

@@ -1,0 +1,125 @@
+{
+  "rom_sha256": "f1c91621fbf14aad34547056feb4425e64fcf0b38ec5d57f86c9f432ca999db6",
+  "transition_report_sha256": "a8da4081fe71185b6a57824cd048f1bd96f90f573987d106a6fbf6aa4bfcd947",
+  "reserve_bits": 256,
+  "runs": [
+    {
+      "path": "/tmp/courier-x2-paced-tail.FvWL8V/normal-compressed",
+      "input_sha256": {
+        "result.json": "26adde5c797616dfad7ba939ab5bfaabf16f8bb1d4a51e124065bee76b71c6f6",
+        "imodem-tx.g711": "dee4c8e8903d18aae80a3820ba4ac3228fa956518f3c686ae9e2858303627492",
+        "analog-rx.wav": "a05257c201f9867385c6b28b80bbc3d0a3dea5fc2cc3f073450c681429546ab0",
+        "analog-tx.wav": "25adf20bc2243f9ce21fc1c9e22ff80e75015290032b286c470e206f933f50bc",
+        "imodem-rx.g711": "cd65de1dbb82a9151d37eee9aeed0cf25853c760a7cba3f9b4415245b9dc0eaf"
+      },
+      "verdict": "confirmed_idle_cut",
+      "aged_words": 972,
+      "aged_ends_mid_frame": false,
+      "old_deframer_state_0323_to_0326": [
+        1,
+        61440,
+        4,
+        33605
+      ],
+      "shadow_words_exact": true,
+      "crc_valid_aged_frames": 19,
+      "crc_valid_expected_frames": 19,
+      "recovered_tail_crc_sha256": [],
+      "isolated_held_words": 8,
+      "words_through_last_valid_close": 0,
+      "trailing_words_not_published": 8,
+      "deadline_ticks": 8,
+      "cases": [
+        {
+          "service_period_ticks": 1,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 19,
+          "words_posted": 0,
+          "ticks": 0,
+          "last_service_tick": 0,
+          "stalls": 0,
+          "peak_occupied_banks": 0,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 3,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 19,
+          "words_posted": 0,
+          "ticks": 0,
+          "last_service_tick": 0,
+          "stalls": 0,
+          "peak_occupied_banks": 0,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 6,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 19,
+          "words_posted": 0,
+          "ticks": 0,
+          "last_service_tick": 0,
+          "stalls": 0,
+          "peak_occupied_banks": 0,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 7,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 19,
+          "words_posted": 0,
+          "ticks": 0,
+          "last_service_tick": 0,
+          "stalls": 0,
+          "peak_occupied_banks": 0,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": 16,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 19,
+          "words_posted": 0,
+          "ticks": 0,
+          "last_service_tick": 0,
+          "stalls": 0,
+          "peak_occupied_banks": 0,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        },
+        {
+          "service_period_ticks": null,
+          "exact_ordered_frames": true,
+          "crc_valid_frames": 19,
+          "words_posted": 0,
+          "ticks": 0,
+          "last_service_tick": 0,
+          "stalls": 0,
+          "peak_occupied_banks": 0,
+          "words_unpublished": 0,
+          "words_unacknowledged": 0,
+          "complete": true
+        }
+      ]
+    }
+  ],
+  "interpretation": "Independent original 8304 deframer and 8320 bank publisher. One publication attempt per modeled tick. No live setup, new-mode traffic, CPU service, native deadline, or resynchronization is assumed.",
+  "replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.replay_x2_tail_isolation",
+    "dumps/courier-board-21210-capture-403/courier-board.rom",
+    "artifacts/imodem-x2-downstream-transition/summary.json",
+    "/tmp/courier-x2-paced-tail.FvWL8V/normal-compressed",
+    "--reserve-bits",
+    "256"
+  ]
+}

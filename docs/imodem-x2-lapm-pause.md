@@ -1553,6 +1553,42 @@ absence of an acknowledgment:
 live firmware or emulator behavior from either lab patch is enabled on
 `main`.
 
+### Isolating the held-tail continuation from final-mode setup
+
+`tools/replay_x2_tail_isolation.py` saves only `0323..0326` (ones count,
+partial octet, bit count, and continuation) at the end of the aged prefix.
+A fresh original-403 `8304` instance resumes from those four words and
+reproduces the uninterrupted native word stream exactly. This separate
+instance uses private banks. A second original-ROM instance publishes the
+qualified tail through `8320`, at most one word per modeled tick, with the
+publisher cursor carried from the aged prefix. It does not write old
+continuation into the final-mode deframer. The input qualification still
+requires the native follow-up and a unique marker preceded by idle flags;
+no unqualified held tail enters this replay. The publisher stops at the
+last verified closure, avoiding a long train of redundant idle words.
+
+- The normal 32-group capture needed no additional bank words. The first
+  512-group capture needed **381** words for all five held frames; all
+  arrived with modeled service every six or seven ticks. Service every
+  16 ticks did not finish by the modeled cutoff. With no service, the
+  publisher occupied six banks, did not overwrite them, and explicitly
+  reported the undelivered tail. These ticks do not specify live timing.
+- A second, observer-only 512-group lab call again discarded five originals
+  (`50..54`), despite traffic and diagnostics passing at **4.0 s**. The
+  separated replay recovered all five exact hashes with **322** words.
+  Three state words (`0324..0326 = C800/0002/8345`) matched the live
+  snapshot on both sides of `F836` setup. The old deframer still held two
+  bits at `F851`; the first regular open-gate group saw zero. The PA6
+  credit bitmap went from `31` to `3F` and the DSP cursor remained `5C`.
+  In this call the native `8C9C` gate reopen was **20,082,208 DSP
+  instructions** after `F851`. This is a measured window, not a deadline
+  or a guarantee that the CPU preserves its partial frame during setup.
+
+The next live lab needs to prove CPU cursor and partial-frame continuity
+and finish the credited tail before final-mode traffic can overtake it.
+The isolated publisher's incomplete verdict is not a tested live fallback.
+[Continuation, bank schedules, and live observer evidence](../artifacts/imodem-x2-tail-isolation/).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \

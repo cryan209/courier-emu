@@ -1,0 +1,100 @@
+diff --git a/native/c5x_core.cpp b/native/c5x_core.cpp
+index 52b344e..deedfe5 100644
+--- a/native/c5x_core.cpp
++++ b/native/c5x_core.cpp
+@@ -10,0 +11 @@
++#include <cstdlib>
+@@ -95,0 +97,4 @@ void C5xCore::reset()
++    m_lab_rx_arm = m_lab_rx_emitted = m_lab_rx_first = m_lab_rx_last = 0;
++    m_lab_rx_queue.clear();
++    m_lab_rx_return = 0;
++    m_lab_rx_injected = m_lab_rx_done = false;
+@@ -1893,0 +1899,73 @@ void C5xCore::configure_line_frame_interrupt(unsigned irq, uint16_t vector)
++void C5xCore::lab_paced_rx(uint16_t pc)
++{
++    if (m_lab_rx_return && pc == m_lab_rx_return && m_pcstack_ptr == ((m_lab_rx_stack + 1) & 7)) {
++        if (m_lab_rx_injected) set_data(0x0320, m_lab_rx_original);
++        m_lab_rx_return = 0;
++        m_lab_rx_injected = false;
++    }
++    if (m_lab_rx_arm && pc == 0x8304 && m_lab_rx_done && (data(0x006f) & 8)
++            && m_lab_rx_last != 0) {
++        std::fprintf(stderr, "LAB_TAIL first-open-group instruction=%llu gate=%04x pending=%04x pos=%04x\n",
++                     (unsigned long long)m_instructions, data(0x006f), data(0x0325), data(0x0327));
++        m_lab_rx_last = 0;
++    }
++    if (m_lab_rx_done) return;
++    if (pc == 0xf7e0 && !m_lab_rx_arm && m_op == 0x5e80 && program(0xf7e1) == 0xf9f7
++            && program(0xf851) == 0x5e80 && program(0xf852) == 0xf9f3
++            && program(0x8304) == 0xb16f && program(0x8305) == 0x4c80
++            && program(0x8306) == 0xee00 && program(0x8307) == 0x1026
++            && data(0x006f) == 0x0eef) {
++        m_lab_rx_arm = m_instructions;
++        std::fprintf(stderr, "LAB_PACED_RX armed instruction=%llu\n", (unsigned long long)m_instructions);
++    }
++    if (!m_lab_rx_arm) return;
++    auto finish = [&](const char *reason) {
++        std::fprintf(stderr, "LAB_PACED_RX %s instruction=%llu emitted=%llu first=%llu last=%llu queued=%zu\n",
++            reason, (unsigned long long)m_instructions, (unsigned long long)m_lab_rx_emitted,
++            (unsigned long long)m_lab_rx_first, (unsigned long long)m_lab_rx_last, m_lab_rx_queue.size());
++        m_lab_rx_done = true;
++        m_lab_rx_queue.clear();
++    };
++    if ((pc == 0xf836 && m_op == 0x7e80) || (pc == 0xf851 && m_op == 0x5e80)) {
++        std::fprintf(stderr, "LAB_TAIL pc=%04x instruction=%llu gate=%04x io=%04x "
++                     "partial=%04x pending=%04x cont=%04x pos=%04x state=%04x\n",
++                     pc, (unsigned long long)m_instructions, data(0x006f), m_io[0x56],
++                     data(0x0324), data(0x0325), data(0x0326), data(0x0327), data(0x037b));
++    }
++    if (pc == 0xf851 && m_op == 0x5e80) return finish("native-followup");
++    if (m_instructions - m_lab_rx_arm > 6200000) return finish("deadline");
++    if (pc == 0x8304) {
++        const uint16_t ret = m_pcstack[m_pcstack_ptr];
++        if (m_lab_rx_return || (ret != 0xbc31 && ret != 0xcf80 && ret != 0xe3e3)
++                || m_st0.dp != 0x0300 || data(0x0322) != 8 || (data(0x006f) & 8))
++            return finish("unsupported-entry");
++        static const std::size_t reserve = [] {
++            const char *v = std::getenv("COURIER_LAB_RX_LARGE_RESERVE");
++            return v && std::strcmp(v, "512") == 0 ? 512u : v ? 128u : 32u;
++        }();
++        if (m_lab_rx_queue.size() == reserve) {
++            if (__builtin_popcount(unsigned(data_channel_status() & 0x3f00)) > 3)
++                return finish("no-bank-credit");
++            const auto [when, word] = m_lab_rx_queue.front();
++            m_lab_rx_queue.pop_front();
++            m_lab_rx_return = ret;
++            m_lab_rx_stack = m_pcstack_ptr;
++            m_lab_rx_word = word;
++            if (!m_lab_rx_emitted) {
++                m_lab_rx_first = when;
++                std::fprintf(stderr, "LAB_PACED_RX first-delayed-call return=%04x instruction=%llu\n",
++                    ret, (unsigned long long)m_instructions);
++            }
++            m_lab_rx_last = when;
++            ++m_lab_rx_emitted;
++        }
++        m_lab_rx_queue.emplace_back(m_instructions, data(0x0320));
++    }
++    if (pc == 0x8306 && m_lab_rx_return && m_pcstack_ptr == m_lab_rx_stack && !m_lab_rx_injected) {
++        m_lab_rx_original = data(0x0320);
++        set_data(0x0320, m_lab_rx_word);
++        m_st1.tc = true; // Permit this deframer call only, not the shared RX flag.
++        m_lab_rx_injected = true;
++    }
++}
++
+@@ -2009,0 +2088,2 @@ bool C5xCore::step_front_rare()
++        static const bool lab_rx = std::getenv("COURIER_LAB_PACED_RX") != nullptr;
++        if (lab_rx && (m_lab_rx_arm || previous_pc == 0xf7e0)) lab_paced_rx(previous_pc);
+diff --git a/native/c5x_core.h b/native/c5x_core.h
+index 7f496c5..3523795 100644
+--- a/native/c5x_core.h
++++ b/native/c5x_core.h
+@@ -655,0 +656,7 @@ private:
++    // Disposable 403 paced old-rate deframer experiment, never enabled by default.
++    uint64_t m_lab_rx_arm = 0, m_lab_rx_emitted = 0, m_lab_rx_first = 0, m_lab_rx_last = 0;
++    std::deque<std::pair<uint64_t, uint16_t>> m_lab_rx_queue;
++    uint16_t m_lab_rx_return = 0, m_lab_rx_word = 0, m_lab_rx_original = 0;
++    int m_lab_rx_stack = -1;
++    bool m_lab_rx_injected = false, m_lab_rx_done = false;
++    void lab_paced_rx(uint16_t pc);

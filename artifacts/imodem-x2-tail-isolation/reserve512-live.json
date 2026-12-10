@@ -1,0 +1,267 @@
+{
+  "raw_capture_path": "/tmp/courier-x2-shadow-tail.f1q6xu/reserve512-observe",
+  "traffic_verified": true,
+  "diagnostics_verified": true,
+  "record_gap_deciseconds": {
+    "analog": 40,
+    "imodem": 33
+  },
+  "diagnostic_errors": {
+    "analog": null,
+    "imodem": null
+  },
+  "analog_log_sha256": "8db64367f32eae056c5da94565f435bb9999144fbb4754aa490d7c345ac2f403",
+  "result_sha256": "be8746986da7814b0d60f92ab577a5a44879f35a8fca51b09c682953ff31db51",
+  "verdict": "audited",
+  "lab": {
+    "arm_instruction": 1471449856,
+    "end_instruction": 1476453114,
+    "reason": "native-followup",
+    "emitted_groups": 121,
+    "first_input_instruction": 1471459908,
+    "last_input_instruction": 1472414215,
+    "queued_groups": 512
+  },
+  "rate_request_line_frame": 2655,
+  "idle_prefix_held_before_marker_bits": 3928,
+  "groups_after_last_valid_flag_before_followup": 190,
+  "upstream_ack_for_last_old_frame": {
+    "nr": 55,
+    "expected_rr_p0_with_fcs_hex": "01016eb00f",
+    "analog_staged_relative_frames": [],
+    "valid_exact_native_rr_p0_ranges": [
+      [
+        282,
+        282
+      ]
+    ],
+    "malformed_prefix_observations": [],
+    "valid_peer_rr_p1_same_nr_ranges": [],
+    "capture_gaps": 0
+  },
+  "analog_receive_order": {
+    "seconds_between_confirmed_advances": 3.76,
+    "before": {
+      "line_frame": 2663,
+      "cpu_retired": 186398110,
+      "ns": 49,
+      "expected_ns": 49,
+      "frame_sha256": "458722178562069ac712fc47cb2eedbe3eacda32bcfa6a374a989e067c5d8786",
+      "vr_write_retired": 186398483,
+      "vr_write_line_frame": 2663
+    },
+    "after": {
+      "line_frame": 2851,
+      "cpu_retired": 199186078,
+      "ns": 50,
+      "expected_ns": 50,
+      "frame_sha256": "dc8b1a67be656f41d84f8941b946d57ec65bc813a19c8867d5692cf6f1dc3569",
+      "vr_write_retired": 199186447,
+      "vr_write_line_frame": 2851
+    },
+    "out_of_order_in_gap": [],
+    "uncertain_in_gap": []
+  },
+  "input_sha256": {
+    "result.json": "be8746986da7814b0d60f92ab577a5a44879f35a8fca51b09c682953ff31db51",
+    "imodem-tx.g711": "39a95fd57b41c0d0fefb2f702c4afce41cbc23036bf87c6a0c41a372d0560595",
+    "analog-rx.wav": "7ab01de5678d6c1c3f94b1c5935b2915a3724ef99dc42dbdbe1387db29904640",
+    "analog-tx.wav": "bc83028cc2f6b7c17e9fae16543841d26e4c32bffc8824ddc80b9b241a0510d0",
+    "imodem-rx.g711": "7c4962ebca2e1f7266490ea846ed2e9c2533f37abcc1e45ce5f0574091ac5ae2"
+  },
+  "first_marker_instruction": 1476300708,
+  "downstream_transport": {
+    "source_sample_window": [
+      220401,
+      276401
+    ],
+    "destination_sample_window": [
+      420800,
+      476800
+    ],
+    "compared_samples": 56000,
+    "mismatches": 0,
+    "first_mismatch_source_sample": null,
+    "anchor_source_sample": 443558,
+    "fixed_destination_offset_samples": 200399
+  },
+  "upstream_transport": {
+    "source_sample_window": [
+      420800,
+      476800
+    ],
+    "destination_sample_window": [
+      220640,
+      276640
+    ],
+    "compared_samples": 56000,
+    "mismatches": 0,
+    "first_mismatch_source_sample": null,
+    "anchor_source_sample": 543760,
+    "fixed_destination_offset_samples": -200160
+  },
+  "stock_reopen_write": {
+    "address": 111,
+    "instruction": 1496535322,
+    "pc": 35996,
+    "value": 3279
+  },
+  "original_frames": [
+    {
+      "ns": 48,
+      "frame_sha256": "19feb85b58598c1d530c5711401364e72998c8c22f1be790956c973da01ede06",
+      "status": "original_advanced_vr",
+      "closing_flag_first_instruction": 1471767772,
+      "closing_flag_last_instruction": 1471767820,
+      "vr_write": {
+        "cpu_instructions": 186336832,
+        "cpu_retired": 186336842,
+        "line_frame": 2662,
+        "old": 48,
+        "value": 49
+      },
+      "exact_cpu_line_frames": [
+        2662
+      ],
+      "cpu_before_reopen": [
+        {
+          "line_frame": 2662,
+          "cpu_retired": 186336414
+        }
+      ]
+    },
+    {
+      "ns": 49,
+      "frame_sha256": "458722178562069ac712fc47cb2eedbe3eacda32bcfa6a374a989e067c5d8786",
+      "status": "original_advanced_vr",
+      "closing_flag_first_instruction": 1472341296,
+      "closing_flag_last_instruction": 1472341344,
+      "vr_write": {
+        "cpu_instructions": 186398464,
+        "cpu_retired": 186398483,
+        "line_frame": 2663,
+        "old": 49,
+        "value": 50
+      },
+      "exact_cpu_line_frames": [
+        2663
+      ],
+      "cpu_before_reopen": [
+        {
+          "line_frame": 2663,
+          "cpu_retired": 186398110
+        }
+      ]
+    },
+    {
+      "ns": 50,
+      "frame_sha256": "db4f4d4381775e5290a61e7fcefb2171629ac20e690e2a2e5c45f4b710b346dd",
+      "status": "not_fed_by_aged_path",
+      "closing_flag_first_instruction": 1472913291,
+      "closing_flag_last_instruction": 1472913339,
+      "vr_write": null,
+      "exact_cpu_line_frames": [],
+      "cpu_before_reopen": []
+    },
+    {
+      "ns": 51,
+      "frame_sha256": "e92f2572c3e4e2d8c792dc98ff56806cfec0640ee0ff2ff73951d18bd4f9908e",
+      "status": "not_fed_by_aged_path",
+      "closing_flag_first_instruction": 1473483840,
+      "closing_flag_last_instruction": 1473483888,
+      "vr_write": null,
+      "exact_cpu_line_frames": [],
+      "cpu_before_reopen": []
+    },
+    {
+      "ns": 52,
+      "frame_sha256": "c3834667b400eb636ca9921b348d7b35041c6be2e2fde729debcdc3f74c4eb65",
+      "status": "not_fed_by_aged_path",
+      "closing_flag_first_instruction": 1474050369,
+      "closing_flag_last_instruction": 1474050417,
+      "vr_write": null,
+      "exact_cpu_line_frames": [],
+      "cpu_before_reopen": []
+    },
+    {
+      "ns": 53,
+      "frame_sha256": "f435917be0f627c621c05180d49ed5d9c94f07ce408b6b5b39730bb92a34c4c5",
+      "status": "not_fed_by_aged_path",
+      "closing_flag_first_instruction": 1474620267,
+      "closing_flag_last_instruction": 1474620315,
+      "vr_write": null,
+      "exact_cpu_line_frames": [],
+      "cpu_before_reopen": []
+    },
+    {
+      "ns": 54,
+      "frame_sha256": "58dd93dbf9dd1f79a11114bed05cced60d7ead1476423d5c44bf916d5ced33a8",
+      "status": "not_fed_by_aged_path",
+      "closing_flag_first_instruction": 1474953103,
+      "closing_flag_last_instruction": 1474953151,
+      "vr_write": null,
+      "exact_cpu_line_frames": [],
+      "cpu_before_reopen": []
+    }
+  ],
+  "frame_status_counts": {
+    "original_advanced_vr": 2,
+    "not_fed_by_aged_path": 5
+  },
+  "nonunique_or_missing_pcm_hashes": [],
+  "interpretation": "Exact full-frame hashes from startup PCM through original CPU CRC and V(R) verification. Same-core raw rows account for the aged prefix and held reserve. This is not an upstream ACK or training qualification.",
+  "pair_command": [
+    ".venv/bin/python",
+    "tools/probe_imodem_analog_pair.py",
+    "--wallclock",
+    "--traffic-seconds",
+    "90",
+    "--link-diagnostics",
+    "--analog-settings",
+    "X1S27=1S54=0S58=48&A3&B1Q0&U26&N36&K0",
+    "--imodem-settings",
+    "S54=0S58=48&A3&B1Q0&K0",
+    "--imodem-nvram",
+    "artifacts/imodem-pair-x2-full-rate-routed-20261002/nvram-230400-switch2.sav",
+    "--instructions",
+    "3000000000",
+    "--analog-instructions",
+    "2000000000",
+    "--output",
+    "/tmp/courier-x2-shadow-tail.f1q6xu/reserve512-observe",
+    "--trace-link-errors",
+    "--analog-tx-level",
+    "8",
+    "--analog-link-diagnostics",
+    "--analog-trace-link-errors",
+    "--analog-frame-source",
+    "dsp-xf",
+    "--clock-mode",
+    "coupled",
+    "--analog-trace-lapm",
+    "--trace-lapm",
+    "--analog-dsp-write-watch",
+    "006f",
+    "--trace-upstream-gate"
+  ],
+  "base_commit": "8bbd93a6",
+  "patch_sha256": "b62156ec65eae6e3d043eb5a3c1329354df112a51bdaad27a42b6c83e88c3598",
+  "native_library_sha256": "bc2665ccb0c520741e30bd06fe595e34237bf30bd1b39133aeb0b3f7295d6124",
+  "lab_only": true,
+  "environment": {
+    "COURIER_LAB_PACED_RX": "1",
+    "COURIER_LAB_RX_LARGE_RESERVE": "512",
+    "COURIER_LINE_FRAME_MS": 20,
+    "COURIER_LINE_WINDOW": 1
+  },
+  "downstream_replay_command": [
+    ".venv/bin/python",
+    "-m",
+    "tools.audit_x2_paced_receive",
+    "/tmp/courier-x2-shadow-tail.f1q6xu/reserve512-observe",
+    "artifacts/imodem-x2-downstream-transition/summary.json",
+    "dumps/courier-board-21210-capture-403/courier-board.rom",
+    "--expected-reserve",
+    "512"
+  ]
+}
