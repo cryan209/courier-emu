@@ -178,7 +178,8 @@ def load(folder):
     if not rate['signature_verified'] or event['tag'] != 0x54 or event['data'] != 12:
         raise ValueError('expected one verified 0054:000c rate request')
     frame, size = event['line_frame'], result['bridge']['line']['frame_samples']
-    transport = audit_transport(folder, result['bridge'], frame, frame_samples=size)['downstream']
+    transport_report = audit_transport(folder, result['bridge'], frame, frame_samples=size)
+    transport = transport_report['downstream']
     if transport['mismatches']:
         raise ValueError('downstream fixed-offset transport did not match')
     request = frame * size - transport['fixed_destination_offset_samples']
@@ -194,6 +195,7 @@ def load(folder):
     bridge = result['analog']['dsp_bridge']
     return dict(first=first, boundary=boundary, reason=reason, bits=bits, request=request,
                 analog_rx=analog_rx, writes=bridge.get('dsp_data_events', bridge.get('dsp_writes', ())),
+                upstream_transport=transport_report['upstream'],
                 request_instruction=event['snapshots'][0]['dsp']['instructions'],
                 request_capture_end_instruction=event['snapshots'][-1]['dsp']['instructions'],
                 metadata=dict(raw_capture_path=str(folder), rate_request_line_frame=frame,

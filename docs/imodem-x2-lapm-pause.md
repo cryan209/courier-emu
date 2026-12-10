@@ -1460,6 +1460,51 @@ tail. This component test does not exercise native CPU LAPM acceptance,
 training, or the upstream ACK handoff.
 [Original-ROM bank replay and credit controls](../artifacts/imodem-x2-native-banks/summary.json).
 
+### Disposable live test: paced old-rate groups reach the analog CPU
+
+The [lab-only patch](../artifacts/imodem-x2-paced-receive/candidate.patch)
+was applied to a detached checkout, not to the emulator on `main`. It
+recognizes the original `F7E0`/`F851`/`8304` instruction signatures and
+keeps a 32-octet lookahead. It feeds one aged group per native `8304`
+invocation while leaving the shared `006F` state unchanged, and restores
+the current demapper word on return. No groups are burst at `F851`. The
+observed caller was `E3E1` (return `E3E3`); all three calls fed 598 aged
+groups and dropped the 32 held groups at native follow-up. The lab has
+fail-stops for unrecognized entries, insufficient bank credit, and a
+bounded DSP deadline. This is not a production fallback.
+
+| 90-second receiver-paced call | Stock analog record gap | Paced lab analog record gap | Exact originals advancing `V(R)` before stock reopen |
+| --- | ---: | ---: | --- |
+| V.42bis + LAPM | 4.0 s | 1.1 s | 85–92 |
+| LAPM-only | 6.0 s (fail) | 1.0 s | 75–80 |
+| LAPM-only repeat with native I-modem source capture | same control | 1.0 s | 79–86 |
+
+These are separate calls with matched settings, not the same payload
+sequence or the same training instant. All three lab calls passed exact
+traffic and diagnostics. The repeat also matched each of its eight
+originals at the I-modem's native `8487` source tap. `tools/audit_x2_paced_receive.py` matches full hashes from
+startup PCM through the pre-gate stream and CPU CRC gate. It requires the
+original `V(R)` write and strictly brackets both CPU milestones before
+stock gate reopening. Same-core 5 ms snapshots tighten those clock
+brackets without interpolating. Each direction matched the 56,000-sample
+transport window. The retained 32 groups contained the marker and its
+preceding idle flags; no aged group reached that marker. In the two calls
+with the I-modem upstream tap, the RR acknowledging the last old frame
+was not observed staged near the change. These downstream successes do
+not test upstream ACK preservation. To reproduce, apply the patch with
+`git apply --unidiff-zero` to its recorded base in a disposable checkout,
+rebuild the native library there, and use the recorded environment and
+pair commands.
+
+The experiment unconditionally discards the held reserve at follow-up.
+That happened to withhold only idle and transition bits in these calls;
+there is no live proof for a complete data frame ending inside the
+reserve, an ambiguous marker, or a missed native confirmation. Do not
+turn this into a default on the strength of short gaps. The next lab
+qualification must protect those tail cases and recheck the upstream ACK
+handoff independently.
+[Live lab runs and replay commands](../artifacts/imodem-x2-paced-receive/summary.json).
+
 ```sh
 .venv/bin/python -m tools.compare_lapm_promotion \
   artifacts/imodem-compression-upstream-gate-90-third/result.json \
