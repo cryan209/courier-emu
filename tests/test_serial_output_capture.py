@@ -85,6 +85,27 @@ def test_cli_forwards_full_stream_path(monkeypatch, tmp_path):
     assert cmd[cmd.index('--online-dte-baud') + 1] == '38400'
 
 
+@pytest.mark.parametrize('size', [None, 5120])
+def test_file_after_connect_is_passed_by_path_and_chunked_in_worker(monkeypatch, tmp_path, size):
+    from courier_emu.cli import build_parser, _worker_command
+    from courier_emu.worker import _after_connect_chunks
+    monkeypatch.setattr('courier_emu.cli.load_image', lambda *a, **kw: SimpleNamespace(path='firmware.rom'))
+    payload = bytes(range(256)) * 2048 + b'\xff'
+    path = tmp_path / 'payload.bin'
+    path.write_bytes(payload)
+    options = [] if size is None else ['--send-after-connect-chunk-size', str(size)]
+    args = build_parser().parse_args(['run', 'firmware.rom', '--send-after-connect-file', str(path), *options])
+    cmd = _worker_command(args)
+    assert cmd[cmd.index('--serial-after-connect-file') + 1] == str(path)
+    assert '--serial-after-connect-hex' not in cmd
+    if size:
+        assert cmd[cmd.index('--serial-after-connect-chunk-size') + 1] == str(size)
+    chunks = _after_connect_chunks(SimpleNamespace(serial_after_connect_file=path,
+                                    serial_after_connect_chunk_size=size, serial_after_connect_hex=[]))
+    assert b''.join(chunks) == payload
+    assert len(chunks) == (103 if size else 1)
+
+
 @pytest.fixture
 def validator():
     path = Path(__file__).resolve().parents[2] / 'v90modem/tools/probe_x2_host_courier.py'

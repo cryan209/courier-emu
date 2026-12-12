@@ -869,3 +869,28 @@ arrived outside that window. This is the fastest verified downstream run,
 not a two-minute test at that rate. Factor 16 requests just 750 instructions
 per Quad byte; the adapter limits this to at least 877 at the observed
 `B0CMP=8040` (5200 clock cycles per ten-bit frame, 5.93 cycles/instruction).
+
+### Longer high-load checks
+
+To require at least two minutes of overlapping receiver activity, try:
+
+```sh
+PYTHONPATH=. .venv/bin/python tools/probe_quad_analog_pair.py \
+  --binary-blocks 1000 --load-factor 16 --analog-online-baud 38400 \
+  --line-frames 12000 --min-receiver-seconds 120 --check-x2-v34 \
+  --output /tmp/quad-high-soak
+```
+
+This requests 512,000 bytes each way. The 240 seconds of media include
+training and drain; only `receiver_window.duration_ms` counts toward the
+120-second minimum. This is a test target, not a measured result.
+
+Block runs accept 1–2048 blocks (up to 1 MiB per direction). The workers
+read temporary binary input files instead of hex command lines. The analog
+worker splits its file into the same guard-spaced bursts as before. Keep
+`analog-received.bin` and `quad-received.bin` with the JSON reports. They
+contain full UART output, including result codes and any Quad boot bytes.
+The probe checks lengths against the UART counters and compares the saved
+prefixes (after `terminal_offset` on the Quad) before checking the entire
+online payload against the deterministic input. `serial_truncated` in a
+worker report refers to its bounded diagnostic copy, not the raw file.

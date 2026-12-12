@@ -72,6 +72,8 @@ def main():
     send = parser.add_mutually_exclusive_group()
     send.add_argument("--send", default="", help="DTE payload queued after firmware CONNECT")
     send.add_argument("--send-hex", type=bytes.fromhex, help="binary DTE payload after CONNECT")
+    send.add_argument('--send-file', type=Path, help='binary DTE file after CONNECT')
+    parser.add_argument('--serial-output', type=Path, help='capture all raw UART output, including boot')
     parser.add_argument("--online-byte-interval", type=int, default=100_000,
                         help="instruction spacing for online DTE bytes; command timing is unchanged")
     parser.add_argument("--traffic-seconds", type=float, default=0)
@@ -100,6 +102,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     payload = args.send.encode("ascii") if args.send_hex is None else args.send_hex
+    if args.send_file is not None:
+        payload = args.send_file.read_bytes()
     traffic = QuadTraffic(args.traffic_seconds, args.traffic_size,
                           args.output / "traffic-progress.json") if args.traffic_seconds else None
     if args.online_byte_interval <= 0:
@@ -200,7 +204,7 @@ def main():
         if payload_progress and peer.frames == payload_progress[-1]['frame']:
             return
         payload_progress.append({'frame': peer.frames, 'sent': len(payload) - len(machine.serial_rx),
-                                 'terminal_bytes': len(machine.serial) - (machine.quad_terminal.output_start or 0)})
+                                 'terminal_bytes': machine.serial_bytes_total - (machine.quad_terminal.output_start or 0)})
 
     def observe(pc):
         nonlocal sequence, next_frame, answer_sent, next_snapshot, payload_sent_at, next_terminal_poll
@@ -310,6 +314,8 @@ def main():
 
     machine._code_observer = observe
     try:
+        if args.serial_output:
+            machine.serial_output = args.serial_output.open('wb')
         try:
             result = machine.run(args.instructions)
         except Exception as exc:
@@ -354,7 +360,9 @@ def main():
                   "host_serial": machine.uart.status(),
                   "terminal_bytes_received": terminal.received,
                   "serial_truncated": machine.serial_truncated,
-                  "payload_hex": payload.hex(),
+                  "serial_bytes_total": machine.serial_bytes_total,
+                  "terminal_offset": terminal.output_start or 0,
+                  "payload_hex": payload.hex() if args.send_file is None else None,
                   "active_framing": machine.uc.mem_read(terminal.FRAMING_ADDRESS, 1)[0],
                   "terminal_hex": machine.serial[terminal.output_start or 0:].hex(),
                   "terminal": bytes(b & 127 for b in machine.serial[
@@ -406,6 +414,8 @@ def main():
         if result.error:
             raise RuntimeError(result.error)
     finally:
+        if machine.serial_output is not None:
+            machine.serial_output.close()
         if endpoint and endpoint.core:
             endpoint.core.close()
         if peer:

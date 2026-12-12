@@ -419,6 +419,16 @@ def _worker_command(args: argparse.Namespace) -> list[str]:
     delay = getattr(args, 'send_after_connect_delay_ms', 0)
     if delay:
         command.extend(('--serial-after-connect-delay-ms', str(delay)))
+    source = getattr(args, 'send_after_connect_file', None)
+    chunk_size = getattr(args, 'send_after_connect_chunk_size', None)
+    if source is not None:
+        if args.send_after_connect:
+            raise ValueError('choose a post-CONNECT file or text/hex chunks, not both')
+        command.extend(('--serial-after-connect-file', str(source)))
+    if chunk_size is not None:
+        if source is None or chunk_size <= 0:
+            raise ValueError('a positive post-CONNECT chunk size requires a file')
+        command.extend(('--serial-after-connect-chunk-size', str(chunk_size)))
     for value in getattr(args, "send_after_connect", []):
         command.extend(("--serial-after-connect-hex", value.encode("latin-1").hex()))
     return command
@@ -1566,6 +1576,10 @@ def build_parser() -> argparse.ArgumentParser:
         "as a terminal that types later than boot; repeatable, one per "
         "command, the last covering the rest",
     )
+    run.add_argument('--send-after-connect-file', type=Path,
+                     help='send a binary file after CONNECT instead of text/hex arguments')
+    run.add_argument('--send-after-connect-chunk-size', type=int,
+                     help='split that file into guard-spaced chunks of this many bytes')
     run.add_argument('--send-after-connect-delay-ms', type=int, default=0,
                      help='external terminal delay before the first data chunk (default 0)')
     run.add_argument(

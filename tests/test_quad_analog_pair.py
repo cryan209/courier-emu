@@ -1,7 +1,7 @@
 import pytest
 
 from tools.probe_quad_analog_pair import (
-    BLOCK_SIZE, check_asymmetric, first_difference, online_bytes, parse_args, payloads, summarize,
+    BLOCK_SIZE, check_asymmetric, first_difference, full_capture, online_bytes, parse_args, payloads, summarize,
 )
 
 
@@ -26,9 +26,11 @@ def reports():
     return summary, analog, quad
 
 
-@pytest.mark.parametrize('extra', [['--binary-blocks', '0'], ['--binary-blocks', '121'],
+@pytest.mark.parametrize('extra', [['--binary-blocks', '0'], ['--binary-blocks', '2049'],
                                    ['--binary-blocks', '2', '--binary'],
                                    ['--binary-blocks', '2', '--analog-send', 'A'],
+                                   ['--min-receiver-seconds', '30'],
+                                   ['--binary-blocks', '2', '--min-receiver-seconds', '-1'],
                                    ['--load-factor', '2'], ['--binary-blocks', '2', '--load-factor', '0'],
                                    ['--binary-blocks', '2', '--load-factor', '21']])
 def test_invalid_block_requests_are_rejected(extra):
@@ -91,11 +93,71 @@ def block_reports():
     return args, analog, quad, upstream, downstream
 
 
+def test_file_capture_checks_all_bytes_beyond_diagnostic_limit(tmp_path):
+    args, analog, quad, _, _ = block_reports()
+    args.binary_blocks = 256
+    chunks, downstream, _ = payloads(args)
+    upstream = b''.join(chunks)
+    header = b'\r\nCONNECT 33333/ARQ/x2/LAPM\r\n'
+    analog['serial_frame_progress'] = [[110, len(header) + 100], [210, len(header) + len(downstream)]]
+    quad['payload_progress'][-1].update(sent=len(downstream), terminal_bytes=len(header) + len(upstream))
+    for report, key, boot, data in [(analog, 'serial_hex', b'', downstream),
+                                    (quad, 'terminal_hex', b'\x55\xaa\0', upstream)]:
+        raw = boot + header + data
+        report.update(serial_bytes_total=len(raw), serial_truncated=True, terminal_offset=len(boot))
+        report[key] = raw[len(boot):65536].hex()
+        (tmp_path / key).write_bytes(raw)
+    a = full_capture(analog, tmp_path / 'serial_hex', 'serial_hex')
+    q = full_capture(quad, tmp_path / 'terminal_hex', 'terminal_hex')
+    result = summarize(args, a, q, upstream, downstream)
+    assert result['x2_data_verified']
+    assert result['quad_terminal'] == header.decode()
+    assert analog['serial_truncated'] and quad['serial_truncated']
+    raw = bytearray((tmp_path / 'terminal_hex').read_bytes())
+    raw[-1] ^= 0x80
+    (tmp_path / 'terminal_hex').write_bytes(raw)
+    q = full_capture(quad, tmp_path / 'terminal_hex', 'terminal_hex')
+    result = summarize(args, a, q, upstream, downstream)
+    assert not result['x2_data_verified']
+    assert result['first_difference']['analog_to_quad'] == len(upstream) - 1
+
+
+@pytest.mark.parametrize('change', ['short', 'extra', 'wrong_prefix', 'wrong_offset', 'missing_flag'])
+def test_inconsistent_file_evidence_is_rejected(tmp_path, change):
+    raw = b'bootdata'
+    report = dict(terminal_offset=4, serial_bytes_total=len(raw), serial_truncated=True,
+                  terminal_hex=b'da'.hex())
+    if change == 'short':
+        raw = raw[:-1]
+    elif change == 'extra':
+        raw += b'!'
+    elif change == 'wrong_prefix':
+        raw = b'bootData'
+    elif change == 'wrong_offset':
+        report['terminal_offset'] = -1
+    else:
+        report['serial_truncated'] = False
+    path = tmp_path / 'capture'
+    path.write_bytes(raw)
+    with pytest.raises(ValueError):
+        full_capture(report, path, 'terminal_hex')
+
+
 def test_first_difference_reports_high_bit_corruption_and_incomplete_or_extra_tails():
     assert first_difference(b'abc', b'abc') is None
     assert first_difference(b'abc', b'a\xe2c') == 1
     assert first_difference(b'abc', b'ab') == 2
     assert first_difference(b'abc', b'abcd') == 3
+
+
+def test_minimum_activity_counts_only_shared_receiver_frames():
+    args, *data = block_reports()
+    args.min_receiver_seconds = 3
+    assert summarize(args, *data)['x2_data_verified']
+    args.min_receiver_seconds = 4
+    result = summarize(args, *data)
+    assert not result['x2_data_verified']
+    assert 'shared receiver activity' in result['verification_failure']
 
 
 def test_paced_activity_excludes_connect_header_and_idle_tail():

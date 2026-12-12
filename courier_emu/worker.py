@@ -43,6 +43,19 @@ class SerialFrameProgress:
             self.samples.append([frame, self.total])
 
 
+def _after_connect_chunks(args):
+    source = args.serial_after_connect_file
+    size = args.serial_after_connect_chunk_size
+    if source is None:
+        if size is not None:
+            raise ValueError('post-CONNECT chunk size requires a file')
+        return [bytes.fromhex(chunk) for chunk in args.serial_after_connect_hex]
+    if args.serial_after_connect_hex or (size is not None and size <= 0):
+        raise ValueError('post-CONNECT file requires positive chunk size and no hex chunks')
+    with source.open('rb') as stream:
+        return list(iter(lambda: stream.read(size), b''))
+
+
 def _number(value: str) -> int:
     return int(value, 0)
 
@@ -139,6 +152,8 @@ def main() -> int:
     parser.add_argument("--dte-framing", choices=DTE_FRAMINGS,
                         help="terminal format (default: 8N1 on recognized firmware, otherwise stored)")
     parser.add_argument("--serial-after-connect-hex", action="append", default=[])
+    parser.add_argument('--serial-after-connect-file', type=Path)
+    parser.add_argument('--serial-after-connect-chunk-size', type=int)
     parser.add_argument("--serial-after-connect-delay-ms", type=int, default=0)
     parser.add_argument("--serial-schedule", action="append", default=[],
                         metavar="INSTRUCTIONS:HEX")
@@ -330,8 +345,7 @@ def main() -> int:
         dsp_tx_pcm=args.dsp_tx_pcm,
         serial_input=bytes.fromhex(args.serial_input_hex),
         serial_input_on_ring=args.serial_input_on_ring,
-        serial_input_after_connect=[bytes.fromhex(chunk)
-                                    for chunk in args.serial_after_connect_hex],
+        serial_input_after_connect=_after_connect_chunks(args),
         serial_input_after_connect_delay_ms=args.serial_after_connect_delay_ms,
         serial_input_schedule=[
             (_number(when), bytes.fromhex(data))

@@ -145,6 +145,8 @@ def check_asymmetric(summary, analog, quad):
         window = summary['receiver_window']
         if not window or not all(window[side]['bytes'] for side in ('downstream', 'upstream')):
             raise AssertionError('missing or non-overlapping receiver progress')
+        if window['duration_ms'] < summary.get('min_receiver_seconds', 0) * 1000:
+            raise AssertionError('shared receiver activity shorter than requested')
         if window['downstream']['max_gap_ms'] > 5000:
             raise AssertionError('analog receiver stalled for over five seconds')
     requested = summary.get("line_frames_requested", 0)
@@ -167,6 +169,8 @@ def parse_args(argv=None):
     parser.add_argument('--analog-tx-level', choices=['stored', *map(str, range(1, 30))],
                         help='set S39 via AT (default 8 for paced blocks on the supplied 403, stored otherwise)')
     parser.add_argument('--trace-data-lanes', action='store_true')
+    parser.add_argument('--min-receiver-seconds', type=int, default=0,
+                        help='require this much shared receiver activity with --binary-blocks')
     parser.add_argument("--analog-send")
     parser.add_argument("--quad-send")
     parser.add_argument('--analog-online-baud', type=int, choices=(9600, 19200, 28800, 38400, 57600, 115200),
@@ -182,10 +186,12 @@ def parse_args(argv=None):
     parser.add_argument("--check-x2-v34", action="store_true",
                         help="also require reciprocal DSP rates and the stock V.34 upstream receiver")
     args = parser.parse_args(argv)
-    if args.binary_blocks is not None and not 1 <= args.binary_blocks <= 120:
-        parser.error("--binary-blocks must be 1..120 to fit both terminal captures")
+    if args.binary_blocks is not None and not 1 <= args.binary_blocks <= 2048:
+        parser.error('--binary-blocks must be 1..2048 (up to 1 MiB each way)')
     if not 1 <= args.load_factor <= 20 or (args.load_factor != 1 and not args.binary_blocks):
         parser.error('--load-factor requires --binary-blocks and a value in 1..20')
+    if args.min_receiver_seconds < 0 or (args.min_receiver_seconds and not args.binary_blocks):
+        parser.error('--min-receiver-seconds requires --binary-blocks and a nonnegative duration')
     if args.analog_tx_level is None:
         # The 403 fixture restores S39=0, outside the AT parser's 1..29 range.
         # Use its factory level for paced runs only; don't change other boards.
@@ -231,11 +237,25 @@ def payloads(args):
     return [args.analog_send.encode('ascii')], args.quad_send.encode('ascii'), 100_000
 
 
+def full_capture(report, path, key):
+    """Check the uncapped stream against the UART counter and diagnostic prefix."""
+    raw = path.read_bytes()
+    if len(raw) != report['serial_bytes_total']:
+        raise ValueError(f'{path}: length does not match UART count')
+    offset = report.get('terminal_offset', 0)
+    prefix = bytes.fromhex(report[key])
+    if not 0 <= offset <= len(raw) or not raw.startswith(prefix, offset):
+        raise ValueError(f'{path}: diagnostic prefix mismatch')
+    if not report['serial_truncated'] and len(prefix) != len(raw) - offset:
+        raise ValueError(f'{path}: incomplete diagnostic capture without truncation flag')
+    return {**report, key: raw[offset:].hex(), 'serial_truncated': False}
+
+
 def main():
     args = parse_args()
     analog_chunks, quad_data, interval = payloads(args)
     tx_level = '' if args.analog_tx_level == 'stored' else f'S39={args.analog_tx_level}'
-    analog_send = [arg for chunk in analog_chunks for arg in ('--send-after-connect-hex', chunk.hex())]
+    analog_data = b''.join(analog_chunks)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     # The Quad highway already reserves one frame. Extra socket lookahead changes training.
@@ -249,10 +269,10 @@ def main():
              "--line-listen", "--line-frames", str(args.line_frames), "--with-dsp", "--nvram-fixture", "idsdl403",
              "--board-id", "7", "--dip-preset", "default", "--tick-ms", "5", "--dte-framing", "8N1",
              "--at", f"AT{tx_level}X1S27=1S58=48&M5&K0DT5551234", "--serial-input-after", "5000000",
-             *analog_send, "--summary"],
+             "--summary"],
             [sys.executable, str(ROOT / "tools/probe_quad_call.py"), "--answer", "--enable-v8",
              "--line-socket", socket, "--line-frames", str(args.line_frames), "--terminal-init", "Q0V1&A3&B0S76=133S81=32",
-             "--feature-mask", "0x20", "--dte-framing", "8N1", "--send-hex", quad_data.hex(),
+             "--feature-mask", "0x20", "--dte-framing", "8N1",
              "--online-byte-interval", str(interval), "--trace-negotiation",
              "--instructions", str(args.quad_instructions), "--output", str(output / "quad")],
         ]
@@ -261,7 +281,19 @@ def main():
             commands[0].extend(['--online-dte-baud', str(args.analog_online_baud),
                                 '--send-after-connect-delay-ms', '1000'])
         if args.binary_blocks:
-            commands[0].append('--serial-frame-progress')
+            # Neither command lines nor the 64 KiB diagnostic prefixes carry the soak.
+            analog_file = Path(directory) / 'analog.bin'
+            quad_file = Path(directory) / 'quad.bin'
+            analog_file.write_bytes(analog_data)
+            quad_file.write_bytes(quad_data)
+            commands[0].extend(['--serial-frame-progress', '--send-after-connect-file', str(analog_file),
+                                '--send-after-connect-chunk-size', str(args.load_factor * BLOCK_SIZE),
+                                '--serial-output', str(output / 'analog-received.bin')])
+            commands[1].extend(['--send-file', str(quad_file),
+                                '--serial-output', str(output / 'quad-received.bin')])
+        else:
+            commands[0].extend(['--send-after-connect-hex', analog_data.hex()])
+            commands[1].extend(['--send-hex', quad_data.hex()])
         if args.trace_data_lanes:
             commands[1].append('--trace-data-lanes')
         workers = []
@@ -276,7 +308,10 @@ def main():
             raise RuntimeError(", ".join(failures))
     analog = json.loads((output / "analog.log").read_text())
     quad = json.loads((output / "quad/results.json").read_text())
-    summary = summarize(args, analog, quad, b''.join(analog_chunks), quad_data)
+    if args.binary_blocks:
+        analog = full_capture(analog, output / 'analog-received.bin', 'serial_hex')
+        quad = full_capture(quad, output / 'quad-received.bin', 'terminal_hex')
+    summary = summarize(args, analog, quad, analog_data, quad_data)
     (output / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(json.dumps(summary, indent=2))
     if (args.check_x2 or args.check_x2_v34 or args.binary_blocks) and summary['verification_failure']:
@@ -300,6 +335,7 @@ def summarize(args, analog, quad, analog_data, quad_data):
                "binary": bool(args.binary or args.binary_blocks),
                "binary_blocks": args.binary_blocks,
                "load_factor": args.load_factor,
+               "min_receiver_seconds": args.min_receiver_seconds,
                "analog_online_baud": args.analog_online_baud,
                "analog_tx_level": args.analog_tx_level,
                "expected_bytes": {"quad": len(analog_data), "analog": len(quad_data)},
@@ -314,7 +350,7 @@ def summarize(args, analog, quad, analog_data, quad_data):
                                       if all(summary['payload_checks'].values()) else None)
         # Large binary streams belong in the workers' raw captures, not the text summary.
         summary['analog_terminal'] = terminal[:len(terminal) - len(received_analog)]
-        summary['quad_terminal'] = quad['terminal'][:len(quad['terminal']) - len(received_quad)]
+        summary['quad_terminal'] = quad['terminal'][:len(quad['terminal_hex']) // 2 - len(received_quad)]
     summary['x2_negotiated'] = negotiation_failure(summary, quad) is None
     try:
         check_asymmetric(summary, analog, quad)
