@@ -18,6 +18,7 @@ from courier_emu.quad_board import QuadBoard
 from courier_emu.quad_c50 import QuadC50Endpoint
 from courier_emu.quad_image import QuadImage
 from tools.probe_imodem_pair import connect_result
+from courier_emu.dte_framing import DTE_FRAMINGS
 from tools.quad_traffic import QuadTraffic
 from tools.quad_directional_link import V34_RX, V34_RX_END, receive_code_sha256
 
@@ -67,7 +68,10 @@ def main():
     parser.add_argument("--answer", action="store_true")
     parser.add_argument("--terminal-init", default="Q0V1",
                         help="original firmware AT initialization before chassis requests")
-    parser.add_argument("--send", default="", help="DTE payload queued after firmware CONNECT")
+    parser.add_argument("--dte-framing", choices=DTE_FRAMINGS, default="stored")
+    send = parser.add_mutually_exclusive_group()
+    send.add_argument("--send", default="", help="DTE payload queued after firmware CONNECT")
+    send.add_argument("--send-hex", type=bytes.fromhex, help="binary DTE payload after CONNECT")
     parser.add_argument("--online-byte-interval", type=int, default=100_000,
                         help="instruction spacing for online DTE bytes; command timing is unchanged")
     parser.add_argument("--traffic-seconds", type=float, default=0)
@@ -95,6 +99,7 @@ def main():
                         default="digital", help="chassis-owned b4b5 line-availability field")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    payload = args.send.encode("ascii") if args.send_hex is None else args.send_hex
     traffic = QuadTraffic(args.traffic_seconds, args.traffic_size,
                           args.output / "traffic-progress.json") if args.traffic_seconds else None
     if args.online_byte_interval <= 0:
@@ -103,7 +108,7 @@ def main():
         raise ValueError("line frame limit requires an analog line and a positive frame count")
     if args.socket and args.line_socket:
         raise ValueError("choose a digital peer or an analog line, not both")
-    if traffic and (not args.socket or args.send or not args.answer):
+    if traffic and (not args.socket or payload or not args.answer):
         raise ValueError("traffic requires a media peer and answer mode, without marker sends")
     args.output.mkdir(parents=True, exist_ok=True)
     board = QuadBoard()
@@ -145,6 +150,7 @@ def main():
     if endpoint:
         endpoint.connect_digital_call(law="mu")
     machine = CourierMachine(image, quad_terminal=True, tick_ms=5, quad_c50=endpoint,
+                             dte_framing=args.dte_framing,
                              quad_line_kind=line_kind,
                              nvram=CourierNvram(data=bytearray(IDSDL403_NVRAM)),
                              serial_input=("AT" + args.terminal_init + "\r").encode("ascii"), max_io_events=100,
@@ -176,6 +182,7 @@ def main():
     receive_callback_counts = Counter()
     next_snapshot = 4_000_000
     payload_sent_at = None
+    payload_progress = []
     next_terminal_poll = 10_000_000
     initialization_completed_at = None
     next_init_poll = 4_000_000
@@ -186,6 +193,14 @@ def main():
     dsp_snapshots = DspSnapshots(args.output / "dsp-snapshots", args.snapshot_frame,
                                  tuple(int(a, 16) for a in args.snapshot_read_range.split(":"))
                                  if args.snapshot_read_range else None)
+
+    def sample_payload():
+        if payload_sent_at is None or not args.line_socket:
+            return
+        if payload_progress and peer.frames == payload_progress[-1]['frame']:
+            return
+        payload_progress.append({'frame': peer.frames, 'sent': len(payload) - len(machine.serial_rx),
+                                 'terminal_bytes': len(machine.serial) - (machine.quad_terminal.output_start or 0)})
 
     def observe(pc):
         nonlocal sequence, next_frame, answer_sent, next_snapshot, payload_sent_at, next_terminal_poll
@@ -220,13 +235,15 @@ def main():
                         (0x039a, 0x039b, 0x039f, 0xffd9, 0xffdd, 0xffdf)}
                         if endpoint and endpoint.core else None,
             })
-        if args.send and payload_sent_at is None and machine.instructions >= next_terminal_poll:
+        if payload and machine.instructions >= next_terminal_poll and (payload_sent_at is None or args.line_socket):
             next_terminal_poll = machine.instructions + 10_000
-            output_start = machine.quad_terminal.output_start or 0
-            text = bytes(byte & 127 for byte in machine.serial[output_start:]).decode("ascii", "replace")
-            if connect_result(text) is not None:
-                machine.serial_rx.extend(args.send.encode("ascii"))
-                payload_sent_at = machine.instructions
+            if payload_sent_at is None:
+                output_start = machine.quad_terminal.output_start or 0
+                text = bytes(byte & 127 for byte in machine.serial[output_start:]).decode("ascii")
+                if connect_result(text) is not None:
+                    machine.serial_rx.extend(payload)
+                    payload_sent_at = machine.instructions
+            sample_payload()
         if args.trace_dsp and pc in RECEIVE_DISPATCH:
             regs = machine._x86_const
             cs = machine.uc.reg_read(regs.UC_X86_REG_CS)
@@ -300,6 +317,7 @@ def main():
                                      instructions=machine.instructions,
                                      peek={f"{a:04x}": bytes(machine.uc.mem_read(a, 1)).hex()
                                            for a in machine.peek})
+        sample_payload()
         terminal = machine.quad_terminal
         report = {"status": result.status, "error": result.error,
                   "instructions": result.instructions,
@@ -331,9 +349,14 @@ def main():
                   "traffic": traffic.traffic.status(peer.frames) if traffic else None,
                   "input_remaining": len(machine.serial_rx),
                   "payload_sent_at": payload_sent_at, "payload": args.send,
+                  "payload_progress": payload_progress,
                   "online_byte_interval": args.online_byte_interval,
                   "host_serial": machine.uart.status(),
                   "terminal_bytes_received": terminal.received,
+                  "serial_truncated": machine.serial_truncated,
+                  "payload_hex": payload.hex(),
+                  "active_framing": machine.uc.mem_read(terminal.FRAMING_ADDRESS, 1)[0],
+                  "terminal_hex": machine.serial[terminal.output_start or 0:].hex(),
                   "terminal": bytes(b & 127 for b in machine.serial[
                       terminal.output_start or 0:]).decode("ascii", "replace"),
                   "endpoint": endpoint.status() if endpoint else None,

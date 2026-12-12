@@ -1759,8 +1759,14 @@ Asymmetric **server** x2 also passes against an analog Courier client at
 an `--output` directory. A **three-minute paced V.34 traffic soak passes at
 9600**. The default **31.2/33.6k** pair also passes 60 connected seconds after
 fixing a packet-boundary PCM sample insertion in the media harness.
-Full-rate application throughput, x2 soaks and binary DTE remain
-unverified. The vendor documents Quad client mode as unsupported.
+The analog x2 pair also exchanged all 256 byte values in both directions.
+Run `tools/probe_quad_analog_pair.py --binary --check-x2-v34 --output /tmp/quad-binary`
+for the [byte-exact check](docs/quad-server-bringup.md#binary-x2-check-with-an-analog-client).
+The [x2 soak and throughput checks](docs/quad-server-bringup.md#higher-load-and-receiver-side-measurements)
+passed **36,864 bytes each way** with **130.5 seconds** of overlapping receiver
+activity. A separate 51,200-byte transfer each way measured **30.4 kbps down
+and 21.5 kbps up** during its 13-second shared receive window. These are measured payload
+rates, not maximum throughput. The vendor documents Quad client mode as unsupported.
 
 The QF060003 modem now executes `AT` → `OK` with an explicit byte-terminal
 adapter. Run `PYTHONPATH=. .venv/bin/python tools/probe_quad_at.py` to boot the

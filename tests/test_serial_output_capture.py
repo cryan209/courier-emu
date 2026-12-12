@@ -23,6 +23,19 @@ def capture_machine():
     return m
 
 
+def test_frame_progress_coalesces_writes_without_altering_raw_stream():
+    from courier_emu.worker import SerialFrameProgress
+    line = SimpleNamespace(frames=11)
+    sink = BytesIO()
+    progress = SerialFrameProgress(line, sink)
+    progress.write(b'\x00')
+    progress.write(b'\x80\xff')
+    line.frames = 22
+    progress.write(b'\x01')
+    assert progress.samples == [[11, 3], [22, 4]]
+    assert sink.getvalue() == b'\x00\x80\xff\x01'
+
+
 def test_full_stream_preserves_raw_bytes_beyond_report_limit():
     m = capture_machine()
     payload = bytes(range(256)) * 400
@@ -63,6 +76,13 @@ def test_cli_forwards_full_stream_path(monkeypatch, tmp_path):
     args = build_parser().parse_args(['run', 'firmware.rom', '--serial-output', str(path)])
     cmd = _worker_command(args)
     assert cmd[cmd.index('--serial-output') + 1] == str(path)
+    assert '--serial-frame-progress' not in cmd and '--online-dte-baud' not in cmd
+    args = build_parser().parse_args(['run', 'firmware.rom', '--line-link', 'line.sock',
+                                      '--line-frames', '100', '--serial-frame-progress',
+                                      '--online-dte-baud', '38400'])
+    cmd = _worker_command(args)
+    assert '--serial-frame-progress' in cmd
+    assert cmd[cmd.index('--online-dte-baud') + 1] == '38400'
 
 
 @pytest.fixture

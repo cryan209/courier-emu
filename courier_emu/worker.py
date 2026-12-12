@@ -23,6 +23,26 @@ from .sip import SipConfig, SipSession
 from .xmf import XmfImage
 
 
+class SerialFrameProgress:
+    """Count bytes at the receiving terminal, coalescing writes in each media frame."""
+
+    def __init__(self, line, output):
+        self.line = line
+        self.output = output
+        self.total = 0
+        self.samples = []
+
+    def write(self, data):
+        if self.output is not None:
+            self.output.write(data)
+        self.total += len(data)
+        frame = self.line.frames
+        if self.samples and self.samples[-1][0] == frame:
+            self.samples[-1][1] = self.total
+        else:
+            self.samples.append([frame, self.total])
+
+
 def _number(value: str) -> int:
     return int(value, 0)
 
@@ -113,6 +133,8 @@ def main() -> int:
     parser.add_argument("--dsp-rx-pcm")
     parser.add_argument("--dsp-tx-pcm")
     parser.add_argument('--serial-output', type=Path)
+    parser.add_argument('--serial-frame-progress', action='store_true')
+    parser.add_argument('--online-dte-baud', type=int)
     parser.add_argument("--serial-input-hex", default="")
     parser.add_argument("--dte-framing", choices=DTE_FRAMINGS,
                         help="terminal format (default: 8N1 on recognized firmware, otherwise stored)")
@@ -173,6 +195,8 @@ def main() -> int:
         help="inherited descriptor the front-panel lamp line is written to",
     )
     args = parser.parse_args()
+    if args.serial_frame_progress and not (args.line_link and args.line_frames and args.line_frames > 0):
+        parser.error('--serial-frame-progress requires --line-link and positive --line-frames')
 
     console = (
         SerialConsole(args.serial_fd, lamps_fd=args.lamps_fd)
@@ -339,6 +363,7 @@ def main() -> int:
         dsp_batch=args.dsp_batch,
         console=console,
         dte_framing=args.dte_framing,
+        online_dte_baud=args.online_dte_baud,
         cpu_engine=args.cpu_engine,
     )
     if args.apple_modem:
@@ -356,8 +381,11 @@ def main() -> int:
         signal.signal(number, lambda *_: machine.request_stop())
     try:
         with (args.serial_output.open('wb') if args.serial_output else nullcontext()) as serial_output:
-            machine.serial_output = serial_output
+            progress = SerialFrameProgress(line, serial_output) if args.serial_frame_progress else None
+            machine.serial_output = progress or serial_output
             result = machine.run(args.instructions).to_dict()
+            if progress is not None:
+                result['serial_frame_progress'] = progress.samples
         if args.apple_modem and line.error:
             result["error"] = line.error
         print(json.dumps(result, sort_keys=True))

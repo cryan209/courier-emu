@@ -1,8 +1,11 @@
 from collections import deque
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from courier_emu.machine import CourierMachine
+from courier_emu.quad_image import QuadImage
 from courier_emu.quad_terminal import QuadTerminal
 
 
@@ -22,8 +25,10 @@ class Memory:
 def machine(state=0x91a1, carrier=4):
     delivered = []
     return SimpleNamespace(uc=Memory(state, carrier), instructions=50_000_000,
+                           _accept_dte_attention=lambda uc: None,
                            serial_rx=deque(b'DATA'), serial=bytearray(),
-                           uart=SimpleNamespace(pending=False, receive_unread=False, receive_enabled=True,
+                           uart=SimpleNamespace(pending=False, receive_available=True, receive_enabled=True,
+                                                async_frame_instructions=0,
                                                 deliver=delivered.append),
                            delivered=delivered)
 
@@ -32,6 +37,25 @@ def machine(state=0x91a1, carrier=4):
 def test_terminal_byte_intervals_must_be_positive(kwargs):
     with pytest.raises(ValueError, match='positive'):
         QuadTerminal(**kwargs)
+
+
+def test_fast_terminal_cannot_outrun_a_full_configured_uart_frame():
+    from courier_emu.uart import EbSerial, S0RBUF
+
+    current = machine()
+    current.uart = EbSerial(control=0x21, baud_compare=0x8040)
+    current.uart.advance(current.instructions, 5.93)
+    terminal = QuadTerminal(online_interval=750)
+    terminal.service(current, True)
+    assert terminal.next_byte == current.instructions + 877
+    current.uart.take_interrupt()
+    assert current.uart.read(S0RBUF, 2) == ord('D')
+    current.instructions += 876
+    terminal.service(current, True)
+    assert terminal.received == 1
+    current.instructions += 1
+    terminal.service(current, True)
+    assert terminal.received == 2
 
 
 def test_online_interval_defaults_to_the_existing_general_interval():
@@ -61,10 +85,27 @@ def test_online_bytes_use_guest_uart_handler_without_callback_patches():
                                                         (4, True, True)])
 def test_online_delivery_requires_carrier_interrupts_and_free_uart(carrier, interrupts, pending):
     current = machine(carrier=carrier)
-    current.uart.pending = pending
+    current.uart.receive_available = not pending
     QuadTerminal().service(current, interrupts)
     assert not current.delivered
     assert not current.uc.writes
+
+
+def test_pending_tx_allows_independent_online_rx_but_blocks_command_open():
+    from courier_emu.uart import EbSerial, S0TBUF, S0RBUF, RECEIVE_VECTOR, TRANSMIT_VECTOR
+
+    current = machine()
+    current.uart = EbSerial(control=0x21)
+    current.uart.write(S0TBUF, 1, 0x81)
+    QuadTerminal().service(current, True)
+    assert current.uart.take_interrupt() == RECEIVE_VECTOR
+    assert current.uart.read(S0RBUF, 2) == ord('D')
+    assert not current.uc.writes
+    current.uc = Memory(0x91e6, 0)
+    QuadTerminal().service(current, True)
+    assert not current.uc.writes
+    assert bytes(current.serial_rx) == b'ATA'
+    assert current.uart.take_interrupt() == TRANSMIT_VECTOR
 
 
 def test_online_pacing_is_configurable_without_speeding_up_command_autobaud():
@@ -131,6 +172,41 @@ def test_online_stream_preserves_all_octets_under_slow_firmware_reads():
     assert current.uart.overruns == 0
     assert terminal.opened == 0
     assert not current.uc.writes
+
+
+@pytest.mark.parametrize('framing,expected', [(None, 3), ('stored', 3), ('8N1', 0),
+                                              ('7M1', 1), ('7O1', 2), ('7E1', 3)])
+def test_quad_attention_sets_only_active_framing(framing, expected):
+    current = machine(state=0x91e6, carrier=0)
+    current.timers = SimpleNamespace(write=lambda *args: None)
+    current.uc.bytes.update({0xa88a: 3, 0x8633: 3})
+    current.quad_terminal = QuadTerminal()
+    current._dte_framing_override = framing
+    CourierMachine._select_dte_framing(current, b'')
+    current._accept_dte_attention = lambda uc: CourierMachine._accept_dte_attention(current, uc)
+    current.quad_terminal.service(current, True)
+    assert current.uc.bytes[0xa88a] == expected
+    assert current.uc.bytes[0x8633] == 3
+    assert current._dte_attention_seen
+    assert any(a == 0xa88a for a, _ in current.uc.writes) == (framing not in (None, 'stored'))
+
+
+@pytest.mark.parametrize('framing,settings,ok', [
+    ('stored', b'PARITY=E  WORDLEN=7', '8d0acf4b8d0a'),
+    ('8N1', b'PARITY=N  WORDLEN=8', '0d0a4f4b0d0a'),
+])
+def test_quad_firmware_reports_framing_and_transmits_raw_result(framing, settings, ok):
+    capture = Path(__file__).resolve().parents[1] / 'artifacts/quad-identify-20260910'
+    flash, ram = capture / 'flash.bin', capture / 'ram.bin'
+    if not flash.is_file() or not ram.is_file():
+        pytest.skip('optional Quad image capture unavailable')
+    image = QuadImage.modem(flash.read_bytes(), ram.read_bytes())
+    guest = CourierMachine(image, quad_terminal=True, tick_ms=5, dte_framing=framing,
+                           serial_input=b'ATQ0V1\rATI4\r')
+    assert guest.run(8_000_000).error is None
+    raw = guest.serial[guest.quad_terminal.output_start:]
+    assert raw.startswith(bytes.fromhex(ok))
+    assert settings in bytes(b & 127 for b in raw)
 
 
 def test_command_autobaud_adapter_still_opens_at_attention_boundary():

@@ -11,7 +11,9 @@ and [role matrix](../artifacts/quad-x2-modes/README.md).
 at a shared 60-second media boundary. See [the new control](#asymmetric-x2-with-an-analog-client-2026-10-18).
 A **180-connected-second paced V.34 traffic soak now passes at 9600**.
 The default 31.2/33.6k V.34 control still develops receive corruption and a
-LAPM stall. Full-rate throughput and multi-minute x2 traffic remain unverified.
+LAPM stall. The [binary x2 soak](#higher-load-and-receiver-side-measurements)
+passes 130.5 seconds of overlapping receiver activity. Maximum sustained
+throughput remains unverified.
 The V.34 control reports 31200/33600; its
 [working evidence](../artifacts/quad-v34-lapm-online-handoff/README.md) remains valid.
 
@@ -738,3 +740,132 @@ for asymmetric server verification, and keep the existing digital pair for
 symmetric x2. This new result is a bounded short-data asymmetric server
 control, not binary interoperability, a throughput soak, or a verified Quad
 client implementation.
+
+## Binary x2 check with an analog client
+
+```sh
+PYTHONPATH=. .venv/bin/python tools/probe_quad_analog_pair.py \
+  --binary --check-x2-v34 --output /tmp/quad-binary
+```
+
+The analog client sends `00..ff`, the Quad sends `ff..00`, and each receiver's
+entire raw stream after `CONNECT` must equal its expected 256 bytes. The probe
+uses the Quad's [8N1 attention adapter](quad-at-terminal.md#selecting-the-terminal-format)
+and spaces online Quad bytes by 10,000 instructions in binary mode. Command
+pacing stays unchanged. Use `analog.log` (`serial_hex`) and `quad/results.json`
+(`terminal_hex`) for byte-level inspection, not the seven-bit terminal displays.
+
+In the 3,000-frame run, the analog and Quad `CONNECT` lines reported 52000
+and 33333 respectively. Both retained carrier, with zero Quad UART overruns,
+zero Quad PCM underruns and zero connected analog receive underruns. Final DSP
+rate words were reciprocal (`0e0b` Quad, `0b0e` analog), with the stock V.34
+receiver active. A separate stored-framing control delivered the same bytes
+but negotiated 21600 V.34/LAPM, correctly failing the x2 check. These two
+runs do not establish what caused fallback. This is a bounded binary check,
+not sustained throughput or a guarantee that every call negotiates x2.
+
+### Paced binary traffic
+
+```sh
+PYTHONPATH=. .venv/bin/python tools/probe_quad_analog_pair.py \
+  --binary-blocks 36 --check-x2-v34 --output /tmp/quad-x2-paced
+```
+
+The supplied 403 fixture restores **S39=0**, outside its AT parser's 1..29
+range. As in the [I-modem headroom investigation](imodem-x2-s39-headroom-20261027.md),
+the probe now requests the factory **S39=8** through the analog firmware's AT
+parser for paced runs with this image. It does not modify EEPROM or DSP code.
+`--analog-tx-level stored` reproduces the control. Other images, text markers
+and the single `--binary` sweep retain their stored levels by default.
+
+| 20 ms frames | 403 S39 | Analog → Quad | Quad → analog | Result |
+|---:|---|---:|---:|---|
+| 3,000 (twice) | stored | 779 / 5,120 | 5,120 / 5,120 | incomplete upstream |
+| 3,000 | 8 | 5,120 / 5,120 | 5,120 / 5,120 | exact, 17.48 s overlap |
+| 5,600 | stored | 3,147 / 18,432 | 17,935 / 18,432 | incomplete and corrupted |
+| 5,600 | 8 | 18,432 / 18,432 | 18,432 / 18,432 | exact, 67.36 s overlap |
+
+All five runs negotiated x2/LAPM (analog `52000`, Quad `33333`). The longer
+factory-level call retained carrier with zero UART overruns and zero connected
+PCM underruns. Quad DTE input spanned frames 1707–5107 and output 1706–5075;
+the largest gaps were 20 and 1,040 ms. The final reciprocal DSP reports were
+`0e0d`/`0d0e` (nominal 56000 PCM down, 31200 V.34 up). The Quad now retains
+the latest rate word even after its 256-entry startup log fills. The 112 s
+media budget includes startup, training and drain. These runs show improved
+data delivery, not that S39 explains every negotiation fallback.
+
+`--binary-blocks N` sends N deterministic, position-specific 512-byte blocks
+in each direction. At the default load, the analog 403 queues successive
+blocks at the worker's post-CONNECT guard interval. The Quad streams its bytes
+12,000 supervisor instructions apart, subject to UART backpressure. Both start
+only after their own complete `CONNECT` line. The probe selects 8N1 and a single-frame
+socket window, and scales default media and instruction budgets for the block
+count. Explicit `--line-frames` and instruction limits still take precedence.
+
+`summary.json` separates `x2_negotiated` from `x2_data_verified` and records
+per-direction exact byte checks. `quad_dte.to_quad` counts bytes offered to
+the Quad by its terminal (downstream source); `from_quad` counts bytes the
+Quad sends to its terminal (upstream sink). Their spans and overlap use the
+shared media clock, not wall time or the entire call. Gaps over five seconds
+between advances fail the check, as do non-overlapping multi-block transfers,
+truncation, missing bytes, overruns, connected underruns or loss of carrier.
+`--check-x2-v34` additionally verifies the final DSP rates and active receiver.
+Use `--trace-data-lanes` for a bounded `quad/data-lanes.json` capture suitable
+for `tools/inspect_quad_hdlc.py`. These are paced stability checks, not a
+measurement of maximum payload throughput.
+
+### Higher load and receiver-side measurements
+
+```sh
+# Two-minute stability control
+PYTHONPATH=. .venv/bin/python tools/probe_quad_analog_pair.py \
+  --binary-blocks 72 --check-x2-v34 --output /tmp/quad-soak
+
+# Faster simultaneous transfer
+PYTHONPATH=. .venv/bin/python tools/probe_quad_analog_pair.py \
+  --binary-blocks 100 --load-factor 10 --analog-online-baud 38400 \
+  --line-frames 3400 --check-x2-v34 --output /tmp/quad-load
+```
+
+The 72-block soak delivered **36,864 bytes each way**, with both receivers
+active over frames 1709–8233 (130.50 s). The longest gaps were 2.82 s down
+and 1.34 s up. Both this and the faster 100-block run retained carrier,
+with zero UART overruns and zero connected PCM underruns.
+
+`--load-factor N` groups N blocks per analog burst and divides the Quad's
+requested byte spacing by N. It changes neither the payload nor the line
+clock. The Quad won't deliver bytes faster than one configured UART frame.
+Its RX holding register can now accept data while a TX interrupt is pending;
+the two requests keep their original priority. During data mode, the board
+checks serial deadlines at the 64-instruction service instead of waiting for
+the 1,024-instruction timer poll. Timer and DSP clocks are unchanged.
+
+At 10× load in the same 3,400-frame call, the previous adapter delivered
+14,895 downstream bytes. With the UART changes it delivered all 51,200, but
+only 32,167 arrived upstream because the analog DTE still had 18,955 input
+bytes queued. A 4,800-frame control drained both directions at 9,600 baud.
+The probe now budgets for the terminal wire as well as burst spacing.
+
+`--analog-online-baud` changes the 403's external input pace, not its firmware
+settings. At higher rates the probe waits `--send-after-connect-delay-ms 1000`
+on the analog side before the first burst: its CONNECT came 40 media frames
+before the Quad's. An immediate unrestricted UART-speed burst lost carrier.
+The normal `run --online-dte-baud` option caps the requested rate at the
+active asynchronous EB UART divisor and retains command-mode timing.
+
+At 38,400 baud input, **51,200 bytes each way** arrived intact. Both receivers
+were active over the common 18.00 s window (frames 1735–2634), delivering
+**22,133 bps downstream and 21,539 bps upstream** within that window.
+`receiver_window` counts only the bytes received in those shared frame buckets,
+including both edge frames in the denominator. It excludes result codes,
+training and the non-overlapping tail. The totals for the entire transfer
+are checked separately. `max_gap_ms` covers each receiver's entire stream.
+These are application rates, distinct from the DSP's nominal 56000/31200.
+
+With the same command and `--load-factor 16`, **51,200 bytes each way**
+also passed. During frames 1735–2384 (13.00 s), 49,419 bytes arrived
+downstream and 35,011 upstream: **30,412 and 21,545 payload bps**. The rest
+arrived outside that window. This is the fastest verified downstream run,
+not a two-minute test at that rate. Factor 16 requests just 750 instructions
+per Quad byte; the adapter limits this to at least 877 at the observed
+`B0CMP=8040` (5200 clock cycles per ten-bit frame, 5.93 cycles/instruction).

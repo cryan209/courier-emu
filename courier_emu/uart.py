@@ -155,10 +155,22 @@ class EbSerial:
             return None
         return deadline
 
-    def _start_transmit(self, instructions: int) -> None:
+    @property
+    def async_bit_cycles(self) -> int:
         # Intel 270830-003 §§10.1.1.2, 10.2.1: asynchronous baud clock
-        # is CPU / (8 * (BxCMP + 1)); TI asserts at the start of stop.
-        bit_cycles = 8 * ((self.baud_compare & 0x7fff) + 1)
+        # is CPU / (8 * (BxCMP + 1)).
+        return 8 * ((self.baud_compare & 0x7fff) + 1)
+
+    @property
+    def async_frame_instructions(self) -> int:
+        """Minimum interval between completed bytes at the enabled mode-1 divisor."""
+        if not self.baud_compare & 0x8000 or self.control & 7 != 1:
+            return 0
+        return ceil(10 * self.async_bit_cycles / self._cycles_per_instruction)
+
+    def _start_transmit(self, instructions: int) -> None:
+        # TI asserts at the start of stop.
+        bit_cycles = self.async_bit_cycles
         self._tx_stop = instructions + ceil(9 * bit_cycles / self._cycles_per_instruction)
         self._tx_end = instructions + ceil(10 * bit_cycles / self._cycles_per_instruction)
 

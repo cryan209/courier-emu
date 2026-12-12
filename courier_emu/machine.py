@@ -518,6 +518,7 @@ class CourierMachine:
         serial_input_on_ring: bool = False,
         terminal_dtr: bool | None = None,
         dte_framing: str | None = None,
+        online_dte_baud: int | None = None,
         serial_input_after_connect: list[bytes] | None = None,
         serial_input_after_connect_delay_ms: int = 0,
         serial_input_schedule: list[tuple[int, bytes]] | None = None,
@@ -563,11 +564,11 @@ class CourierMachine:
         if dte_framing is not None and dte_framing not in DTE_FRAMINGS:
             raise ValueError("Invalid DTE framing")
         self._dte_framing_override = dte_framing
-        self._select_dte_framing(image.data)
-        self.hardware_map = courier_machine_map(image)
         self.quad_terminal = QuadTerminal() if quad_terminal else None
         if self.quad_terminal is not None:
             self.quad_terminal.validate(image)
+        self._select_dte_framing(image.data)
+        self.hardware_map = courier_machine_map(image)
         self.nvram = nvram
         self.ring = ring
         self.int1_after_ms = int1_after_ms
@@ -846,6 +847,9 @@ class CourierMachine:
         self._rom_rx_bit = 0
         #: The terminal's wire. Sampled by address, never by PC.
         self.dte_line = DteTransmitLine(DTE_BIT_INSTRUCTIONS)
+        if online_dte_baud is not None and not 1 <= online_dte_baud <= 115_200:
+            raise ValueError('online DTE baud must be 1..115200')
+        self.online_dte_baud = online_dte_baud
         self._dte_input_timing = DteInputTiming()
         self._rom_dte_opened = False
         self._online_attention_armed = False
@@ -999,8 +1003,14 @@ class CourierMachine:
         return any(vector)
 
     def _select_dte_framing(self, image_data: bytes) -> None:
-        address = locate_dte_framing(image_data)
         override = self._dte_framing_override
+        if self.quad_terminal is not None:
+            # Only the validated QF byte adapter substitutes for pin autobaud.
+            # Preserve historical parity unless the caller requests a format.
+            address = self.quad_terminal.FRAMING_ADDRESS
+            override = override or "stored"
+        else:
+            address = locate_dte_framing(image_data)
         if address is None and override not in (None, "stored"):
             raise ValueError("Cannot identify this firmware's active DTE framing; use stored framing")
         self._dte_framing_address = address
@@ -1118,6 +1128,15 @@ class CourierMachine:
             self.serial_trace.append("connect: scheduled held data")
         if self.console is not None:
             self.console.write(value & self._dte_data_mask(0xFF if self.online_mode else 0x7F))
+
+    def _terminal_bit_period(self) -> int:
+        """Pace online bytes no faster than either the external DTE or the EB UART."""
+        uart = self.uart
+        if (self.online_dte_baud and self.online_mode and uart is not None
+                and uart.baud_compare & 0x8000 and uart.control & 7 == 1):
+            return math.ceil(max(INSTRUCTIONS_PER_SECOND / self.online_dte_baud,
+                                 uart.async_bit_cycles / self.timers.timebase.cycles_per_instruction))
+        return DTE_BIT_INSTRUCTIONS
 
     def _dte_transmit_permitted(self) -> bool:
         """Let an in-flight character finish; CTS gates the next start bit.
@@ -2291,6 +2310,8 @@ class CourierMachine:
                     # harness opens and closes; it reports what the line is
                     # doing, so the paths that ask whether a character is
                     # arriving still get an answer.
+                    if self.online_dte_baud:
+                        self.dte_line.bit_instructions = self._terminal_bit_period()
                     self.dte_line.begin(self.serial_rx[0], self.instructions)
                     self.uart.holding = True
                     self._rx_started_at = self.instructions
@@ -2572,6 +2593,15 @@ class CourierMachine:
                 self.timers.tick(self.instructions)
                 interrupts_on = bool(_uc.reg_read(UC_X86_REG_FLAGS) & 0x0200)
                 service_after_tick(_uc, elapsed, interrupts_on)
+            elif (self.emulate_interrupts and self.quad_terminal is not None
+                  and self.online_mode and self.uart is not None
+                  and (self.uart.transmit_busy or self.uart.pending)):
+                # Online QF serial requests are asynchronous to the timer poll.
+                # Sample the UART on board services without advancing timers or
+                # DSP interrupts early. The outer loop still arbitrates IRQs.
+                self.uart.advance(self.instructions, self.timers.timebase.cycles_per_instruction)
+                if self.uart.pending and _uc.reg_read(UC_X86_REG_FLAGS) & 0x0200:
+                    _uc.emu_stop()
             elif self.emulate_interrupts and self._xf_frame_source():
                 # XF is an asynchronous device edge, not an 80186 timer tick.
                 # Latch it at the board service boundary while preserving the

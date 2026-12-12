@@ -93,6 +93,19 @@ def test_batch_launcher_reports_actual_dte_format(args, parity, width):
     assert f'PARITY={parity}  WORDLEN={width}' in report['serial_text']
 
 
+def test_binary_after_connect_preserves_octets_and_chunk_order():
+    from courier_emu.cli import _worker_command, build_parser
+    firmware('main211.xmf')
+    payload = bytes(range(256)).hex()
+    args = build_parser().parse_args(['run', str(ROOT / 'main211.xmf'),
+                                     '--send-after-connect', 'a',
+                                     '--send-after-connect-hex', payload,
+                                     '--send-after-connect', 'b'])
+    command = _worker_command(args)
+    assert [command[i + 1] for i, flag in enumerate(command)
+            if flag == '--serial-after-connect-hex'] == ['61', payload, '62']
+
+
 def test_stored_selection_does_not_write_firmware_setting():
     machine = CourierMachine(firmware('main211.xmf'), dte_framing='stored')
     uc = MagicMock()

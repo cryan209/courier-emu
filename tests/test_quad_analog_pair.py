@@ -1,6 +1,16 @@
 import pytest
 
-from tools.probe_quad_analog_pair import check_asymmetric
+from tools.probe_quad_analog_pair import (
+    BLOCK_SIZE, check_asymmetric, first_difference, online_bytes, parse_args, payloads, summarize,
+)
+
+
+def test_online_bytes_only_removes_parity_from_result_codes():
+    header = bytes(b | 0x80 for b in b"\r\nOK\r\n\r\nCONNECT 33333/ARQ/x2/LAPM\r\n")
+    payload = bytes(range(256)) + b"\r\nCONNECT 0\r\n\x00\xff"
+    assert online_bytes(header + payload) == payload
+    assert online_bytes(header[:-1]) == b""
+    assert online_bytes(b"DISCONNECT\r\n" + bytes(range(256))) == b""
 
 
 def reports():
@@ -14,6 +24,139 @@ def reports():
             "endpoint": {"pcm_rx_underruns": 0, "media_peer": {"frames": 3000}}, "host_serial": {"overruns": 0},
             "terminal": "CONNECT 33333/ARQ/x2/LAPM\r\nPAYLOAD"}
     return summary, analog, quad
+
+
+@pytest.mark.parametrize('extra', [['--binary-blocks', '0'], ['--binary-blocks', '121'],
+                                   ['--binary-blocks', '2', '--binary'],
+                                   ['--binary-blocks', '2', '--analog-send', 'A'],
+                                   ['--load-factor', '2'], ['--binary-blocks', '2', '--load-factor', '0'],
+                                   ['--binary-blocks', '2', '--load-factor', '21']])
+def test_invalid_block_requests_are_rejected(extra):
+    with pytest.raises(SystemExit):
+        parse_args(['--output', 'unused', *extra])
+
+
+@pytest.mark.parametrize('extra,level', [
+    ([], 'stored'), (['--binary'], 'stored'), (['--binary-blocks', '10'], '8'),
+    (['--binary-blocks', '10', '--analog-tx-level', 'stored'], 'stored'),
+    (['--binary-blocks', '10', '--analog', 'other.rom'], 'stored'),
+    (['--binary-blocks', '10', '--analog-tx-level', '12'], '12'),
+])
+def test_factory_level_default_is_scoped_to_paced_403_traffic(extra, level):
+    assert parse_args(['--output', 'unused', *extra]).analog_tx_level == level
+
+
+def test_block_plan_is_repeatable_distinct_and_extends_worker_budgets():
+    args = parse_args(['--output', 'unused', '--binary-blocks', '36'])
+    chunks, quad, interval = payloads(args)
+    assert payloads(args) == (chunks, quad, interval)
+    assert len(chunks) == 36 and all(len(chunk) == BLOCK_SIZE for chunk in chunks)
+    assert len(quad) == 36 * BLOCK_SIZE
+    assert len(set(chunks + [quad[i:i+BLOCK_SIZE] for i in range(0, len(quad), BLOCK_SIZE)])) == 72
+    assert args.line_frames * args.frame_ms == 112_000
+    assert args.quad_instructions > 400_000_000
+    assert args.analog_instructions > 450_000_000
+    limited = parse_args(['--output', 'unused', '--binary-blocks', '36', '--line-frames', '50',
+                          '--quad-instructions', '123'])
+    assert limited.line_frames == 50 and limited.quad_instructions == 123
+
+
+def test_higher_load_preserves_payload_and_short_last_burst():
+    options = ['--output', 'unused', '--binary-blocks', '65']
+    paced, quad, interval = payloads(parse_args(options))
+    args = parse_args([*options, '--load-factor', '6'])
+    bursts, accelerated, short_interval = payloads(args)
+    assert len(bursts) == 11 and len(bursts[-1]) == 5 * BLOCK_SIZE
+    assert b''.join(bursts) == b''.join(paced) and accelerated == quad
+    assert short_interval == interval // 6
+    assert args.line_frames == 3950  # 39 seconds for 33,280 bytes over the 9600-baud DTE
+    faster = parse_args([*options, '--load-factor', '6', '--analog-online-baud', '38400'])
+    assert faster.line_frames == 3100
+
+
+def block_reports():
+    args = parse_args(['--output', 'unused', '--binary-blocks', '2'])
+    chunks, downstream, _ = payloads(args)
+    upstream = b''.join(chunks)
+    _, analog, quad = reports()
+    header = b'\r\nCONNECT 33333/ARQ/x2/LAPM\r\n'
+    analog.update(serial_hex=(header + downstream).hex(), serial_input_remaining=0,
+                  serial_frame_progress=[[f, len(header) + n] for f, n in
+                                         [(90, 0), (110, 128), (150, 256), (210, 768), (280, 1024)]])
+    quad.update(terminal_hex=(header + upstream).hex(), terminal=header.decode('ascii') +
+                bytes(b & 127 for b in upstream).decode('ascii'), active_framing=0, input_remaining=0,
+                payload_progress=[{'frame': f, 'sent': tx, 'terminal_bytes': len(header) + rx}
+                                  for f, tx, rx in [(100, 0, 0), (101, 1, 0), (106, 10, 1),
+                                                    (180, 512, 512), (260, 1024, 1024), (300, 1024, 1024)]])
+    return args, analog, quad, upstream, downstream
+
+
+def test_first_difference_reports_high_bit_corruption_and_incomplete_or_extra_tails():
+    assert first_difference(b'abc', b'abc') is None
+    assert first_difference(b'abc', b'a\xe2c') == 1
+    assert first_difference(b'abc', b'ab') == 2
+    assert first_difference(b'abc', b'abcd') == 3
+
+
+def test_paced_activity_excludes_connect_header_and_idle_tail():
+    summary = summarize(*block_reports())
+    assert summary['x2_negotiated'] and summary['x2_data_verified']
+    assert summary['quad_dte']['to_quad']['span_ms'] == (260 - 101) * 20
+    assert summary['quad_dte']['from_quad']['span_ms'] == (260 - 106) * 20
+    assert summary['quad_dte']['from_quad']['max_gap_ms'] == 1600
+    assert summary['quad_dte']['overlap_ms'] == (260 - 106) * 20
+    assert summary['received_bytes'] == {'analog': 1024, 'quad': 1024}
+    assert summary['analog_terminal'].endswith('LAPM\r\n')
+    window = summary['receiver_window']
+    # Count only deliveries in shared buckets 110..260 (both edges inclusive).
+    assert window['duration_ms'] == 151 * 20
+    assert window['downstream']['bytes'] == 768  # exclude downstream drain at 280
+    assert window['upstream']['bytes'] == 1023  # exclude early byte at 106
+    assert window['downstream']['payload_bps'] == round(768 * 8000 / 3020)
+
+
+@pytest.mark.parametrize('fault', ['no_samples', 'late', 'incomplete', 'stall'])
+def test_sender_progress_cannot_substitute_for_receiving_terminal(fault):
+    args, analog, quad, upstream, downstream = block_reports()
+    samples = analog['serial_frame_progress']
+    if fault == 'no_samples':
+        samples.clear()
+    elif fault == 'late':
+        for row in samples:
+            row[0] += 200
+    elif fault == 'stall':
+        samples[-1][0] += 300
+    else:
+        samples.pop()
+    result = summarize(args, analog, quad, upstream, downstream)
+    assert all(result['payload_checks'].values())
+    assert not result['x2_data_verified']
+    assert 'receiver' in result['verification_failure']
+
+
+@pytest.mark.parametrize('fault', ['stall', 'bit', 'missing', 'undrained', 'parity', 'overrun', 'truncated'])
+def test_negotiation_is_distinct_from_sustained_binary_success(fault):
+    args, analog, quad, upstream, downstream = block_reports()
+    if fault == 'stall':
+        quad['payload_progress'][-2]['frame'] = 440
+        quad['payload_progress'][-1]['frame'] = 500
+    elif fault == 'bit':
+        raw = bytearray.fromhex(analog['serial_hex'])
+        raw[-1] ^= 128
+        analog['serial_hex'] = raw.hex()
+    elif fault == 'missing':
+        quad['payload_progress'] = []
+    elif fault == 'undrained':
+        analog['serial_input_remaining'] = 1
+    elif fault == 'parity':
+        quad['active_framing'] = 3
+    elif fault == 'overrun':
+        analog['serial_uart'] = {'transmit_overruns': 1}
+    else:
+        quad['serial_truncated'] = True
+    result = summarize(args, analog, quad, upstream, downstream)
+    assert result['x2_negotiated'] and not result['x2_data_verified']
+    assert result['verification_failure']
 
 
 def test_asymmetric_rates_need_not_be_equal():

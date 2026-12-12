@@ -225,6 +225,10 @@ def _worker_command(args: argparse.Namespace) -> list[str]:
     ]
     if getattr(args, 'serial_output', None):
         command.extend(('--serial-output', str(args.serial_output)))
+    if getattr(args, 'online_dte_baud', None) is not None:
+        command.extend(('--online-dte-baud', str(args.online_dte_baud)))
+    if getattr(args, 'serial_frame_progress', False):
+        command.append('--serial-frame-progress')
     if args.power_on:
         command.append('--power-on')
     if args.firmware_mode:
@@ -1536,6 +1540,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="COMMAND",
         help="send an AT command after boot (a carriage return is appended)",
     )
+    run.add_argument('--online-dte-baud', type=int,
+                     help='pace online terminal input at this baud, capped by the active EB UART divisor; '
+                          'default: retain 9600 baud command timing')
+    run.add_argument('--serial-frame-progress', action='store_true',
+                     help='record cumulative DTE output counts by frame with --line-link and --line-frames')
     run.add_argument(
         '--serial-output', type=Path, metavar='PATH',
         help='stream all raw DTE output bytes to a file, independently of the bounded JSON report',
@@ -1559,6 +1568,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument('--send-after-connect-delay-ms', type=int, default=0,
                      help='external terminal delay before the first data chunk (default 0)')
+    run.add_argument(
+        "--send-after-connect-hex", dest="send_after_connect", action="append", default=[],
+        type=lambda value: bytes.fromhex(value).decode("latin-1"), metavar="HEX",
+        help="send binary data after CONNECT, in order with --send-after-connect",
+    )
     run.add_argument(
         "--send-after-connect",
         action="append",

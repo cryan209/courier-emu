@@ -44,9 +44,11 @@ def inspect_directional_link(analog, quad):
               if e['direction'] == 'dsp-to-cpu' and e['command'] == 0x6A]
     client = [e for e in analog['dsp_bridge']['dsp_mailbox_log']
               if e.get('tag') == '006a' and len(e.get('words', [])) == 2]
-    if not server or not client:
+    # Older captures only had the first 256 mailbox exchanges. Never let
+    # those override a later DSP report (or a cleared latch after reset).
+    server_word = quad['endpoint'].get('last_rate_word', server[-1]['argument'] if server else None)
+    if server_word is None or not client:
         raise AssertionError('both original DSP directional rate reports are required')
-    server_word = server[-1]['argument']
     client_word = int(client[-1]['words'][1], 16)
     upstream_index, downstream_index = server_word & 31, (server_word >> 8) & 31
     if not 1 <= upstream_index <= 14:

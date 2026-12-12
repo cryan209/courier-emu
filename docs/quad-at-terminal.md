@@ -66,6 +66,25 @@ Results: `artifacts/quad-at-20260910/results.json`. Regression:
 The regression checks the full fresh-boot transcript, ISR and dispatch counts,
 queue drainage, return to idle, and rejection of an unknown firmware layout.
 
+## Selecting the terminal format
+
+The QF byte adapter keeps the stored framing by default. For an eight-bit
+terminal, supply `dte_framing="8N1"` to `CourierMachine` with `quad_terminal=True`,
+or use `--dte-framing 8N1` in `probe_quad_at.py` or `probe_quad_call.py`:
+
+```sh
+PYTHONPATH=. .venv/bin/python tools/probe_quad_at.py --dte-framing 8N1 \
+  --command ATQ0V1 --command ATI4 --output /tmp/quad-8n1.json
+```
+
+On QF060003, `ATI4` reports `PARITY=N  WORDLEN=8` and raw `OK` is
+`0d 0a 4f 4b 0d 0a`. With `stored` the same boot gives `PARITY=E  WORDLEN=7`
+and `8d 0a cf 4b 8d 0a`. The adapter supplies the active format at `a88a`
+at command opening, where QF's pin-autobaud code would publish it (`e571b`,
+`e58d5`). It does not change the stored profile (`8633`), rewrite online
+bytes or replace the firmware parity routine. `7M1`, `7O1` and `7E1` are
+also selectable.
+
 ## Exact adapter boundary and remaining work
 
 The ordinary byte harness did not exercise QF's raw-pin autobaud sequence.

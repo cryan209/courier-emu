@@ -60,6 +60,23 @@ def test_handshake_drain_survives_debug_ring_rollover():
         assert endpoint.replies_posted == 1
 
 
+def test_rate_report_survives_full_startup_trace_and_clears_on_reset():
+    with NativeC5x.from_program(0x8000, program(0x0c40, 0x5e, 0x0c41, 0x5f,
+                                               0x0c42, 0x57)) as core:
+        core.configure_host_mailbox()
+        endpoint = QuadC50Endpoint(core=core, _in_reset=False, exchanges=[{} for _ in range(256)])
+        core.set_data(0x40, 0x6a)
+        core.set_data(0x41, 0x0e0b)
+        core.set_data(0x42, 2)
+        core.set_pc(0x8000)
+        core.step(3)
+        endpoint._drain_pulls()
+        assert endpoint.status()['last_rate_word'] == 0x0e0b
+        assert len(endpoint.exchanges) == 256
+        endpoint._strobe(0xff)
+        assert endpoint.last_rate_word is None
+
+
 def test_native_mailbox_reset_releases_reply_slot_without_inventing_overlay():
     # QF resets PA7 during a command-1 reinitialization, after boot handoff.
     # A reset must leave the reply holding register free, or 86db never

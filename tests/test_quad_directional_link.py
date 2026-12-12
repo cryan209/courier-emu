@@ -25,6 +25,14 @@ def test_saved_call_has_reciprocal_pcm_and_v34_rates_despite_connect_labels():
     assert result['downstream'] == dict(modulation='x2 PCM', nominal_bps=53333, rate_index=12)
 
 
+@pytest.mark.parametrize('latest', [None, 0x0c0a])
+def test_stale_initial_rates_cannot_mask_reset_or_later_disagreement(latest):
+    analog, quad = capture()
+    quad['endpoint']['last_rate_word'] = latest
+    with pytest.raises(AssertionError):
+        inspect_directional_link(analog, quad)
+
+
 @pytest.mark.parametrize('index,bps', [(1, 33333), (2, 37333), (3, 41333),
                                       (11, 52000), (12, 53333), (15, 57333)])
 def test_sparse_pcm_ladder_is_not_the_v34_rate_ladder(index, bps):

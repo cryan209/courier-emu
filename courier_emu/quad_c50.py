@@ -211,6 +211,7 @@ class QuadC50Endpoint:
     replies_posted: int = 0
     replies_acked: int = 0
     exchanges: list[dict[str, object]] = field(default_factory=list)
+    last_rate_word: int | None = None
     trace_data_lanes: bool = False
     data_lane_events: list[dict[str, int | str]] = field(default_factory=list)
     data_lane_limit: int = 4096
@@ -380,6 +381,7 @@ class QuadC50Endpoint:
             self.irq_pending = False
             self._cpu_status = 0
             self._reply.clear()
+            self.last_rate_word = None
             self.runtime_active = False
             self._runtime_waiting = False
             self._overlay_ready = False
@@ -581,10 +583,14 @@ class QuadC50Endpoint:
                     self.receive_g711(incoming)
 
     def _drain_pulls(self) -> None:
+        total = self.core.io_event_total()
+        # Most runtime slices do no host I/O. Avoid a second native call and
+        # allocating a scratch buffer unless the event cursor actually moved.
+        if total == self._event_cursor:
+            return
         library = self.core.library
         handle = self.core.handle
         count = int(library.courier_c5x_get_io_event_count(handle))
-        total = self.core.io_event_total()
         if total < self._event_cursor:
             # A native reset restarts the sequence, unlike ring eviction.
             self._event_cursor = 0
@@ -609,6 +615,9 @@ class QuadC50Endpoint:
                 elif value == 2:
                     self.replies_posted += 1
                     self._cpu_status |= 2
+                    # A rate renegotiation can follow the bounded startup trace.
+                    if self._reply.get(0x5E) == 0x6A:
+                        self.last_rate_word = self._reply.get(0x5F)
                     if len(self.exchanges) < 256:
                         self.exchanges.append({"direction": "dsp-to-cpu", "steps": self.steps,
                             "command": self._reply.get(0x5E, 0), "argument": self._reply.get(0x5F, 0)})
@@ -656,5 +665,6 @@ class QuadC50Endpoint:
             "media_peer": self.media_peer.status() if self.media_peer is not None else None,
             "service_slice_cycles": self.service_slice_cycles,
             "pcm_rx_underruns": self.core.g711_rx_underruns() if self._pcm_active else 0,
+            "last_rate_word": self.last_rate_word,
             "exchanges": list(self.exchanges),
         }
