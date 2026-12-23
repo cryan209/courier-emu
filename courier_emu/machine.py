@@ -17,7 +17,7 @@ from .bridge import (
     LINE_SERVICE_MIN_SAMPLES, CourierDspBridge,
 )
 from .codec import CodecBringUp
-from .console import SerialConsole
+from .console import SerialConsole, SignalConsole
 from .daa import INSTRUCTIONS_PER_MS, CourierDaa, RingSource
 from .flash import FLASH_SIZE, SERVICE_ERASE, SERVICE_WRITE, ParameterFlash
 from .exchange import LineExchange
@@ -947,7 +947,11 @@ class CourierMachine:
             locate_rom_serial(image.data, self._serial_callbacks)
             if self.uart is not None else None
         )
-        self.terminal_dtr = terminal_dtr
+        self.terminal_dtr = (bool(console.control & 1)
+                             if isinstance(console, SignalConsole) else terminal_dtr)
+        if isinstance(console, SignalConsole) and self.uart is not None:
+            self.uart.terminal_rts = bool(console.control & 2)
+            self.uart.clear_to_send = self.uart.terminal_rts
         self._terminal_connected = (bool(serial_input or serial_input_after_connect
                                          or serial_input_schedule)
                                     or console is not None)
@@ -2672,6 +2676,44 @@ class CourierMachine:
                     # from delivering.
                     typed = self.console.poll(
                         CONSOLE_INPUT_FIFO - len(self.serial_rx))
+                    if isinstance(self.console, SignalConsole):
+                        # Separate DTE electrical levels from its byte stream.
+                        # RTS drives the EB UART's CTS *input*, never the
+                        # modem's own output to the terminal.
+                        self.terminal_dtr = bool(self.console.control & 1)
+                        if self.uart is not None:
+                            self.uart.terminal_rts = bool(self.console.control & 2)
+                            self.uart.clear_to_send = self.uart.terminal_rts
+                        framing = bytes(self.console.configuration[:3])
+                        if framing in (b'\x08\x00\x01', b'\x07\x03\x01',
+                                       b'\x07\x01\x01', b'\x07\x05\x01'):
+                            self.dte_framing = {b'\x08\x00\x01': '8N1',
+                                                b'\x07\x03\x01': '7E1',
+                                                b'\x07\x01\x01': '7O1',
+                                                b'\x07\x05\x01': '7M1'}[framing]
+                        if 0 < self.console.baud <= 115200:
+                            self.online_dte_baud = self.console.baud
+                        if fixed_refresh[0] is not None:
+                            fixed_refresh[0]()
+                        latch = self.panel.latches.get(0x14)
+                        status = 0
+                        if latch is not None:
+                            # Measured active-low CD and CS lamp/output bits.
+                            status |= 0x80 if not latch & 0x01 else 0
+                            status |= 0x10 if not latch & 0x02 else 0
+                            # DSR is inferred from the companion handshake
+                            # latch: the 2.1.1 5dda0 routine clears it in
+                            # idle (&S0 ready) and pairs it with active-low MR.
+                            status |= 0x20 if not latch & 0x08 else 0
+                        bridge = self.dsp_bridge
+                        ring = ((self.ring is not None and self.ring.present(self.instructions))
+                                or (bridge is not None and bridge.line is not None
+                                    and bridge.line.peer_ringing)
+                                or (bridge is not None and bridge.exchange is not None
+                                    and bridge.exchange.ringing))
+                        if ring:
+                            status |= 0x40
+                        self.console.show_status(status)
                     if typed:
                         self.serial_rx.extend(typed)
                         # Input that lands mid-cooldown would otherwise wait

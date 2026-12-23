@@ -136,6 +136,7 @@ class EbSerial:
     # model drives those two lines the chain is reached by the right bit for
     # the wrong reason. On the part, reading the register does not clear CTS.
     clear_to_send: bool = False
+    terminal_rts: bool | None = None
     timed_transmit: bool = False
     transmit_overruns: int = 0
     _now: int = 0
@@ -307,7 +308,7 @@ class EbSerial:
         self.receive_unread = True
         self.receive_ready = True
         # Stand-in for the DTE's RTS; see the field's comment.
-        self.clear_to_send = True
+        self.clear_to_send = True if self.terminal_rts is None else self.terminal_rts
         self.received += 1
         self._request(RECEIVE_VECTOR)
 

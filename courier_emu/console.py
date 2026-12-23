@@ -139,3 +139,88 @@ class SerialConsole:
             "pending": len(self._pending),
             "closed": self.closed,
         }
+
+
+# Local serial socket wire format: fixed pairs of octets (tag, value).
+# 0 carries a literal byte, 1 is DTE control (DTR=1, RTS=2, BREAK=0x40)
+# or DCE status (CTS=0x10, DSR=0x20, RI=0x40, DCD=0x80), 2..8 are
+# guest line settings (data bits, parity, stop bits, baud little-endian).
+# No byte value is reserved or escaped, and no result code is synthesized.
+class SignalConsole(SerialConsole):
+    """Framed bidirectional serial cable over an inherited stream socket."""
+
+    def __init__(self, fd: int, **kwargs):
+        super().__init__(fd, **kwargs)
+        self.control = 0
+        self.status = None
+        self.configuration = bytearray(7)
+        self._wire_in = bytearray()
+        self._control_changes = 0
+
+    @property
+    def baud(self) -> int:
+        return int.from_bytes(self.configuration[3:], 'little')
+
+    def poll(self, limit: int = 4096) -> bytes:
+        self._drain()
+        if not self.closed and len(self._wire_in) < MAX_PENDING_OUTPUT:
+            try:
+                data = os.read(self.fd, min(8192, MAX_PENDING_OUTPUT-len(self._wire_in)))
+                if not data:
+                    self.closed = True
+                self._wire_in.extend(data)
+            except BlockingIOError:
+                pass
+            except OSError as exc:
+                if exc.errno not in (errno.EIO, errno.EBADF, errno.ECONNRESET):
+                    raise
+                self.closed = True
+        out = bytearray()
+        used = 0
+        while used + 2 <= len(self._wire_in):
+            tag, value = self._wire_in[used:used+2]
+            if tag == 0:
+                if len(out) >= max(0, limit):
+                    break
+                out.append(value)
+            elif tag == 1:
+                # Do not reorder a control transition ahead of accepted data,
+                # or collapse several guest edges in the same machine poll.
+                if out:
+                    break
+                self.control = value
+                self._control_changes += 1
+                used += 2
+                break
+            elif 2 <= tag <= 8:
+                self.configuration[tag-2] = value
+            else:
+                self.closed = True  # never interpret a malformed tag as data
+                break
+            used += 2
+        del self._wire_in[:used]
+        self.received += len(out)
+        return bytes(out)
+
+    def _record(self, tag: int, value: int) -> None:
+        if len(self._pending) + 2 > MAX_PENDING_OUTPUT:
+            # A dropped control transition would make the virtual cable lie.
+            # Close on backpressure instead of silently losing its framing.
+            self.closed = True
+            self.dropped += 2
+            return
+        self._pending.extend((tag, value & 0xff))
+        self._drain()
+
+    def write(self, value: int) -> None:
+        self._record(0, value)
+
+    def show_status(self, status: int) -> None:
+        if status != self.status:
+            self.status = status
+            self._record(1, status)
+
+    def summary(self):
+        return dict(super().summary(), control=self.control,
+                    status=self.status, control_changes=self._control_changes,
+                    configuration=list(self.configuration), baud=self.baud)

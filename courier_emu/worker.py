@@ -9,7 +9,7 @@ import signal
 import sys
 
 from .codec import DAA_REVISION, CodecBringUp, SiliconDaa, nearest_sample_rate
-from .console import SerialConsole
+from .console import SerialConsole, SignalConsole
 from .daa import CourierDaa, DAA_LINE_STATES, RingSource
 from .flash import ParameterFlash
 from .images import load_image
@@ -204,6 +204,7 @@ def main() -> int:
         type=int,
         help="inherited descriptor carrying live terminal bytes both ways",
     )
+    parser.add_argument("--serial-signals", action="store_true")
     parser.add_argument(
         "--lamps-fd",
         type=int,
@@ -214,7 +215,7 @@ def main() -> int:
         parser.error('--serial-frame-progress requires --line-link and positive --line-frames')
 
     console = (
-        SerialConsole(args.serial_fd, lamps_fd=args.lamps_fd)
+        (SignalConsole if args.serial_signals else SerialConsole)(args.serial_fd, lamps_fd=args.lamps_fd)
         if args.serial_fd is not None else None
     )
 

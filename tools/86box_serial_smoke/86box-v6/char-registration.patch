@@ -1,0 +1,22 @@
+diff --git a/src/char/CMakeLists.txt b/src/char/CMakeLists.txt
+index fde0d3b..f7f9b58 100644
+--- a/src/char/CMakeLists.txt
++++ b/src/char/CMakeLists.txt
+@@ -36,0 +37 @@ if(NOT WIN32)
++    target_sources(char PRIVATE char_courier.c)
+diff --git a/src/char/char.c b/src/char/char.c
+index 5700e9e..ab56cbb 100644
+--- a/src/char/char.c
++++ b/src/char/char.c
+@@ -73,0 +74,3 @@ static const struct {
++#ifndef _WIN32
++    { &char_courier_com_device },
++#endif
+diff --git a/src/include/86box/char.h b/src/include/86box/char.h
+index ac1b9ce..6984c80 100644
+--- a/src/include/86box/char.h
++++ b/src/include/86box/char.h
+@@ -154,0 +155,3 @@ extern const device_t char_pipe_com_device;
++#ifndef _WIN32
++extern const device_t char_courier_com_device;
++#endif

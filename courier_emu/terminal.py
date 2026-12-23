@@ -47,15 +47,32 @@ def _pty_channel() -> tuple[int, int, str]:
 def run_console(
     args: argparse.Namespace, command: list[str], environment: dict[str, str]
 ) -> int:
-    if args.console and args.serial_pty:
-        raise ValueError("use --console or --serial-pty, not both")
+    socket_path = getattr(args, "serial_socket", None)
+    if sum(bool(x) for x in (args.console, args.serial_pty, socket_path)) > 1:
+        raise ValueError("use only one of --console, --serial-pty, --serial-socket")
+    listener = peer = None
 
     keep_open: int | None = None
     lamps_read: int | None = None
     lamps_write: int | None = getattr(args, "lamps_fd", None)
     if lamps_write is not None and not args.console:
         raise ValueError("--lamps-fd requires --console")
-    if args.serial_pty:
+    if socket_path:
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        previous_umask = os.umask(0o177)
+        try:
+            listener.bind(socket_path)
+        finally:
+            os.umask(previous_umask)
+        listener.listen(1)
+        print(f"serial signal socket on {socket_path}", file=sys.stderr, flush=True)
+        try:
+            peer, _ = listener.accept()
+        finally:
+            listener.close()
+            os.unlink(socket_path)
+        worker_end, terminal, device = peer.fileno(), None, socket_path
+    elif args.serial_pty:
         worker_end, keep_open, device = _pty_channel()
         terminal: socket.socket | None = None
     else:
@@ -68,6 +85,8 @@ def run_console(
 
     extra = ["--serial-fd", str(worker_end)]
     passed = [worker_end]
+    if socket_path:
+        extra += ["--serial-signals"]
     if lamps_write is not None:
         extra += ["--lamps-fd", str(lamps_write)]
         passed.append(lamps_write)
@@ -83,7 +102,9 @@ def run_console(
     )
     # The worker owns its end now; holding a second copy open here would keep
     # the channel from ever reporting that the far side has gone.
-    if args.serial_pty:
+    if socket_path:
+        peer.close()
+    elif args.serial_pty:
         os.close(worker_end)
     else:
         right.close()
@@ -92,7 +113,10 @@ def run_console(
 
     captured: tuple[str, str] | None = None
     try:
-        if args.serial_pty:
+        if socket_path:
+            _forward_termination(process)
+            captured = process.communicate()
+        elif args.serial_pty:
             print(f"serial console on {device}", file=sys.stderr)
             print(f"attach with: screen {device}", file=sys.stderr)
             print("stop with: Ctrl-C here", file=sys.stderr, flush=True)
@@ -122,7 +146,7 @@ def run_console(
     return _finish(
         process,
         summary=args.summary,
-        stream=sys.stdout if args.serial_pty else sys.stderr,
+        stream=sys.stdout if args.serial_pty or socket_path else sys.stderr,
         captured=captured,
     )
 

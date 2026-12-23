@@ -137,7 +137,7 @@ def instruction_limit(args: argparse.Namespace) -> int:
     """Resolve --instructions, which defaults by how the run is driven."""
     if args.instructions is not None:
         return args.instructions
-    if getattr(args, "console", False) or getattr(args, "serial_pty", False):
+    if getattr(args, "console", False) or getattr(args, "serial_pty", False) or getattr(args, "serial_socket", None):
         return CONSOLE_INSTRUCTIONS
     return DEFAULT_RUN_INSTRUCTIONS
 
@@ -444,7 +444,7 @@ def _worker_environment(args: argparse.Namespace) -> dict[str, str]:
 def _run_isolated(args: argparse.Namespace) -> int:
     command = _worker_command(args)
     environment = _worker_environment(args)
-    if args.console or args.serial_pty:
+    if args.console or args.serial_pty or getattr(args, "serial_socket", None):
         return run_console(args, command, environment)
     process = subprocess.run(command, text=True, capture_output=True, env=environment)
     if process.returncode != 0:
@@ -1115,6 +1115,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="terminal format completed by the byte attention adapter (default: 8N1 "
              "on recognized firmware, otherwise stored); stored leaves the firmware's setting untouched",
     )
+    run.add_argument("--serial-socket", help="local Unix socket serial cable with modem-control signals")
     run.add_argument(
         "--serial-pty",
         action="store_true",
