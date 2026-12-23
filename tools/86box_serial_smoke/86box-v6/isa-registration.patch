@@ -1,0 +1,93 @@
+diff --git a/src/86box.c b/src/86box.c
+index 4f5da88..3146f1d 100644
+--- a/src/86box.c
++++ b/src/86box.c
+@@ -1768,6 +1768,7 @@ pc_reset_hard_init(void)
+     /* Reset and reconfigure the serial ports. */
+     /* note: SLIP COM side has to be initialized before the network side */
+     serial_standalone_init();
++    courier_isa_init();
+     serial_devices_init();
+ 
+     /* Reset and reconfigure the Network Card layer. */
+diff --git a/src/config.c b/src/config.c
+index f5a3f8e..7ad5f7a 100644
+--- a/src/config.c
++++ b/src/config.c
+@@ -1126,6 +1126,10 @@ load_ports(void)
+         ini_section_delete_var(cat, "jumpered_internal_ecp_dma");
+     }
+ 
++    courier_isa_model = ini_section_get_int(cat, "courier_isa", 0);
++    if (courier_isa_model != 9 && courier_isa_model != 257)
++        courier_isa_model = 0;
++
+     for (int c = 0; c < (SERIAL_MAX - 1); c++) {
+         sprintf(temp, "serial%d_enabled", c + 1);
+         com_ports[c].enabled = !!ini_section_get_int(cat, temp, (c >= 2) ? 0 : 1);
+@@ -3476,6 +3480,11 @@ save_ports(void)
+     } else
+         ini_section_set_int(cat, "jumpered_internal_ecp_dma", jumpered_internal_ecp_dma);
+ 
++    if (courier_isa_model)
++        ini_section_set_int(cat, "courier_isa", courier_isa_model);
++    else
++        ini_section_delete_var(cat, "courier_isa");
++
+     for (int c = 0; c < (SERIAL_MAX - 1); c++) {
+         sprintf(temp, "serial%d_enabled", c + 1);
+         if (((c < 2) && com_ports[c].enabled) || ((c >= 2) && !com_ports[c].enabled))
+diff --git a/src/device/CMakeLists.txt b/src/device/CMakeLists.txt
+index 2da92a2..b4dcb28 100644
+--- a/src/device/CMakeLists.txt
++++ b/src/device/CMakeLists.txt
+@@ -58,6 +58,7 @@ add_library(dev OBJECT
+     postcard.c
+     radisys_config.c
+     serial.c
++    courier_isa.c
+     smbus_ali7101.c
+     smbus_piix4.c
+     smbus_sis5595.c
+diff --git a/src/device/serial.c b/src/device/serial.c
+index 0bbb49c..2ba33c0 100644
+--- a/src/device/serial.c
++++ b/src/device/serial.c
+@@ -822,6 +822,23 @@ serial_setup(serial_t *dev, uint16_t addr, uint8_t irq)
+     dev->irq = irq;
+ }
+ 
++/* Remapping a PnP UART must release its previously asserted PIC line. */
++void
++serial_pnp_set_resources(serial_t *dev, uint16_t addr, uint8_t irq)
++{
++    if (!dev)
++        return;
++    if (dev->base_address == addr && dev->irq == irq)
++        return;
++    serial_do_irq(dev, 0);
++    serial_remove(dev);
++    dev->irq = 0xff;
++    if (addr && irq < 16) {
++        serial_setup(dev, addr, irq);
++        serial_update_ints(dev);
++    }
++}
++
+ void
+ serial_irq(serial_t *dev, const uint8_t irq)
+ {
+diff --git a/src/include/86box/serial.h b/src/include/86box/serial.h
+index dda951b..0867fb4 100644
+--- a/src/include/86box/serial.h
++++ b/src/include/86box/serial.h
+@@ -122,6 +122,9 @@ typedef struct serial_port_s {
+ } serial_port_t;
+ 
+ extern serial_port_t com_ports[SERIAL_MAX];
++extern int courier_isa_model;
++extern void courier_isa_init(void);
++extern void serial_pnp_set_resources(serial_t *dev, uint16_t addr, uint8_t irq);
+ 
+ extern serial_t *serial_attach_ex(int port,
+                                   void (*rcr_callback)(struct serial_s *serial, void *priv),

@@ -236,3 +236,56 @@ Windows displayed its native Connection Established dialog. After a
 normal guest shutdown, the PPP peer received LCP termination and closed
 LCP and IPCP with zero frame checksum errors; the isolated VM was then
 powered off safely. The original VM and disk were untouched.
+
+## Signal-aware external plug-and-play and internal ISA card
+
+The previous named-pipe test was data-only. The local Unix-domain
+`--serial-socket` transport now carries DTR, RTS, baud/framing and actual
+modem status, along with tagged data bytes. The original 302 ROM, board
+strap 7 (capability 0x22), emits the native 61-byte serial PnP response
+`(\x01$USR0100\\00000000\\MODEM\\PNPC107\\Courier V.Everything EXT0F)` when
+DTR/RTS are sequenced by a real 86Box guest UART at 1200 7N1. The checksum
+matches 0x0F, with no AT command received. This proves electrical PnP
+through the virtual serial link, not yet Windows automatic INF matching.
+
+For the internal card use the separate ISA resource model in
+`tools/86box_serial_smoke/86box-v6/`. The original 3Com MDMIDSDL.INF
+specifies both *USR0009 and *USR0101 for Courier V.Everything INT PnP
+(V.90&x2), with *PNP0500 as a possible duplicate. We reconstruct the
+standard COM resource alternatives around the original internal board's
+TL16PNP550A 16550 interface; this is NOT a byte-for-byte EEPROM dump.
+The 86Box native PnP bus enumerates an initially inactive logical card,
+assigns address and IRQ, and maps its dedicated slot-8 16550 without
+replacing an existing mainboard serial port. The original CourierEmu
+firmware handles data and AT responses through the new signal bridge.
+
+Windows 95 OSR2.5 on an isolated 16-MiB clone displayed New Hardware Found
+“USRobotics Courier INT PnP”, then chose the original driver from the
+copied, unmodified 1999 vendor INF and displayed “Courier V.Everything
+INT PnP (V.90&x2)”, without a manual model selection. Windows requested
+reboot to finish installing the device. This is actual ISA enumeration
+and automatic INF matching distinct from serial PnP. Driver operation,
+resource activation, dialing and data transfer of the internal adapter
+are separate acceptance tests. The original w95low VM was unchanged.
+
+The initial `PNP0500` compatible descriptor (an INF PosDup value, not
+an established modem compatible ID) left Windows classifying the card
+under Ports. The clone also retained a nonexistent legacy COM2/IRQ3,
+which caused Code 12. Removing that stale device and selecting the
+conflict-free resources produced real LDN activation at 02F8h/IRQ3,
+and the yellow warning disappeared. `MODE COM2` nevertheless reported
+illegal device name, so a native DUN call is not yet proven for the
+internal card. The revised descriptor uses PNPC107 from the analog
+Courier serial PnP identifier, with alternate IRQ5/7 resource choices
+from the original I-Modem internal PnP table. Build passed. Retest
+Windows INF matching/class activation and then dial-up on a fresh clone.
+
+A separate genuine 8088 boot-sector probe on the revised 86Box build
+passed the card's real ISA isolation, COM3/IRQ4 activation, AT/ATI3,
+deactivation and COM4/IRQ3 remap, ATI4/AT. All four native OK replies
+were consumed by the guest (16 command bytes, 1053 reply bytes), with
+8N1 confirmed. Independent COM1 logging proved the inactive UART read
+0xFF, active UART LSR 0x60, then 0xFF on the released old port. Hence ISO
+PnP resource switching and actual CourierEmu command path are verified,
+not merely the Windows hardware enumeration label. The Windows clone
+was shut down normally and no source firmware was redistributed.
