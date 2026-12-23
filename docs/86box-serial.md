@@ -232,3 +232,7 @@ were isolated from external networks. This proves the guest's TCP/IP
 stack, PPP framing, actual firmware/DSP modem path, and serial adapter
 can transfer data. It does not prove electrical PnP or automatic model
 selection; the named USR driver was selected manually.
+Windows displayed its native Connection Established dialog. After a
+normal guest shutdown, the PPP peer received LCP termination and closed
+LCP and IPCP with zero frame checksum errors; the isolated VM was then
+powered off safely. The original VM and disk were untouched.
