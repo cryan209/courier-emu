@@ -44,3 +44,25 @@ firmware's companion handshake latch. RI comes from the modeled line-ring
 source. Correct physical timing and automatic Windows 95 INF matching must
 still be verified with a real guest; a native PnP event alone is not that
 verification. The internal ISA PnP device is a separate hardware model.
+
+## Verified guest PnP probe
+
+Build an official v6.0 tree with the registration patch and run the actual
+8088 boot-sector fixture (uses Qt offscreen without a desktop window):
+
+```
+python tools/86box_serial_smoke/run_pnp.py --box /path/to/86Box \
+  --roms /path/to/86Box/roms --firmware IDSDL302.ROM \
+  --objcopy /path/to/llvm-objcopy --headless
+```
+
+The guest programs COM1 to 1200/7N1 and uses its actual UART MCR to toggle
+DTR and RTS. It sweeps BIOS timer delays because the guest and modem have
+independent emulated clocks. It captures the native ID on COM1 and copies
+it to a completely separate COM2 logger. On the Mac test, three BIOS ticks
+(about 165 ms) between raising DTR and RTS reached the ROM's event path.
+All 61 bytes matched the native identifier, including the closing checksum;
+its decoded vendor/product is `USR0100` and compatible class `PNPC107`.
+The modem's receive-byte count was zero: there were no AT commands or
+host-generated identity replies. This verifies the actual 86Box UART signal
+transport and guest-readable PnP exchange, not Windows INF auto-installation.

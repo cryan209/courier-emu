@@ -105,6 +105,7 @@ fdd_02_type = none
                     raise RuntimeError('86Box exited; see 86box.stdout')
                 if select.select([gm], [], [], .1)[0]:
                     guest_data.extend(os.read(gm, 8192))
+                    evidence.write_bytes(guest_data)
                 if EXPECTED in guest_data:
                     break
             else:

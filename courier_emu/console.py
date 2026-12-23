@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import errno
 import os
+import time
 
 # The firmware runs at roughly a million instructions a second, so this polls
 # the terminal about a hundred times a second: far below the cost of the
@@ -156,6 +157,8 @@ class SignalConsole(SerialConsole):
         self.configuration = bytearray(7)
         self._wire_in = bytearray()
         self._control_changes = 0
+        self.control_history = []
+        self._started = time.monotonic()
 
     @property
     def baud(self) -> int:
@@ -190,6 +193,8 @@ class SignalConsole(SerialConsole):
                     break
                 self.control = value
                 self._control_changes += 1
+                if len(self.control_history) < 256:
+                    self.control_history.append((round(time.monotonic()-self._started, 6), value))
                 used += 2
                 break
             elif 2 <= tag <= 8:
@@ -223,4 +228,5 @@ class SignalConsole(SerialConsole):
     def summary(self):
         return dict(super().summary(), control=self.control,
                     status=self.status, control_changes=self._control_changes,
+                    control_history=self.control_history,
                     configuration=list(self.configuration), baud=self.baud)
