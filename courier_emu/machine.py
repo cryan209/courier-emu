@@ -2521,6 +2521,7 @@ class CourierMachine:
                 elif self.serial_rx:
                     if _uc.reg_read(UC_X86_REG_FLAGS) & 0x0200:
                         executing = command_line_pending(_uc)
+                        key_wait = waiting_for_keystroke(_uc)
                         if serial_frontend_missing(_uc):
                             # A reset tears the callback table down and
                             # rebuilds it on the way back to the main loop.
@@ -2530,7 +2531,7 @@ class CourierMachine:
                             # and blinks an error 0x0b for the rest of the
                             # session. Wait for the front-end instead.
                             self._serial_cooldown = COMMAND_BUSY_COOLDOWN
-                        elif executing and not waiting_for_keystroke(_uc):
+                        elif executing and not key_wait:
                             # A command is running and still getting on with
                             # it, so this is type-ahead: hold it for the
                             # command-line-ready state, the only one that
@@ -2541,7 +2542,16 @@ class CourierMachine:
                             # command has stopped on a keystroke it is
                             # waiting for - `AT$` and the other help pages
                             # end each screen that way.
-                            if not executing and not self.online_mode:
+                            if key_wait and not self.online_mode:
+                                # The legacy command callback can return to
+                                # its ready state while the report is still
+                                # at a firmware pager. Leave the receiver in
+                                # the pager's keystroke path in that case.
+                                flag_address = ram(0x1D26) if self._profile3453 else 0x1CEE
+                                flags = bytes(_uc.mem_read(flag_address, 1))[0]
+                                if flags & 0x40:
+                                    _uc.mem_write(flag_address, bytes((flags & ~0x40,)))
+                            elif not executing and not self.online_mode:
                                 begin_command_line(_uc)
                             self._serial_irq_requested = True
                             _uc.emu_stop()
@@ -3166,8 +3176,12 @@ class CourierMachine:
                     # The 2.x DTR monitor queries selector 0104 (port 14,
                     # bit 0) at BC 5AC98: set means DTR deasserted. Its kind<6
                     # path additionally checks the same active-low EB P1.6.
-                    # Older front ends retain their serial-PnP polarity.
-                    high = not self._dtr_asserted if self._supervisor_23 else self._dtr_asserted
+                    # The 302/403 resident ROM also reads selector 0104
+                    # as active-low: its DTR state machine enters the
+                    # suspended dispatcher (403 93DE) when the input is
+                    # high and &D2 is selected. Keep the older XMF polarity.
+                    active_low_dtr = self._supervisor_23 or self._rom_serial is not None
+                    high = not self._dtr_asserted if active_low_dtr else self._dtr_asserted
                     if high:
                         value |= 0x01
                     else:
@@ -4377,7 +4391,10 @@ class CourierMachine:
                         value |= STRAP_SENSE_BIT
                     else:
                         value &= ~STRAP_SENSE_BIT
-                value = value | 0x01 if connected else value & ~0x01
+                asserted = connected if self.terminal_dtr is None else self.terminal_dtr
+                active_low_dtr = self._supervisor_23 or self._rom_serial is not None
+                high = not asserted if active_low_dtr else asserted
+                value = value | 0x01 if high else value & ~0x01
                 return value & ~RING_DETECT_BIT & 0xFF
 
             def refresh_fixed_inputs(force: bool = False) -> None:
