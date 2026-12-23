@@ -6,7 +6,7 @@ root. Build as usual. Use a private socket and no ordinary port on the
 same resource as the PnP card. For example:
 
 ```
-./courier run /path/to/courier-board.rom --board-id 7 --nvram-fixture idsdl403 --with-dsp --serial-socket /tmp/my-courier.sock --summary
+./courier run /path/to/courier-board.rom --board-id 2 --nvram-fixture idsdl403 --with-dsp --serial-socket /tmp/my-courier.sock --summary
 ```
 
 ```

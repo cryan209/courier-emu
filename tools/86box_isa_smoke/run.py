@@ -5,7 +5,7 @@ import argparse, json, os, pathlib, pty, select, socket, subprocess, tempfile, t
 
 HERE=pathlib.Path(__file__).resolve().parent
 ROOT=HERE.parent.parent
-EXPECTED=b'AT\rATI3\rATI4\rAT\r'
+EXPECTED=b'AT\rATI3\rATI4\rATI7\r'
 OK=b'\r\nOK\r\n'
 
 def main():
@@ -34,7 +34,7 @@ def main():
     def log(name):
         f=open(d/name,'wb',buffering=0); logs.append(f); return f
     try:
-        worker=subprocess.Popen([str(ROOT/'courier'),'run',str(a.firmware),'--serial-socket',str(d/'worker.sock'),'--dte-framing','8N1','--summary','--nvram-fixture','idsdl403','--board-id','7','--dip-preset','default','--tick-ms','5'],cwd=d,env=dict(os.environ,COURIER_EMU_SYNC='0'),stdout=log('courier.json'),stderr=log('courier.stderr'));children.append(worker)
+        worker=subprocess.Popen([str(ROOT/'courier'),'run',str(a.firmware),'--serial-socket',str(d/'worker.sock'),'--dte-framing','8N1','--summary','--nvram-fixture','idsdl403','--board-id','2','--dip-preset','default','--tick-ms','5'],cwd=d,env=dict(os.environ,COURIER_EMU_SYNC='0'),stdout=log('courier.json'),stderr=log('courier.stderr'));children.append(worker)
         deadline=time.monotonic()+15
         while not (d/'worker.sock').exists():
             if worker.poll() is not None or time.monotonic()>deadline: raise RuntimeError('worker socket unavailable')
@@ -66,6 +66,7 @@ def main():
             if guest==EXPECTED and modem.count(OK)==4 and guest_log.endswith(b'P') and not any(pending):
                 assert b'PARITY=N' in modem and b'WORDLEN=8' in modem
                 assert b'Courier V.Everything' in modem
+                assert b'Internal' in modem and b'External' not in modem
                 assert guest_log == b'BI\x56\x72\x00\x09\x01\x00\x00\x00\xf3\xff\x60A\x01\x02\xff\x60M\x03\x04P'
                 checksum=0x6a
                 for byte in guest_log[2:10]:

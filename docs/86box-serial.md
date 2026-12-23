@@ -289,3 +289,36 @@ were consumed by the guest (16 command bytes, 1053 reply bytes), with
 PnP resource switching and actual CourierEmu command path are verified,
 not merely the Windows hardware enumeration label. The Windows clone
 was shut down normally and no source firmware was redistributed.
+
+### Actual internal supervisor variant
+
+A controlled sweep of the same 403 supervisor ROM, same unmodified captured
+`idsdl403` settings fixture and 8N1 shows board IDs 2, 9 and 12 report ATI0
+`5607` and ATI7 `Internal`; board ID 7 reports `5607A` and `External`.
+No settings bytes were changed. The known capability table is respectively
+29h, 28h, 28h and 22h; the firmware's external serial PnP gate also needs
+bit 02h, which the internal codes lack. This is exactly the separation we
+want: the ISA controller does PnP on the host bus, the internal supervisor
+handles the AT interface and modem. Code 2 is an internally consistent
+modeled choice, not a measured 2805 strap population.
+
+The actual 2805 has **two 93C66 parts**, not one. Its separate TL16PNP550A
+resource EEPROM stores the prescaler in word 0 (bits 15:14, divide by
+12/6/3/1 for 00/01/10/11) and the ISA PnP resource data from word 1 onward
+(TI SLLS190B, Tables 9/10). The measured 22.1184 MHz UART oscillator and
+standard 16550 baud base imply the divide-by-12 setting; the exact word
+and card resource contents have not been read. The supervisor EEPROM
+stores calibration, settings and serial/country data. The 403 fixture is
+from the known external board, not the 2805; use the internal strap to
+select the actual firmware branch, not an invented internal EEPROM.
+A physical resource EEPROM dump would establish the exact card/LDN IDs,
+IRQ and I/O descriptors and prescaler, and should be kept separate from
+any captured supervisor settings EEPROM.
+
+The revised 8088 ISA integration regression now uses board strap 2 and
+issues ATI7 after remapping the active UART: 18 real request bytes, 1632
+firmware response bytes, four consumed OKs, native Internal class, 8N1,
+zero transport drops or pending bytes. A standalone analog firmware pair
+with caller strap 2 and answerer strap 7 also negotiated V.34 33600/LAPM
+and passed 16 exact bytes each way. These are genuine firmware tests;
+Windows automatic modem-class installation remains separate.

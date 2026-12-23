@@ -26,15 +26,16 @@ Verified 24 December 2026 on the Mac with a stock 403 supervisor ROM:
   guest assigns 03E8h/IRQ4 and activates it. `AT` and `ATI3` each produce
   a genuine full `OK`, consumed by the guest.
 * Guest deactivation releases COM3 (`FF` again); the same logical device
-  then activates at COM4 02E8h/IRQ3 (`60`). `ATI4` and a fresh `AT` both
-  return full `OK`; firmware settings report `PARITY=N WORDLEN=8`.
+  then activates at COM4 02E8h/IRQ3 (`60`). `ATI4` and `ATI7` both
+  return full `OK`; firmware settings report `PARITY=N WORDLEN=8`, and ATI7 reports `Internal` when board strap 2 is used.
 * Guest logger record is `42 49 56 72 00 09 01 00 00 00 f3 ff 60 41 01 02
-  ff 60 4d 03 04 50`; tagged serial wire carried exactly 16 command bytes
-  and 1,053 genuine response bytes, with no UART transport drops or pending
+  ff 60 4d 03 04 50`; tagged serial wire carried exactly 18 command bytes
+  and 1,632 genuine response bytes, with no UART transport drops or pending
   bytes. The 86Box device configuration log confirms IRQ4 then IRQ3.
 
 The fixture asserts both the independent guest marker sequence and matching
 firmware responses; observing host bytes alone is insufficient to pass.
-This covers real ISA PnP isolation and UART resource reassignment, not a
-Windows INF install, real modem training, or physical Courier EEPROM dump.
+This covers real ISA PnP isolation and UART resource reassignment and
+firmware-native internal identification, not Windows INF installation,
+real modem training, or a physical Courier EEPROM dump.
 The latter remains a modeled compatible resource descriptor.
