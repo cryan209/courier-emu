@@ -1629,12 +1629,12 @@ class CourierMachine:
             return int.from_bytes(_uc.mem_read(0x2AC, 2), "little") == 0xA910
 
         def serial_frontend_missing(_uc: Any) -> bool:
-            """Whether the RX callback has gone back to a board-less default.
+            """Whether a required UART callback has a board-less default.
 
-            Only the two values board discovery leaves behind count: a null
-            vector, or the empty-callback address the profile builder fills
-            in. Anything else is a state the firmware chose, which the
-            stand-in has no business overwriting.
+            RX's null or empty callback, and the legacy ISR's null
+            acknowledge callback, indicate incomplete board initialization.
+            Other installed callbacks are firmware-owned states and must
+            not be overwritten by the stand-in.
             """
             if not self._terminal_attached:
                 return False
@@ -1643,7 +1643,18 @@ class CourierMachine:
             # and the guest's subsequent data-callback selection. Do not let
             # the held DTE payload hit its still-selected abort-on-key callback.
             # Wait for the original driver; never replace its chosen callback.
-            return callback in (0x0000, 0x1FCE) or bool(
+            # The 2.1.1 UART ISR first calls the separate acknowledge
+            # vector at [02AE] (5B5E:1FD1), before consulting [02A8].
+            # ATZ can leave RX/TX installed while clearing this vector;
+            # injecting then enters the guest's fatal 5B5E:0000 handler
+            # (return address 1FD5). Treat that as a torn-down front end
+            # until the original main loop reinstalls the board callback.
+            legacy_ack_missing = (
+                self._payload_hooks and not self._alternate_supervisor
+                and not self._supervisor_23 and not self._profile3453
+                and bytes(_uc.mem_read(0x2AE, 2)) == b"\x00\x00"
+            )
+            return callback in (0x0000, 0x1FCE) or legacy_ack_missing or bool(
                 self.online_mode and self._profile3453
                 and callback == self._profile3453.abort_rx_callback)
 
