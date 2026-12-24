@@ -56,6 +56,7 @@ class NativeInterpreter:
             and type(cpu) is Uc and type(self) is NativeInterpreter
             and getattr(cpu, 'native_after_run_gate', None) is not None else None)
         self._inject_interrupt = module.inject_interrupt
+        self._dispatch_board_irq = getattr(module, "dispatch_board_irq", None)
         self.guard = bytearray(len(cpu.memory))
         self.signature = None
         self.retired = 0
@@ -100,6 +101,13 @@ class NativeInterpreter:
 
     def inject_interrupt(self, cpu, vector):
         return bool(self._inject_interrupt(cpu.regs, cpu.memory, vector))
+
+    def dispatch_board_irq(self, cpu, vector):
+        """Guarded 80186 board entry; None leaves state untouched for Python."""
+        if self._dispatch_board_irq is None or type(cpu) is not Uc or cpu.profile != "186eb":
+            return None
+        return self._dispatch_board_irq(cpu.regs, cpu.memory, cpu.mapped,
+                                        cpu._read_hooks, cpu._write_hooks, vector)
 
     def execute(self, cpu, count):
         signature = (len(cpu.mapped), len(cpu.hooks), cpu.native_mmio_batch)

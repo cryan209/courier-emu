@@ -685,6 +685,91 @@ static PyObject *inject_interrupt_python(PyObject *, PyObject *args) {
     Py_RETURN_TRUE;
 }
 
+// Board-dispatched 80186 hardware IRQ, matching CourierMachine rather
+// than the worker's separate inject_interrupt helper. Preflight the actual
+// memory mappings and hooks; any watched or nonstandard access must go
+// through Python. The board path clears IF only, and reads the vector after
+// pushing the frame (even if the stack aliases the vector table).
+static bool board_irq_hooked(PyObject *hooks, uint32_t address) {
+    if (!PyTuple_CheckExact(hooks)) return true;
+    for (Py_ssize_t i=0;i<PyTuple_GET_SIZE(hooks);++i) {
+        auto *hook=PyTuple_GET_ITEM(hooks,i);
+        if (!PyTuple_CheckExact(hook)||PyTuple_GET_SIZE(hook)!=4) return true;
+        auto *begin=PyTuple_GET_ITEM(hook,2), *end=PyTuple_GET_ITEM(hook,3);
+        if (!PyLong_CheckExact(begin)||!PyLong_CheckExact(end)) return true;
+        const long long lo=PyLong_AsLongLong(begin), hi=PyLong_AsLongLong(end);
+        if (PyErr_Occurred()) { PyErr_Clear(); return true; }
+        if (!hi || (lo<=address && address<=hi)) return true;
+    }
+    return false;
+}
+
+static PyObject *dispatch_board_irq_python(PyObject *,PyObject *args) {
+    PyObject *registers,*memory,*mapped,*reads,*writes;
+    unsigned vector;
+    if (!PyArg_ParseTuple(args,"OOOOOI",&registers,&memory,&mapped,&reads,&writes,&vector))
+        return nullptr;
+    if (!PyList_CheckExact(registers)||PyList_GET_SIZE(registers)!=14||
+        !PyByteArray_CheckExact(memory)||PyByteArray_GET_SIZE(memory)!=0x100000||
+        !PyList_CheckExact(mapped)||PyList_GET_SIZE(mapped)!=1||vector>255)
+        Py_RETURN_NONE;
+    auto *region=PyList_GET_ITEM(mapped,0);
+    if (!PyTuple_CheckExact(region)||PyTuple_GET_SIZE(region)!=3) Py_RETURN_NONE;
+    const long expected[]={0,0x100000,7};
+    for(int i=0;i<3;i++){
+        auto *item=PyTuple_GET_ITEM(region,i);
+        if(!PyLong_CheckExact(item)) Py_RETURN_NONE;
+        const long v=PyLong_AsLong(item);
+        if(PyErr_Occurred()){PyErr_Clear();Py_RETURN_NONE;}
+        if(v!=expected[i]) Py_RETURN_NONE;
+    }
+    const int fields[]={SP,SS,CS,IP,F};
+    uint32_t r[5];
+    for(int i=0;i<5;i++){
+        auto *item=PyList_GET_ITEM(registers,fields[i]);
+        if(!PyLong_CheckExact(item)) Py_RETURN_NONE;
+        const unsigned long v=PyLong_AsUnsignedLong(item);
+        if(PyErr_Occurred()){PyErr_Clear();Py_RETURN_NONE;}
+        if(v>65535) Py_RETURN_NONE;
+        r[i]=static_cast<uint32_t>(v);
+    }
+    uint16_t sp=uint16_t(r[0]);
+    uint32_t addresses[3];
+    for(int i=0;i<3;i++){
+        sp=uint16_t(sp-2);
+        addresses[i]=(r[1]*16+sp)&0xfffff;
+        if(addresses[i]==0xfffff||board_irq_hooked(writes,addresses[i])) Py_RETURN_NONE;
+    }
+    const uint32_t table=vector*4;
+    if(board_irq_hooked(reads,table)) Py_RETURN_NONE;
+    auto *mem=reinterpret_cast<uint8_t*>(PyByteArray_AS_STRING(memory));
+    const uint16_t values[]={uint16_t(r[4]),uint16_t(r[2]),uint16_t(r[3])};
+    // If the stack aliases the vector, overlay the three writes in order
+    // on a small local read buffer before committing either state.
+    uint8_t vec[4];
+    std::memcpy(vec,mem+table,4);
+    for(int i=0;i<3;i++){
+        for(unsigned j=0;j<2;j++){
+            const uint32_t addr=addresses[i]+j;
+            if(addr>=table && addr<table+4) vec[addr-table]=uint8_t(values[i]>>(8*j));
+        }
+    }
+    const uint16_t offset=uint16_t(vec[0]|uint16_t(vec[1])<<8);
+    const uint16_t segment=uint16_t(vec[2]|uint16_t(vec[3])<<8);
+    RunnerRef new_sp(PyLong_FromUnsignedLong(sp)),new_f(PyLong_FromUnsignedLong(r[4]&~IF)),
+        new_cs(PyLong_FromUnsignedLong(segment)),new_ip(PyLong_FromUnsignedLong(offset)),
+        pc(PyLong_FromUnsignedLong((uint32_t(segment)*16+offset)&0xfffff));
+    if(!new_sp||!new_f||!new_cs||!new_ip||!pc) return nullptr;
+    for(int i=0;i<3;i++){
+        mem[addresses[i]]=uint8_t(values[i]);mem[addresses[i]+1]=uint8_t(values[i]>>8);
+    }
+    PyList_SetItem(registers,SP,Py_NewRef(new_sp.p));
+    PyList_SetItem(registers,F,Py_NewRef(new_f.p));
+    PyList_SetItem(registers,CS,Py_NewRef(new_cs.p));
+    PyList_SetItem(registers,IP,Py_NewRef(new_ip.p));
+    return Py_NewRef(pc.p);
+}
+
 // Shared 80C186EB timer transition. The input is validated before any
 // timer is committed, including the packed-buffer path below.
 enum TimerField { CONTROL, A, B, COUNT, ORIGIN, MAX_COUNTS, TIMER_INDEX };
@@ -927,6 +1012,7 @@ static PyObject *tick_packed_board_python(PyObject *, PyObject *args) {
 }
 
 static PyMethodDef methods[]={
+    {"dispatch_board_irq",dispatch_board_irq_python,METH_VARARGS,"Enter guarded 80186 board IRQ exactly."},
     {"tick_packed_board",tick_packed_board_python,METH_VARARGS,"Advance packed timers and UART clock together."},
     {"tick_packed_timers",tick_packed_timers_python,METH_VARARGS,"Advance three contiguous board timer records."},
     {"tick_timers",tick_timers_python,METH_VARARGS,"Advance three exact board timers and latch IRQ requests."},

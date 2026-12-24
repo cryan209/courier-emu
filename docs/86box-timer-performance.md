@@ -555,3 +555,71 @@ IRQ, port model and serial PnP regressions with the fused mode enabled.
 The published benchmark repeated with the final exact-timebase guard:
 0.797/0.679, 0.791/0.676, and 0.789/0.667 seconds, or 14.6–15.5% less
 isolated scheduler CPU; all final state comparisons matched.
+
+### Guarded native board hardware IRQ entry (opt-in)
+
+`COURIER_NATIVE_BOARD_IRQ=1` lets the existing native 80186 interpreter
+enter a board-dispatched hardware interrupt in one extension call instead
+of Python register/memory calls. This is distinct from the worker's
+earlier `inject_interrupt` path: it preserves the current board
+dispatcher semantics, including IF-only clearing, real-mode 16-bit SP
+wrap, reading the vector *after* the pushes (even if the stack aliases
+the vector), and entering a zero vector as the reference does. Software
+INT/fault handling and 386EX stay on the existing path. The Python board
+still tracks the exact controller in-service stack, EOI, pending sources
+and arbitration. Link-error tracing uses the original path so recording
+the interrupted PC/flags is unaffected.
+
+Native entry checks the exact 1 MiB read/write mapped memory and actual
+vector/stack memory hooks before modifying registers or RAM; a watched
+access, invalid boundary, unsupported state or older extension returns
+to Python without a partial push. There is no new interrupt source or
+changed service cadence. `COURIER_COUNT_BOARD_IRQ=1` reports native entries
+and declines in the line summary for diagnostics.
+
+A 20,000-transition randomized regression compares every register, stack
+word and vector read with the reference including intentionally aliased
+stack/vector tables. Additional checks cover hook declines, global hooks,
+out-of-range mappings, odd physical wrap, a zero vector, TF preservation,
+old extension fallback, and the separate 386EX profile.
+Three isolated 300,000 IRQ benchmarks with board-style memory hooks took
+0.642/0.076, 0.637/0.078 and 0.641/0.076 s (Python/native), about 8.2–8.5x
+faster for entry itself. Reproduce with
+`PYTHONPATH=. python tools/bench_board_irq.py`. Firmware runtime and
+overall guest download throughput are separate measurements.
+
+Four fresh stock 403 board 2 signal-socket V.90 calls using the previous
+native timer/UART/DSP options delivered 32 KiB each at 52,000/31,200 bps.
+All were byte-exact, with 256 full LAPM I frames, zero retries, FCS errors,
+REJ, SREJ or RNR, 35 timer interrupts and zero UART overruns. G.711 length
+was 199,920 bytes per direction in every call. The first control and
+enabled run and the second control had identical full PCM in both
+directions; the final enabled run had the other previously observed
+data-start timing variant (10 ms earlier). In the diagnostic run the
+native path entered 166,167 board IRQs with zero declines.
+
+| Hardware entry | Worker CPU before data (s) | Worker data CPU (s) | Data wall (s) |
+|---|---:|---:|---:|
+| Python | 24.91 | 5.73 | 5.764 |
+| Native | 24.76 | 5.23 | 5.227 |
+| Python | 26.59 | 8.54 | 8.811 |
+| Native + counting | 24.46 | 5.18 | 5.173 |
+
+The first paired run indicates about 9% less worker data CPU, and both
+native calls completed 32 KiB in about 5.2 s host time (49.1 kbps on the
+simulated line; simulation can run faster than real time). Host load
+changed during the second pair, so this does not establish a repeatable
+overall speedup or a Windows guest download improvement.
+
+A further 256 KiB fresh-call transfer with the same native IRQ mode
+completed all 262,144 bytes exactly. The answerer logged one recovered
+REJ, 2,063 full-size I frames (15 above the 2,048 required), no bad FCS,
+RNR or SREJ, and zero UART overruns. The run entered 524,591 native board
+IRQs with no declines. It took 104.17 s host wall time under changing
+CPU contention (61.10 s worker data CPU); not a sustained real-time
+throughput result.
+
+206 focused interpreter, native service, UART/timer, serial PnP and IRQ
+regressions passed with the new board IRQ mode enabled. The published
+benchmark using explicit reference register reads repeated at
+0.829/0.114, 0.822/0.109 and 0.827/0.113 s (7.3–7.5x faster, exact state).

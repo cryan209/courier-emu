@@ -3445,6 +3445,10 @@ class CourierMachine:
             self.interrupt = number
             _uc.emu_stop()
 
+        native_board_irq = os.environ.get("COURIER_NATIVE_BOARD_IRQ") == "1"
+        count_native_board_irq = native_board_irq and os.environ.get("COURIER_COUNT_BOARD_IRQ") == "1"
+        self._native_board_irqs = self._native_board_irq_fallbacks = 0
+
         def dispatch_interrupt(number: int, *, software: bool = True,
                                fault: bool = False) -> int:
             """Take a real-mode software interrupt through the vector table.
@@ -3453,6 +3457,17 @@ class CourierMachine:
             the first 0x400 bytes of that copy are the vector table it then
             enters through.
             """
+            if (native_board_irq and not software and not fault
+                    and self.cpu_engine == "interpreter" and self._rom_link_errors is None
+                    and uc._native is not None):
+                pc = uc._native.dispatch_board_irq(uc, number)
+                if pc is not None:
+                    self._track_external_interrupt(number)
+                    if count_native_board_irq:
+                        self._native_board_irqs += 1
+                    return pc
+                if count_native_board_irq:
+                    self._native_board_irq_fallbacks += 1
             ip = uc.reg_read(UC_X86_REG_IP)
             cs = uc.reg_read(UC_X86_REG_CS)
             ss = uc.reg_read(UC_X86_REG_SS)
@@ -4764,6 +4779,9 @@ class CourierMachine:
             count = getattr(self, "_native_lane_xf_snapshot_count", None)
             bridge_result["line"]["native_lane_xf_snapshots"] = count() if count else 0
             bridge_result["line"]["verified_lane_xf_checks"] = getattr(self, "_verified_lane_xf_checks", 0)
+            if count_native_board_irq:
+                bridge_result["line"]["native_board_irqs"] = self._native_board_irqs
+                bridge_result["line"]["native_board_irq_fallbacks"] = self._native_board_irq_fallbacks
             if getattr(self, "_fused_board_polls", 0):
                 bridge_result["line"]["fused_board_polls"] = self._fused_board_polls
                 bridge_result["line"]["fused_board_uart_polls"] = self._fused_board_uart_polls
