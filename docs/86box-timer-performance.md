@@ -93,3 +93,47 @@ load and execution timing varied; the native timer passed functional
 integration but did not establish an application throughput improvement.
 Keep the kernel opt-in. Focus further work on the board scheduler,
 execution pacing and application wall-clock versus simulated line time.
+
+## Combined native lane event poll (experimental)
+
+Once the native analogue board is running, the supervisor usually has no
+boot or overlay events to replay. Set `COURIER_COMBINED_LANE_POLL=1` (with
+both native boot and overlay enabled) to make one native query instead of
+two Python-to-C++ queries. If either queue or error is nonempty, the
+existing boot-then-overlay replay runs unchanged, before the board state
+is refreshed. Prebuilt libraries without the new entry point fall back
+to the old path. No timing, port, or interrupt behavior is changed.
+
+A NOP-only core test exercises the bootstrap failure, successful first
+overlay half and failed overlay commit, and checks the combined query
+against both old queries before and after replay. 83 focused tests
+passed, 3 skipped. An older prebuilt C5x library also loaded and served
+the separate pending queries. Three one-million-empty-poll process CPU
+comparisons (separate/combined) were 0.3350/0.1529, 0.3401/0.1499 and
+0.3423/0.1520 seconds. This is a reduction in the query overhead, not an
+emulator-wide gain.
+
+Four fresh original 403 firmware board 2 V.90 calls via the serial
+socket with native timer enabled transferred the same deterministic
+32 KiB file. Alternating separate/combined wall time was 6.127/6.444 s
+and 6.391/7.152 s. Every payload matched, all eight G.711 streams matched
+their respective earlier reference (199,920 octets per direction), and
+each contained 256 128-byte LAPM I frames in a 5.339-second line burst
+with no retransmissions, RNR, REJ, SREJ or bad FCS. Native boot and
+overlay counters were unchanged (6972 and 9896 respectively). The new
+query did not improve measured end-to-end transfer speed. It remains
+opt-in, not a recommendation to enable it in Windows 95.
+
+Two longer 256 KiB direct serial-socket calls (combined then separate)
+also delivered all 262,144 bytes exactly. The combined run took 84.741 s
+(24.75 kbps) and the separate run 97.493 s (21.51 kbps), while unrelated
+host CPU load varied substantially. Both produced identical complete
+510,000-octet G.711 captures in both directions. Each had 2,069 I frames
+including 21 extra transmissions above the 2,048 unique 128-byte payload
+frames, two recoverable REJ events at the same simulated times, and no
+bad FCS, UART overruns, console drops or line fallback frames. The burst
+took 41.737 s of line time, about 50.25 kbps of unique payload. Thus the
+larger-transfer recovery and timing are independent of the combined
+poll switch. The full emulator is not consistently real-time under load;
+keep the optimization opt-in and measure frame-level wall/line pacing
+rather than changing modulation parameters.

@@ -359,3 +359,41 @@ def test_timer_expiries_count_tout_pulses_at_the_prd_rate():
         assert dsp.register(0x25) == 99
         # SPRU056D 9.3.2: TINT rate = CLKOUT / ((TDDR+1) * (PRD+1)).
         assert abs(dsp.timer_expiries() - before - 1000) <= 1
+
+
+def test_combined_pending_lane_events_and_errors():
+    dsp = NativeC5x.from_program(0x638, struct.pack('<5000H', *([0x8b00] * 5000)))
+    model = LaneHostIo()
+    try:
+        if model.has_pending is None:
+            pytest.skip("prebuilt library has no combined poll")
+        def check(expected):
+            assert bool(model.has_pending()) == expected
+            assert bool(model.boot_pending() or model.overlay_pending()) == expected
+        model.configure(dsp.handle, False, command_port=0x18, ack_port=0x1a,
+                        lane_first=0x40, banks=6, dsp_first=0x58, dsp_status=0x56)
+        check(False)
+        model.configure_boot({1: bytearray(8)}, [], first=1, checksum=None)
+        model.set_boot_state(strobes=True, stores=False, remaining=16)
+        dsp.set_pc(0x638)
+        assert access(model, 2, 0x18, 1)[0] == 1
+        check(True)
+        # A NOP-only DSP cannot acknowledge the bootstrap strobe.
+        events, error = model.take_boot()
+        assert len(events) == 1 and events[0][1] and error
+        check(False)
+        model.set_overlay_window(bytearray(8), first=1, start=4, strobes=(1, 2))
+        model.set_overlay_strobes(True)
+        assert access(model, 2, 0x1e, 1)[0] == 1
+        check(True)
+        events, _, error = model.take_overlay()
+        assert len(events) == 1 and events[0][0] == 1 and not error
+        check(False)
+        assert access(model, 2, 0x1e, 2)[0] == 1
+        check(True)
+        events, _, error = model.take_overlay()
+        assert len(events) == 1 and events[0][1] is None and error
+        check(False)
+    finally:
+        model.close()
+        dsp.close()

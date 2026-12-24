@@ -1141,6 +1141,14 @@ void courier_laneio_set_boot_state(void *context, int strobes, int stores, int64
     io->boot_stores = stores != 0;
     io->boot_remaining = remaining;
 }
+// A single non-mutating check for either native event queue, including
+// failures that must be replayed before the next supervisor service.
+int courier_laneio_has_pending(void *context)
+{
+    const auto *io = static_cast<const LaneHostIo *>(context);
+    return !io->boot_events.empty() || !io->boot_error.empty()
+        || !io->ov_events.empty() || !io->ov_error.empty();
+}
 std::size_t courier_laneio_boot_pending(void *context)
 {
     auto *io = static_cast<LaneHostIo *>(context);

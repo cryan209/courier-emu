@@ -4348,11 +4348,17 @@ class CourierMachine:
             applied: list[Any] = [None]
             applied_boot: list[Any] = [None]
 
+            pending_lanes = (
+                lane_io.has_pending if boot_native and overlay_native
+                and os.environ.get("COURIER_COMBINED_LANE_POLL") == "1" else None
+            )
+
             def refresh_native_lanes() -> None:
                 # What the native strobes did is replayed before anything here
                 # reads the state they changed.
-                bridge._drain_native_boot()
-                bridge._drain_native_overlay()
+                if pending_lanes is None or pending_lanes():
+                    bridge._drain_native_boot()
+                    bridge._drain_native_overlay()
                 served = (
                     not watched
                     and not bridge._completion_probe

@@ -1418,6 +1418,15 @@ class LaneHostIo:
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
             ctypes.POINTER(ctypes.c_uint), ctypes.c_char_p, ctypes.c_size_t]
         self.context = lib.courier_laneio_create()
+        # Older prebuilt C5x libraries still work with the separate queries.
+        pending = getattr(lib, "courier_laneio_has_pending", None)
+        self.has_pending = None
+        if pending is not None:
+            from functools import partial
+            pending.restype = ctypes.c_int
+            pending.argtypes = [ctypes.c_void_p]
+            self.has_pending = partial(pending, self.context)
+
         self.function = ctypes.cast(
             lib.courier_laneio_access, ctypes.c_void_p).value
         self._counts = (
