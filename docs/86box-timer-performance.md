@@ -334,3 +334,47 @@ host was heavily loaded with unrelated processes, so the single new
 run proves stable actual Windows interoperability, not a controlled
 speedup. The bottleneck remains outside raw modem line throughput.
 Keep the options experimental pending a same-clone CPU-controlled A/B.
+
+### Automated native RAS dial, matched clone test
+
+The [Win95 HTTP smoke tool](../tools/86box_win95_http_smoke/README.md)
+now dials with the original guest's RasDialA (ANSI legacy 0x41c struct)
+instead of requiring navigation through Dial-Up Networking. It downloads
+two files, records guest timing, calls RasHangUpA and logs its result.
+The optional Microsoft Networking login still appeared after IPCP and
+was cancelled in both runs; the guest's startup/display dialogs were
+also handled manually. This is not yet completely unattended. The
+host verifier independently walks the FAT16 chains and checks all bytes.
+
+Two clones of the same previous Windows disk ran the same executable,
+86Box configuration, firmware, 8N1, V.90 52,000/31,200, 10 ms framing,
+and native timer/mailbox/lane options, with only the direct XC flag
+build toggled. Both RasDialA and RasHangUpA returned zero and files
+were byte-exact. The guest executable rebuilt from the published
+source had byte-identical .text to the tested binary.
+
+| Core | 16 KiB guest time | 64 KiB guest time | 64 KiB rate |
+|---|---:|---:|---:|
+| Normal flag packing | 8.957 s | 26.499 s | 19.79 kbps |
+| Direct flag packing | 8.952 s | 35.340 s | 14.84 kbps |
+
+Both had 693 LAPM I frames, no retries, REJ, RNR, SREJ or FCS errors,
+and zero PPP FCS errors. In the 64 KiB burst the normal core sent 542
+frames / 69,303 information bytes over 11.335 s sample time; direct
+flags sent 542 frames / 69,308 information bytes over 11.336 s. Both
+were near 49 kbps line time. The earlier manual optimized run was
+32.116 s. The isolated interpreter benchmark does not translate into a
+demonstrated Windows application speedup. Host load varied and the
+optimized run was also sampled, so this is not a clean CPU-controlled
+performance comparison. Keep direct flag packing experimental.
+
+A macOS 5 ms interval stack sample during the optimized 64 KiB GET
+showed 161 samples on the Courier worker main thread. 31 were in the
+fused mailbox C++ service, of which 30 were in C5x run_cycles; 67 had
+the Python evaluation loop at the top of the stack. The 86Box
+emulation main thread had 127 samples, 94 beneath exec386, including
+timer and socket processing. This short, contended sample is not a CPU
+time distribution, but confirms real work in both emulator processes.
+The next useful optimization is the Python board scheduling boundary
+or guest execution/polling, rather than assuming further C5x opcode
+changes will fix the entire download rate.
