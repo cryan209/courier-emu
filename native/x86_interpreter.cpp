@@ -684,6 +684,44 @@ static PyObject *inject_interrupt_python(PyObject *, PyObject *args) {
     Py_RETURN_TRUE;
 }
 
+// Shared 80C186EB timer transition. The input is validated before any
+// timer is committed, including the packed-buffer path below.
+enum TimerField { CONTROL, A, B, COUNT, ORIGIN, MAX_COUNTS, TIMER_INDEX };
+constexpr long long TIMER_LIMIT = 1LL << 60;
+constexpr long long T_ENABLE=0x8000, T_INTERRUPT=0x2000, T_MAX_COUNT=0x20,
+    T_EXTERNAL=4, T_PRESCALER=8, T_ALTERNATE=2, T_CONTINUOUS=1;
+static bool valid_timer(const long long *v) {
+    for (int j=0;j<6;j++) if (v[j]<-TIMER_LIMIT || v[j]>TIMER_LIMIT) return false;
+    return v[CONTROL]>=0 && v[CONTROL]<=65535 && v[A]>=0 && v[A]<=65535 &&
+        v[B]>=0 && v[B]<=65535 && v[COUNT]>=0 && v[MAX_COUNTS]>=0;
+}
+static bool advance_timer(long long *v, long long tick) {
+    const long long before=v[MAX_COUNTS];
+    if (!(v[CONTROL]&T_ENABLE) || (v[CONTROL]&(T_EXTERNAL|T_PRESCALER))) {
+        v[ORIGIN]=tick;
+    } else if (tick>v[ORIGIN]) {
+        const long long period=(v[A]?v[A]:65536)
+            + ((v[CONTROL]&T_ALTERNATE)?(v[B]?v[B]:65536):0);
+        const long long total=v[COUNT]+tick-v[ORIGIN];
+        v[ORIGIN]=tick;
+        if (total<period) v[COUNT]=total;
+        else {
+            v[MAX_COUNTS]+=total/period;
+            v[COUNT]=total%period;
+            v[CONTROL]|=T_MAX_COUNT;
+            if (!(v[CONTROL]&T_CONTINUOUS)) { v[CONTROL]&=~T_ENABLE; v[COUNT]=0; }
+        }
+    }
+    return v[MAX_COUNTS]!=before && (v[CONTROL]&T_INTERRUPT);
+}
+static bool latch_timer(PyObject *pending, int i) {
+    constexpr int vectors[]={8,18,19};
+    RunnerRef vector(PyLong_FromLong(vectors[i]));
+    if (!vector) return false;
+    const int present=PySequence_Contains(pending,vector.p);
+    return present>=0 && (present || PyList_Append(pending,vector.p)>=0);
+}
+
 // Advance the three exact Timer dataclasses without crossing the Python call
 // boundary for each one. The Python TimerBlock still owns mapping, register
 // writes, timebase conversion and IRQ delivery. A declined input is untouched.
@@ -695,11 +733,9 @@ static PyObject *tick_timers_python(PyObject *, PyObject *args) {
         !PyList_CheckExact(pending) || !PyTuple_CheckExact(keys) ||
         PyTuple_GET_SIZE(keys)!=7 || !PyLong_CheckExact(tick_obj))
         Py_RETURN_FALSE;
-    constexpr long long limit = (1LL << 60);
     const long long tick = PyLong_AsLongLong(tick_obj);
     if (PyErr_Occurred()) { PyErr_Clear(); Py_RETURN_FALSE; }
-    if (tick < -limit || tick > limit) Py_RETURN_FALSE;
-    enum { CONTROL, A, B, COUNT, ORIGIN, MAX_COUNTS };
+    if (tick < -TIMER_LIMIT || tick > TIMER_LIMIT) Py_RETURN_FALSE;
     long long vals[3][6];
     RunnerRef dicts[3];
     for (int i=0;i<3;i++) {
@@ -720,55 +756,71 @@ static PyObject *tick_timers_python(PyObject *, PyObject *args) {
             if (!v || !PyLong_CheckExact(v)) Py_RETURN_FALSE;
             vals[i][j]=PyLong_AsLongLong(v);
             if (PyErr_Occurred()) { PyErr_Clear(); Py_RETURN_FALSE; }
-            if (vals[i][j]<-limit || vals[i][j]>limit) Py_RETURN_FALSE;
         }
-        if (vals[i][CONTROL]<0 || vals[i][CONTROL]>65535 ||
-            vals[i][A]<0 || vals[i][A]>65535 ||
-            vals[i][B]<0 || vals[i][B]>65535 ||
-            vals[i][COUNT]<0 || vals[i][MAX_COUNTS]<0) Py_RETURN_FALSE;
+        if (!valid_timer(vals[i])) Py_RETURN_FALSE;
     }
-    // 80C186EB control word bits (see timers.py).
-    constexpr long long ENABLE=0x8000, INTERRUPT=0x2000, MAX_COUNT=0x20,
-        EXTERNAL=4, PRESCALER=8, ALTERNATE=2, CONTINUOUS=1;
-    constexpr int vectors[]={8,18,19};
     for (int i=0;i<3;i++) {
         auto *v=vals[i];
-        long long control=v[CONTROL], count=v[COUNT], origin=v[ORIGIN],
-            max_counts=v[MAX_COUNTS];
-        if (!(control & ENABLE) || (control & (EXTERNAL | PRESCALER))) {
-            origin=tick;
-        } else if (tick>origin) {
-            const long long period=(v[A]?v[A]:65536)
-                + ((control & ALTERNATE)?(v[B]?v[B]:65536):0);
-            const long long total=count+tick-origin;
-            origin=tick;
-            if (total<period) count=total;
-            else {
-                max_counts+=total/period;
-                count=total%period;
-                control|=MAX_COUNT;
-                if (!(control & CONTINUOUS)) { control&=~ENABLE; count=0; }
-            }
-        }
+        long long updated[6];
+        std::memcpy(updated,v,sizeof updated);
+        const bool edge=advance_timer(updated,tick);
         PyObject *d=dicts[i].p;
-        const long long updated[]={control,v[A],v[B],count,origin,max_counts};
         for (int j=0;j<6;j++) {
             if (updated[j]==v[j]) continue;
             RunnerRef value(PyLong_FromLongLong(updated[j]));
             if (!value || PyDict_SetItem(d,PyTuple_GET_ITEM(keys,j),value.p)<0)
                 return nullptr;
         }
-        if (max_counts!=v[MAX_COUNTS] && (control & INTERRUPT)) {
-            RunnerRef vector(PyLong_FromLong(vectors[i]));
-            if (!vector) return nullptr;
-            const int present=PySequence_Contains(pending,vector.p);
-            if (present<0 || (!present && PyList_Append(pending,vector.p)<0)) return nullptr;
-        }
+        if (edge && !latch_timer(pending,i)) return nullptr;
     }
     Py_RETURN_TRUE;
 }
 
+// Exact same transition on three contiguous records. Python field access
+// aliases this storage, so there is no import/export of 21 Python integers
+// per poll. A non-native field (overflow/type), changed timer list, or
+// unsupported buffer declines before committing anything.
+static PyObject *tick_packed_timers_python(PyObject *, PyObject *args) {
+    PyObject *timers,*owners,*pending,*storage,*tick_obj;
+    if (!PyArg_ParseTuple(args,"OOOOO",&timers,&owners,&pending,&storage,&tick_obj))
+        return nullptr;
+    if (!PyList_CheckExact(timers) || PyList_GET_SIZE(timers)!=3 ||
+        !PyTuple_CheckExact(owners) || PyTuple_GET_SIZE(owners)!=3 ||
+        !PyList_CheckExact(pending) || !PyLong_CheckExact(tick_obj))
+        Py_RETURN_FALSE;
+    for (int i=0;i<3;i++) if (PyList_GET_ITEM(timers,i)!=PyTuple_GET_ITEM(owners,i))
+        Py_RETURN_FALSE;
+    const long long tick=PyLong_AsLongLong(tick_obj);
+    if (PyErr_Occurred()) { PyErr_Clear(); Py_RETURN_FALSE; }
+    if (tick < -TIMER_LIMIT || tick > TIMER_LIMIT) Py_RETURN_FALSE;
+    Py_buffer view{};
+    if (PyObject_GetBuffer(storage,&view,PyBUF_WRITABLE|PyBUF_FORMAT|PyBUF_C_CONTIGUOUS)<0) {
+        PyErr_Clear(); Py_RETURN_FALSE;
+    }
+    // 7 architectural fields plus one non-native-field count per timer.
+    long long records[3][8];
+    if (view.len!=sizeof records || view.itemsize!=sizeof(long long) ||
+        !view.format || std::strcmp(view.format,"q")) {
+        PyBuffer_Release(&view); Py_RETURN_FALSE;
+    }
+    std::memcpy(records,view.buf,sizeof records);
+    for (int i=0;i<3;i++) {
+        if (records[i][7] || records[i][TIMER_INDEX]!=i || !valid_timer(records[i])) {
+            PyBuffer_Release(&view); Py_RETURN_FALSE;
+        }
+    }
+    for (int i=0;i<3;i++) {
+        if (advance_timer(records[i],tick) && !latch_timer(pending,i)) {
+            PyBuffer_Release(&view); return nullptr;
+        }
+    }
+    std::memcpy(view.buf,records,sizeof records);
+    PyBuffer_Release(&view);
+    Py_RETURN_TRUE;
+}
+
 static PyMethodDef methods[]={
+    {"tick_packed_timers",tick_packed_timers_python,METH_VARARGS,"Advance three contiguous board timer records."},
     {"tick_timers",tick_timers_python,METH_VARARGS,"Advance three exact board timers and latch IRQ requests."},
     {"run",run_python,METH_VARARGS,"Execute guarded interpreter instructions."},
     {"run_cpu",run_cpu_python,METH_VARARGS,"Run with native argument setup and before/after hooks."},

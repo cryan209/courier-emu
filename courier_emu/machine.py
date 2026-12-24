@@ -813,7 +813,9 @@ class CourierMachine:
             fast=fast_delays, answers_reads=self.emulate_interrupts,
             on_timebase_change=self._adopt_timebase,
         )
-        if os.environ.get("COURIER_NATIVE_TIMER_TICK") == "1":
+        if os.environ.get("COURIER_NATIVE_PACKED_TIMERS") == "1":
+            self.timers.enable_packed_tick()
+        elif os.environ.get("COURIER_NATIVE_TIMER_TICK") == "1":
             self.timers.enable_native_tick()
         self.timebase = self.timers.timebase
         if self._frame_hz is not None:

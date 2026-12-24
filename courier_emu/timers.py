@@ -295,6 +295,48 @@ class Timer:
         }
 
 
+def _packed_field(offset: int):
+    """A Python timer field directly aliases its native record."""
+    def get(self):
+        if offset in self._overflow:
+            return self._overflow[offset]
+        return self._storage[self._base + offset]
+
+    def set_value(self, value):
+        if type(value) is int and -(1 << 63) <= value < (1 << 63):
+            self._storage[self._base + offset] = value
+            if offset in self._overflow:
+                del self._overflow[offset]
+                self._storage[self._base + 7] = len(self._overflow)
+        else:
+            # Unusual diagnostic values retain Python's exact semantics. The
+            # native poll refuses this entire record until they are restored.
+            self._overflow[offset] = value
+            self._storage[self._base + 7] = len(self._overflow)
+    return property(get, set_value)
+
+
+class _PackedTimer(Timer):
+    """Same register/clock methods as Timer, with contiguous int64 storage.
+
+    No deferred synchronization: a register read or write and the native
+    poll see the same count/origin/IRQ state. Only the exact opt-in model
+    uses these records; ordinary Timer objects remain unchanged.
+    """
+    control = _packed_field(0)
+    compare_a = _packed_field(1)
+    compare_b = _packed_field(2)
+    count = _packed_field(3)
+    origin = _packed_field(4)
+    max_counts = _packed_field(5)
+    index = _packed_field(6)
+
+    def __init__(self, source: Timer, storage, base: int):
+        self._storage, self._base, self._overflow = storage, base, {}
+        for name in _NATIVE_TIMER_FIELDS:
+            setattr(self, name, getattr(source, name))
+
+
 @dataclass
 class InterruptController:
     """Just the mask side of the 80186 interrupt controller.
@@ -468,6 +510,37 @@ class TimerBlock:
         if type(self) is TimerBlock:
             self._native_tick = module.tick_timers
             self.tick = self._tick_native
+
+    def enable_packed_tick(self) -> None:
+        """Use one native buffer for the three exact board timers."""
+        if (type(self) is not TimerBlock or len(self.timers) != 3
+                or any(type(t) is not Timer for t in self.timers)):
+            return
+        from array import array
+        import importlib.util
+        from .x86_native import build_library
+        spec = importlib.util.spec_from_file_location("_x86_native", build_library())
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        kernel = getattr(module, "tick_packed_timers", None)
+        if kernel is None:
+            self.enable_native_tick()
+            return
+        storage = array("q", [0] * 24)
+        if storage.itemsize != 8:
+            self.enable_native_tick()
+            return
+        owners = tuple(_PackedTimer(t, storage, i * 8)
+                       for i, t in enumerate(self.timers))
+        self.timers[:] = owners
+        self._packed_storage, self._packed_owners = storage, owners
+        self._packed_tick = kernel
+        self.tick = self._tick_packed
+
+    def _tick_packed(self, instructions: int) -> None:
+        if not self._packed_tick(self.timers, self._packed_owners, self._pending,
+                                 self._packed_storage, self._tick(instructions)):
+            TimerBlock.tick(self, instructions)
 
     def _tick_native(self, instructions: int) -> None:
         tick = self._tick(instructions)

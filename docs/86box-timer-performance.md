@@ -428,3 +428,61 @@ are strong correctness evidence, but the live timings do not establish
 a whole-emulator speed increase. With about 250,000 relevant polls per
 call the isolated saving is only about 0.08 CPU seconds; leave opt-in.
 No new Windows guest timing claim.
+
+### Native packed timer-state storage (opt-in)
+
+`COURIER_NATIVE_PACKED_TIMERS=1` replaces the three private board timer
+records with one contiguous signed-64-bit buffer shared by their Python
+register accessors and the C++ polling kernel. This supersedes
+`COURIER_NATIVE_TIMER_TICK=1` if both are set. The six state fields plus
+index of each timer have a single authoritative value: no periodic
+Python-dictionary import/export, delayed count updates or new IRQ
+scheduling. The original and packed C++ paths use the same transition
+function. Timer register reads/writes, max-count IRQ queue ordering, mask
+delivery, timebase changes and UART/INT0 arbitration retain the reference
+behavior. Non-native values, replaced timer objects and out-of-range
+arithmetic fall back to Python without consuming an edge or modifying
+another timer. An older extension without the packed entry point selects
+the dictionary-based kernel.
+
+The randomized test compares 100,000 mixed operations with ordinary Python
+timers, including controller masks, register reads/writes, dequeue order
+and next-deadline calculations. Separate tests cover count wrap while
+masked, board identification, out-of-range state, recovery and timer
+replacement. Reproduce the isolated benchmark with
+`PYTHONPATH=. python tools/bench_packed_timers.py`.
+
+Three one-million-poll process CPU measurements (dictionary C++ / packed
+C++) were 0.677/0.323, 0.678/0.337 and 0.693/0.323 seconds, with exact
+counts and IRQ state. This saves 50–53% of isolated timer polling CPU, not
+50% of the emulator. In a 403 XF-paced run there are roughly 2.47 million
+64-instruction service intervals from reset through a 32 KiB transfer;
+the isolated saving would be about 0.8 CPU seconds if every interval took
+the packed path. Register access and the rest of the board/DSP remain
+separate costs.
+
+Four fresh original-firmware board 2 signal-socket V.90 calls, using the
+same other native options and 10 ms media frames, each delivered 32 KiB
+downstream byte-exact at 52,000/31,200 bps. All had 256 full 128-byte
+LAPM I frames, zero retries, bad FCS, REJ, SREJ or RNR, zero UART overruns
+and 35 timer interrupts. Line time was 5.339–5.340 s (49.1 kbps payload).
+
+| Timer state | Worker CPU before data (s) | Worker data CPU (s) | Data wall (s) |
+|---|---:|---:|---:|
+| Dictionary C++ | 30.41 | 6.23 | 6.273 |
+| Packed C++ | 28.79 | 6.30 | 6.350 |
+| Dictionary C++ | 36.47 | 10.18 | 11.401 |
+| Packed C++ | 49.36 | 10.73 | 12.033 |
+
+The first A/B pair's full 199,920-byte PCM directions were identical.
+The second control had the established alternate data-start timing; the
+second packed run had the first pair's identical TX waveform and its RX
+matched through sample 176,408 before the final data/ACK sequence
+differed (one fewer RR observed before termination). The file and all
+LAPM checks still passed. The machine was under changing CPU contention
+during the tests (other work was not interrupted). There is no demonstrated
+whole-emulator speedup, and no new Win95 download measurement. The mode
+remains experimental and defaults are unchanged.
+
+229 focused native interpreter, board-clock, timer, IRQ, serial and DTE
+regressions passed with the packed mode enabled.
