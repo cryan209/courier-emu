@@ -684,7 +684,92 @@ static PyObject *inject_interrupt_python(PyObject *, PyObject *args) {
     Py_RETURN_TRUE;
 }
 
+// Advance the three exact Timer dataclasses without crossing the Python call
+// boundary for each one. The Python TimerBlock still owns mapping, register
+// writes, timebase conversion and IRQ delivery. A declined input is untouched.
+static PyObject *tick_timers_python(PyObject *, PyObject *args) {
+    PyObject *timers, *pending, *keys, *tick_obj, *timer_type;
+    if (!PyArg_ParseTuple(args, "OOOOO", &timers, &pending, &keys, &tick_obj, &timer_type))
+        return nullptr;
+    if (!PyList_CheckExact(timers) || PyList_GET_SIZE(timers)!=3 ||
+        !PyList_CheckExact(pending) || !PyTuple_CheckExact(keys) ||
+        PyTuple_GET_SIZE(keys)!=7 || !PyLong_CheckExact(tick_obj))
+        Py_RETURN_FALSE;
+    constexpr long long limit = (1LL << 60);
+    const long long tick = PyLong_AsLongLong(tick_obj);
+    if (PyErr_Occurred()) { PyErr_Clear(); Py_RETURN_FALSE; }
+    if (tick < -limit || tick > limit) Py_RETURN_FALSE;
+    enum { CONTROL, A, B, COUNT, ORIGIN, MAX_COUNTS };
+    long long vals[3][6];
+    RunnerRef dicts[3];
+    for (int i=0;i<3;i++) {
+        PyObject *timer=PyList_GET_ITEM(timers,i);
+        if (reinterpret_cast<PyObject *>(Py_TYPE(timer))!=timer_type) Py_RETURN_FALSE;
+        dicts[i].p=PyObject_GenericGetDict(timer,nullptr);
+        if (!dicts[i]) return nullptr;
+        PyObject *d=dicts[i].p;
+        PyObject *index=PyDict_GetItemWithError(d,PyTuple_GET_ITEM(keys,6));
+        if (PyErr_Occurred()) return nullptr;
+        if (!index || !PyLong_CheckExact(index) || PyLong_AsLong(index)!=i) {
+            if (PyErr_Occurred()) PyErr_Clear();
+            Py_RETURN_FALSE;
+        }
+        for (int j=0;j<6;j++) {
+            PyObject *v=PyDict_GetItemWithError(d,PyTuple_GET_ITEM(keys,j));
+            if (PyErr_Occurred()) return nullptr;
+            if (!v || !PyLong_CheckExact(v)) Py_RETURN_FALSE;
+            vals[i][j]=PyLong_AsLongLong(v);
+            if (PyErr_Occurred()) { PyErr_Clear(); Py_RETURN_FALSE; }
+            if (vals[i][j]<-limit || vals[i][j]>limit) Py_RETURN_FALSE;
+        }
+        if (vals[i][CONTROL]<0 || vals[i][CONTROL]>65535 ||
+            vals[i][A]<0 || vals[i][A]>65535 ||
+            vals[i][B]<0 || vals[i][B]>65535 ||
+            vals[i][COUNT]<0 || vals[i][MAX_COUNTS]<0) Py_RETURN_FALSE;
+    }
+    // 80C186EB control word bits (see timers.py).
+    constexpr long long ENABLE=0x8000, INTERRUPT=0x2000, MAX_COUNT=0x20,
+        EXTERNAL=4, PRESCALER=8, ALTERNATE=2, CONTINUOUS=1;
+    constexpr int vectors[]={8,18,19};
+    for (int i=0;i<3;i++) {
+        auto *v=vals[i];
+        long long control=v[CONTROL], count=v[COUNT], origin=v[ORIGIN],
+            max_counts=v[MAX_COUNTS];
+        if (!(control & ENABLE) || (control & (EXTERNAL | PRESCALER))) {
+            origin=tick;
+        } else if (tick>origin) {
+            const long long period=(v[A]?v[A]:65536)
+                + ((control & ALTERNATE)?(v[B]?v[B]:65536):0);
+            const long long total=count+tick-origin;
+            origin=tick;
+            if (total<period) count=total;
+            else {
+                max_counts+=total/period;
+                count=total%period;
+                control|=MAX_COUNT;
+                if (!(control & CONTINUOUS)) { control&=~ENABLE; count=0; }
+            }
+        }
+        PyObject *d=dicts[i].p;
+        const long long updated[]={control,v[A],v[B],count,origin,max_counts};
+        for (int j=0;j<6;j++) {
+            if (updated[j]==v[j]) continue;
+            RunnerRef value(PyLong_FromLongLong(updated[j]));
+            if (!value || PyDict_SetItem(d,PyTuple_GET_ITEM(keys,j),value.p)<0)
+                return nullptr;
+        }
+        if (max_counts!=v[MAX_COUNTS] && (control & INTERRUPT)) {
+            RunnerRef vector(PyLong_FromLong(vectors[i]));
+            if (!vector) return nullptr;
+            const int present=PySequence_Contains(pending,vector.p);
+            if (present<0 || (!present && PyList_Append(pending,vector.p)<0)) return nullptr;
+        }
+    }
+    Py_RETURN_TRUE;
+}
+
 static PyMethodDef methods[]={
+    {"tick_timers",tick_timers_python,METH_VARARGS,"Advance three exact board timers and latch IRQ requests."},
     {"run",run_python,METH_VARARGS,"Execute guarded interpreter instructions."},
     {"run_cpu",run_cpu_python,METH_VARARGS,"Run with native argument setup and before/after hooks."},
     {"inject_interrupt",inject_interrupt_python,METH_VARARGS,"Enter a real-mode interrupt."},

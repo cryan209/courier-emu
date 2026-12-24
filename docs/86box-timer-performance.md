@@ -31,3 +31,38 @@ direction. Each had 256 full 128-octet LAPM I-frames spanning 5.339 s
 32,768 bytes matched the original. Host wall-clock results varied and
 do not establish a sustained end-to-end speed increase. Keep the
 cooperative service path and existing scheduling defaults.
+
+## Experimental native three-timer poll
+
+Set `COURIER_NATIVE_TIMER_TICK=1` to use the existing C++ interpreter
+extension for the three-timer periodic poll. This does not switch either
+processor's emulation engine. The Python timer model continues to own
+register reads/writes, clock conversion, interrupt arbitration, and status;
+the C++ kernel updates the same timer objects and pending IRQ list in one
+call. Unusual timer lists, subclasses, out-of-range values, and unsupported
+state decline before mutation and use the Python reference. With the switch
+unset the original Python method is unchanged.
+
+A randomized 100,000-operation test checks real register reads/writes,
+advancement and interrupt dequeue ordering against Python, and asserts the
+native path accepted more than 50,000 polls. Separate tests verify huge
+origins fall back without partial updates and a replaced timer is not stale.
+
+Three alternating one-million-poll process-CPU-time comparisons with two
+continuous timers and one disabled timer took 0.806/0.629, 0.895/0.623,
+and 0.887/0.593 seconds (Python/native). Both variants produced the same
+3,765 and 1,757 max counts and pending IRQs 8 and 19. These measure only
+the timer block, not complete modem throughput. 83 focused tests passed,
+3 skipped.
+
+Four fresh signal-socket V.90 runs with the original 403 board 2 firmware
+sent the same deterministic 32 KiB binary file through LAPM. The native
+runs took 12.524 s (heavily contended host), 6.010 s and 5.960 s; a Python
+control ran in 6.495 s. All payloads matched, and both G.711 streams were
+identical (199,920 octets per direction) across all four runs and the
+earlier timer reference. Each carried 256 full 128-byte I frames over
+5.339 s with zero retries, REJ, RNR or FCS errors. The faster two native
+runs achieved 43.62 and 43.98 kbps of payload in wall time, but CPU load
+varied and this is not a guaranteed throughput gain. These were the
+direct serial-socket harness, not new Win95 HTTP runs. Native tick remains
+opt-in until end-to-end Win95 testing.

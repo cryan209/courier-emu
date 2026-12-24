@@ -48,6 +48,7 @@ CONTROL_ALTERNATE = 0x0002
 CONTROL_CONTINUOUS = 0x0001
 
 COUNT_MODULUS = 0x10000
+_NATIVE_TIMER_FIELDS = ("control", "compare_a", "compare_b", "count", "origin", "max_counts", "index")
 
 # Interrupt controller registers, at the same peripheral control block. The
 # boot block programs these through I/O space and only then relocates the block
@@ -456,6 +457,23 @@ class TimerBlock:
         self._identify_board(index, name, timer.compare_a)
         timer.origin = self._tick(instructions)
         return True
+
+    def enable_native_tick(self) -> None:
+        """Opt in to the native polling kernel on the exact board timer model."""
+        import importlib.util
+        from .x86_native import build_library
+        spec = importlib.util.spec_from_file_location("_x86_native", build_library())
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        if type(self) is TimerBlock:
+            self._native_tick = module.tick_timers
+            self.tick = self._tick_native
+
+    def _tick_native(self, instructions: int) -> None:
+        tick = self._tick(instructions)
+        if not self._native_tick(
+                self.timers, self._pending, _NATIVE_TIMER_FIELDS, tick, Timer):
+            TimerBlock.tick(self, instructions)
 
     def tick(self, instructions: int) -> None:
         """Advance every timer and latch an interrupt for each max count."""
