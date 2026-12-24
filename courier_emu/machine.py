@@ -4263,7 +4263,7 @@ class CourierMachine:
                 LANE_FIRST_PORT, LANE_FIRST_PORT + 4 * LANE_BANKS, 2))
             and uc.native_enabled
         ):
-            from .dsp import LaneHostIo
+            from .dsp import LaneHostIo, NativeC5x
 
             lane_io = self._lane_io = LaneHostIo()
             if self.trace_rom_link_errors:
@@ -4353,10 +4353,27 @@ class CourierMachine:
                 and os.environ.get("COURIER_COMBINED_LANE_POLL") == "1" else None
             )
 
+            lane_snapshot = (
+                lane_io.snapshot if boot_native and overlay_native
+                and os.environ.get("COURIER_NATIVE_LANE_SNAPSHOT") == "1" else None
+            )
+            native_lane_snapshots = 0
+
             def refresh_native_lanes() -> None:
                 # What the native strobes did is replayed before anything here
-                # reads the state they changed.
-                if pending_lanes is None or pending_lanes():
+                # reads the state they changed. Only reuse the sampled PC if
+                # neither queue requires replay; errors take the old path too.
+                nonlocal native_lane_snapshots
+                pc = None
+                if lane_snapshot is not None and type(bridge.core) is NativeC5x:
+                    snapshot = lane_snapshot(bridge.core.handle)
+                    if not snapshot & 0x30000:
+                        pc = snapshot & 0xFFFF
+                        native_lane_snapshots += 1
+                    else:
+                        bridge._drain_native_boot()
+                        bridge._drain_native_overlay()
+                elif pending_lanes is None or pending_lanes():
                     bridge._drain_native_boot()
                     bridge._drain_native_overlay()
                 served = (
@@ -4371,7 +4388,7 @@ class CourierMachine:
                 active = served and bridge.active
                 state = (
                     bridge.core.handle if served else None,
-                    served and bridge._lanes_live(),
+                    served and (bridge._lanes_live() if pc is None else bridge._lanes_live(pc)),
                     runtime_static and active and bridge._runtime_mode
                     and not bridge._completion_probe,
                     bridge._runtime_pending is not None,
@@ -4469,6 +4486,7 @@ class CourierMachine:
                 (command_port, LANE_RX_ACK_PORT, *lane_ports[::2], 0x1C, 0x1E,
                  *(DSP_RUNTIME_PORTS if boot_native else ())))
             self._refresh_native_lanes = refresh_native_lanes
+            self._native_lane_snapshot_count = lambda: native_lane_snapshots
             uc.native_host_io = (lane_io.function, lane_io.context, host_ports)
             if fixed_refresh[0] is not None:
                 def after_io() -> None:
@@ -4691,6 +4709,8 @@ class CourierMachine:
             bridge_result["line"]["native_worker_polls"] = int(poll.state.polls) if poll else 0
             bridge_result["line"]["native_worker_installed"] = poll is not None
             bridge_result["line"]["native_lane_io"] = self._lane_io is not None
+            count = getattr(self, "_native_lane_snapshot_count", None)
+            bridge_result["line"]["native_lane_snapshots"] = count() if count else 0
         if self.dsp_bridge is not None and self.dsp_tx_pcm:
             self.dsp_bridge.save_tx_pcm(self.dsp_tx_pcm)
         vector_data = bytes(uc.mem_read(0, 0x400))

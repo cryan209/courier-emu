@@ -1149,6 +1149,15 @@ int courier_laneio_has_pending(void *context)
     return !io->boot_events.empty() || !io->boot_error.empty()
         || !io->ov_events.empty() || !io->ov_error.empty();
 }
+// Return the current DSP PC and queue/error presence as a single word.
+// Use the caller's current core, not the lane context's previous pointer:
+// lane refresh also runs while a reset has disabled or replaced its core.
+uint32_t courier_laneio_snapshot(void *context, void *handle)
+{
+    const auto *core = static_cast<const C5xCore *>(handle);
+    return (courier_laneio_has_pending(context) ? 0x10000u : 0u)
+        | (core ? uint32_t(core->program_counter()) : 0x20000u);
+}
 std::size_t courier_laneio_boot_pending(void *context)
 {
     auto *io = static_cast<LaneHostIo *>(context);

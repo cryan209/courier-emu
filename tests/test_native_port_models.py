@@ -370,6 +370,8 @@ def test_combined_pending_lane_events_and_errors():
         def check(expected):
             assert bool(model.has_pending()) == expected
             assert bool(model.boot_pending() or model.overlay_pending()) == expected
+            if model.snapshot is not None:
+                assert model.snapshot(dsp.handle) == (int(expected) << 16) | dsp.pc()
         model.configure(dsp.handle, False, command_port=0x18, ack_port=0x1a,
                         lane_first=0x40, banks=6, dsp_first=0x58, dsp_status=0x56)
         check(False)
@@ -397,3 +399,31 @@ def test_combined_pending_lane_events_and_errors():
     finally:
         model.close()
         dsp.close()
+
+
+def test_lane_snapshot_uses_current_core_not_previously_configured_core():
+    from courier_emu.bridge import CourierDspBridge
+    dsp, replacement = core(), core()
+    model = LaneHostIo()
+    try:
+        if model.snapshot is None:
+            pytest.skip("older prebuilt library")
+        model.configure(dsp.handle, True, command_port=0x18, ack_port=0x1a,
+                        lane_first=0x40, banks=6, dsp_first=0x58, dsp_status=0x56)
+        dsp.set_pc(0x638)
+        assert model.snapshot(None) == 0x20000
+        bridge = CourierDspBridge.__new__(CourierDspBridge)
+        bridge.core = replacement
+        bridge.boot_rom_enabled = bridge.active = bridge.launched = True
+        for pc in (0, 0x637, 0x638, 0x652, 0x653, 0x8000, 0xffff):
+            replacement.set_pc(pc)
+            for started in (False, True):
+                bridge._loader_started = started
+                snap = model.snapshot(replacement.handle)
+                assert snap == pc
+                assert bridge._lanes_live(snap) == bridge._lanes_live()
+        assert model.snapshot(dsp.handle) == 0x638
+    finally:
+        model.close()
+        dsp.close()
+        replacement.close()

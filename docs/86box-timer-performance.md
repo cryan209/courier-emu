@@ -176,3 +176,37 @@ counted 595,944 and 595,948 fused service calls in the enabled runs.
 The modest wall-time differences are encouraging but do not establish
 a repeatable whole-emulator speed gain under variable load. No new
 Windows guest benchmark yet; keep this path opt-in.
+
+## Combined lane-event and DSP-PC snapshot (experimental)
+
+`COURIER_NATIVE_LANE_SNAPSHOT=1` combines the native boot/overlay event and
+error check with the current C5x program counter. It is applicable only
+when both native boot and overlay paths are enabled and the current DSP
+is native. The snapshot receives the actual current core handle, not the
+lane model's previously configured pointer; a missing handle is marked
+invalid. Pending events/errors still take normal boot-then-overlay replay,
+and the PC is reread after replay. No PC is saved across service boundaries.
+The lane-live predicate retains the existing boot, launch and loader-PC
+guards. Older libraries and unsupported cores keep the previous path.
+
+95 focused tests passed, including native loader errors and overlay
+events, explicit replacement of the DSP core, the loader's PC boundaries,
+and the not-yet-started loader guard. Three alternating one-million
+empty-query process CPU measurements (previous combined pending + PC /
+packed snapshot) took 0.5308/0.5242, 0.5696/0.5534, and 0.5485/0.4879 s.
+This is a small reduction in isolated query cost.
+
+Four new 32 KiB original 403 board 2 V.90 calls with the three earlier
+native options enabled transferred the payload exactly. Separate/snapshot
+wall times were 10.382/10.723 s and 10.999/6.454 s under variable
+concurrent host load. The two snapshot runs counted 2,478,334 and
+2,478,309 accepted snapshots and their full G.711 waveforms matched
+the established reference in both directions. The first control
+matched too; the second control differed after sample 157,757 on RX and
+173,702 on TX, with four additional native overlay strobes and a changed
+ordered mailbox log. It still contained exactly the same 256 payload
+frames over 5.339 s of line time, no LAPM retry, RNR, REJ, SREJ or FCS
+errors, and identical received bytes. The difference occurred with the
+new snapshot disabled. All four observed 779 DSP mailbox messages and
+6972 boot strobes. The host timing varies too much to infer an
+end-to-end improvement from the faster snapshot run. Leave opt-in.

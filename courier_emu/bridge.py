@@ -1549,7 +1549,7 @@ class CourierDspBridge:
             f"pc={self.core.state()['pc']:04x})"
         )
 
-    def _rom_loader_armed(self) -> bool:
+    def _rom_loader_armed(self, pc: int | None = None) -> bool:
         """Whether a byte on the command port is really a loader strobe.
 
         Port `0x18` is not the mask-ROM loader's alone: a supervisor routine
@@ -1577,7 +1577,7 @@ class CourierDspBridge:
         """
         if not self._loader_started:
             return True
-        return self.core.pc() in C51_ROM_LOADER_LOOP
+        return (self.core.pc() if pc is None else pc) in C51_ROM_LOADER_LOOP
 
     def _start_rom_loader(self) -> None:
         if not self.boot_rom_enabled or self._loader_started:
@@ -2908,7 +2908,7 @@ class CourierDspBridge:
             self._call_overlay_active = True
         return True
 
-    def _lanes_live(self) -> bool:
+    def _lanes_live(self, pc: int | None = None) -> bool:
         """Whether the transfer window is the resident's data lanes.
 
         Only the ROM protocol shares its window with them, and only once the
@@ -2919,7 +2919,7 @@ class CourierDspBridge:
             and not getattr(self, "is3453", False)
             and self.active
             and self.launched
-            and not self._rom_loader_armed()
+            and not self._rom_loader_armed(pc)
         )
 
     def _lane_word(self, bank: int) -> int:

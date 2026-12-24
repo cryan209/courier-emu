@@ -1446,6 +1446,14 @@ class LaneHostIo:
             pending.restype = ctypes.c_int
             pending.argtypes = [ctypes.c_void_p]
             self.has_pending = partial(pending, self.context)
+        snapshot = getattr(lib, "courier_laneio_snapshot", None)
+        self.snapshot = None
+        if snapshot is not None:
+            from functools import partial
+            snapshot.restype = ctypes.c_uint32
+            snapshot.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            self.snapshot = partial(snapshot, self.context)
+
 
         self.function = ctypes.cast(
             lib.courier_laneio_access, ctypes.c_void_p).value
