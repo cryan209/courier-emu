@@ -228,25 +228,31 @@ class Timer:
 
     def advance(self, tick: int) -> None:
         """Bring the count up to `tick`, latching every max count on the way."""
-        if not self.enabled or not self.counts_internally:
+        control = self.control
+        if not control & CONTROL_ENABLE or control & (CONTROL_EXTERNAL | CONTROL_PRESCALER):
             self.origin = tick
             return
         elapsed = tick - self.origin
         if elapsed <= 0:
             return
-        period = self.period
+        period = self.compare_a or COUNT_MODULUS
+        if control & CONTROL_ALTERNATE:
+            period += self.compare_b or COUNT_MODULUS
         total = self.count + elapsed
-        wraps, self.count = divmod(total, period)
         self.origin = tick
-        if not wraps:
+        # Almost every 64-instruction service lands before the next max
+        # count. Avoid allocating the quotient/remainder tuple in that case.
+        if total < period:
+            self.count = total
             return
+        wraps, self.count = divmod(total, period)
         self.max_counts += wraps
-        self.control |= CONTROL_MAX_COUNT
-        if not self.continuous:
-            # A single-shot timer stops itself on its one max count, and the
-            # count it stops at is the compare, not a wrapped remainder.
-            self.control &= ~CONTROL_ENABLE
+        control |= CONTROL_MAX_COUNT
+        if not control & CONTROL_CONTINUOUS:
+            # Single shot stops on the first max count, as before.
+            control &= ~CONTROL_ENABLE
             self.count = 0
+        self.control = control
 
     def ticks_to_max_count(self) -> int | None:
         """Ticks until the next max count, or None if it will never come."""
