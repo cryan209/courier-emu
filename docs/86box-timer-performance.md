@@ -66,3 +66,30 @@ runs achieved 43.62 and 43.98 kbps of payload in wall time, but CPU load
 varied and this is not a guaranteed throughput gain. These were the
 direct serial-socket harness, not new Win95 HTTP runs. Native tick remains
 opt-in until end-to-end Win95 testing.
+
+### Windows 95 native-timer integration regression
+
+With the experimental kernel enabled, the isolated Windows 95 486 guest
+enumerated the internal Courier, sent its normal AT initialization over
+COM2, dialled the local v90modem answerer, negotiated V.90 52,000/31,200
+and LAPM, and established PPP with PAP and IPCP. The actual Windows
+Winsock test fetched two deterministic binary files through the guest's
+modem (no guest NIC). Both files were read back from the test guest's
+disk and matched the HTTP server's original bytes exactly.
+
+| Payload | Native timer guest time | Payload rate | Exact |
+| --- | ---: | ---: | --- |
+| 16 KiB | 7.622 s | 17.20 kbps | Yes |
+| 64 KiB | 40.598 s | 12.91 kbps | Yes |
+
+PPP reported zero FCS errors. The answerer's LAPM trace contained 693
+I frames, zero retries, REJ, RNR, SREJ or bad FCS. The main downstream
+64 KiB transfer burst contained 542 I frames and 69,305 information octets
+over 10.783 s of sample-derived time (~51.4 kbps), versus a previous
+Python trace of 539 frames, 68,979 octets over 11.272 s (~49.0 kbps).
+The Windows client took 40.598 s for the 64 KiB file despite the near
+line-rate modem burst, compared with previous 27–31 s controls. Host
+load and execution timing varied; the native timer passed functional
+integration but did not establish an application throughput improvement.
+Keep the kernel opt-in. Focus further work on the board scheduler,
+execution pacing and application wall-clock versus simulated line time.
