@@ -2191,9 +2191,9 @@ class CourierMachine:
                 # model has to answer the board's input latches from.
                 fixed_refresh[0]()
 
-        def service_after_tick(_uc: Any, elapsed: int, interrupts_on: bool, frame_snapshot=None) -> None:
+        def service_after_tick(_uc: Any, elapsed: int, interrupts_on: bool, frame_snapshot=None, uart_advanced=False) -> None:
             """Every interrupt source the board raises on a service, once the timers have run."""
-            if self.uart is not None:
+            if self.uart is not None and not uart_advanced:
                 self.uart.advance(self.instructions, self.timers.timebase.cycles_per_instruction)
             # The ROM arms INT1 and starts timer 1 as a stopwatch, then
             # reads that stopwatch in the handler to derive a bit period.
@@ -2625,9 +2625,15 @@ class CourierMachine:
                 self._timer_poll_owed -= elapsed
             if self.emulate_interrupts and self._timer_poll_owed <= 0:
                 self._timer_poll_owed += self._interrupt_poll_instructions
-                self.timers.tick(self.instructions)
+                board_tick = (self.timers.tick_packed_board(self.uart, self.instructions)
+                              if fused_board_tick and type(self.uart) is EbSerial else 0)
+                if count_fused_board and board_tick:
+                    self._fused_board_polls += 1
+                    self._fused_board_uart_polls += board_tick == 2
+                if not board_tick:
+                    self.timers.tick(self.instructions)
                 interrupts_on = bool(_uc.reg_read(UC_X86_REG_FLAGS) & 0x0200)
-                service_after_tick(_uc, elapsed, interrupts_on, frame_snapshot)
+                service_after_tick(_uc, elapsed, interrupts_on, frame_snapshot, board_tick == 2)
             elif (self.emulate_interrupts and self.quad_terminal is not None
                   and self.online_mode and self.uart is not None
                   and (self.uart.transmit_busy or self.uart.pending)):
@@ -2761,6 +2767,11 @@ class CourierMachine:
                         self._refresh_native_lanes()
             service_tail(_uc, elapsed, frame_snapshot)
 
+        fused_board_tick = (os.environ.get("COURIER_NATIVE_PACKED_UART") == "1"
+                            and type(self.timers) is TimerBlock
+                            and getattr(self.timers, "_packed_board_tick", None) is not None)
+        count_fused_board = fused_board_tick and os.environ.get("COURIER_COUNT_PACKED_UART") == "1"
+        self._fused_board_polls = self._fused_board_uart_polls = 0
         fused_lane_xf = os.environ.get("COURIER_NATIVE_LANE_XF_SNAPSHOT") == "1"
         self._verify_lane_xf_snapshot = os.environ.get("COURIER_VERIFY_LANE_XF_SNAPSHOT") == "1"
         self._verified_lane_xf_checks = 0
@@ -4753,6 +4764,9 @@ class CourierMachine:
             count = getattr(self, "_native_lane_xf_snapshot_count", None)
             bridge_result["line"]["native_lane_xf_snapshots"] = count() if count else 0
             bridge_result["line"]["verified_lane_xf_checks"] = getattr(self, "_verified_lane_xf_checks", 0)
+            if getattr(self, "_fused_board_polls", 0):
+                bridge_result["line"]["fused_board_polls"] = self._fused_board_polls
+                bridge_result["line"]["fused_board_uart_polls"] = self._fused_board_uart_polls
         if self.dsp_bridge is not None and self.dsp_tx_pcm:
             self.dsp_bridge.save_tx_pcm(self.dsp_tx_pcm)
         vector_data = bytes(uc.mem_read(0, 0x400))

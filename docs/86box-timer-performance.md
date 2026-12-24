@@ -486,3 +486,72 @@ remains experimental and defaults are unchanged.
 
 229 focused native interpreter, board-clock, timer, IRQ, serial and DTE
 regressions passed with the packed mode enabled.
+
+### Fused native timer and UART clock (opt-in)
+
+When `COURIER_NATIVE_PACKED_TIMERS=1` is already in use, setting
+`COURIER_NATIVE_PACKED_UART=1` combines the periodic timer and integrated
+80C186EB UART clock service in the C++ interpreter extension. Firmware
+register reads/writes retain the ordinary EbSerial Python state, not a
+second shadow UART. The native kernel converts the current instruction
+clock to timer ticks in the same arithmetic order, advances the three
+packed timers, then updates the UART clock and both transmit slots. TI
+asserts at the original stop-bit boundary; a second byte begins at the
+first frame end even if a poll crosses both deadlines. C++ reports a
+coalesced TI edge to the Python request latch before board interrupt
+arbitration. RX delivery, CTS, status clearing, priority, XF, and all
+INT0/INT1/EOI behavior remain in their original paths. Separate MMIO UART
+advancement also remains unchanged, as do the existing quiet worker and
+fast-service paths.
+
+The kernel reports separate completion of the timer and UART parts, so a
+declined UART cannot cause a second timer tick. A changed timer list or
+unsupported clock declines both; an unsupported UART value leaves the
+UART unchanged for the reference path. Old libraries lacking the entry
+point use the separate scheduler. The option is disabled by default.
+`COURIER_COUNT_PACKED_UART=1` adds diagnostic counters for accepted timer
+and UART services; not a performance setting.
+
+The first experimental packed UART property-proxy design took
+1.019–1.057 s versus 0.900–0.934 s separate for one million mixed polls.
+It was abandoned. A dictionary-backed quiet-only kernel also cost more.
+The final dictionary-backed kernel handles actual transmit events and
+performs the timer time conversion inside the same call. Three
+one-million-poll CPU-time comparisons (separate packed timer + Python
+UART / fused C++) took 0.816/0.653, 0.766/0.685, and 0.832/0.705 s, an
+11–20% reduction in this isolated mixed scheduler workload. All final
+states, UART requests and timer IRQ state matched. Reproduce using
+`PYTHONPATH=. python tools/bench_packed_board.py`.
+
+The randomized 100,000-operation regression covers UART divisor/control
+writes, TX buffering, RX delivery, read-to-clear status, independently
+timed MMIO, timer register accesses and controller mask/IRQ operations.
+Additional tests cover both TX slots crossing a single poll, RX-before-TX
+priority, old extension fallback, unsupported UART state after a valid
+timer tick, and 25 MHz/fractional clock conversion.
+
+Four fresh stock 403 board 2 V.90 signal-socket calls, alternating separate
+packed timer + Python UART and fused C++ board clock, delivered the same
+32 KiB binary payload exactly, 52,000/31,200 bps. All four full G.711
+streams were byte-identical in each direction (199,920 octets per
+direction). All 256 full-size LAPM I frames arrived without retries,
+bad FCS, REJ, SREJ or RNR; line time 5.340 s, about 49.1 kbps payload.
+Each call recorded 35 timer interrupts and zero UART overruns. The final
+diagnostic run counted 2,468,079 fused timer polls, with all 2,468,079 UART
+clocks successfully handled by the extension.
+
+| Board clock | Worker CPU before data (s) | Worker data CPU (s) | Data wall (s) |
+|---|---:|---:|---:|
+| Separate | 45.30 | 9.27 | 9.364 |
+| Fused | 41.05 | 6.42 | 6.454 |
+| Separate | 26.92 | 6.47 | 6.529 |
+| Fused + diagnostic count | 43.21 | 9.22 | 9.491 |
+
+Host contention varied, and the diagnostic run includes counting overhead.
+No reliable whole-emulator or Win95 throughput improvement is claimed.
+
+Final guarded code passed 128 focused timer, UART, native service, frame
+IRQ, port model and serial PnP regressions with the fused mode enabled.
+The published benchmark repeated with the final exact-timebase guard:
+0.797/0.679, 0.791/0.676, and 0.789/0.667 seconds, or 14.6–15.5% less
+isolated scheduler CPU; all final state comparisons matched.

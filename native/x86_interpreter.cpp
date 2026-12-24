@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <csetjmp>
+#include <cmath>
 namespace {
 enum { AX,CX,DX,BX,SP,BP,SI,DI,ES,CS,SS,DS,IP,F };
 constexpr uint32_t CF=1, PF=4, AF=16, ZF=64, SF=128, IF=512, DF=1024, OF=2048;
@@ -780,18 +781,14 @@ static PyObject *tick_timers_python(PyObject *, PyObject *args) {
 // aliases this storage, so there is no import/export of 21 Python integers
 // per poll. A non-native field (overflow/type), changed timer list, or
 // unsupported buffer declines before committing anything.
-static PyObject *tick_packed_timers_python(PyObject *, PyObject *args) {
-    PyObject *timers,*owners,*pending,*storage,*tick_obj;
-    if (!PyArg_ParseTuple(args,"OOOOO",&timers,&owners,&pending,&storage,&tick_obj))
-        return nullptr;
+static PyObject *tick_packed_timers_at(PyObject *timers, PyObject *owners,
+        PyObject *pending, PyObject *storage, long long tick) {
     if (!PyList_CheckExact(timers) || PyList_GET_SIZE(timers)!=3 ||
         !PyTuple_CheckExact(owners) || PyTuple_GET_SIZE(owners)!=3 ||
-        !PyList_CheckExact(pending) || !PyLong_CheckExact(tick_obj))
+        !PyList_CheckExact(pending))
         Py_RETURN_FALSE;
     for (int i=0;i<3;i++) if (PyList_GET_ITEM(timers,i)!=PyTuple_GET_ITEM(owners,i))
         Py_RETURN_FALSE;
-    const long long tick=PyLong_AsLongLong(tick_obj);
-    if (PyErr_Occurred()) { PyErr_Clear(); Py_RETURN_FALSE; }
     if (tick < -TIMER_LIMIT || tick > TIMER_LIMIT) Py_RETURN_FALSE;
     Py_buffer view{};
     if (PyObject_GetBuffer(storage,&view,PyBUF_WRITABLE|PyBUF_FORMAT|PyBUF_C_CONTIGUOUS)<0) {
@@ -819,7 +816,118 @@ static PyObject *tick_packed_timers_python(PyObject *, PyObject *args) {
     Py_RETURN_TRUE;
 }
 
+static PyObject *tick_packed_timers_python(PyObject *, PyObject *args) {
+    PyObject *timers,*owners,*pending,*storage,*tick_obj;
+    if (!PyArg_ParseTuple(args,"OOOOO",&timers,&owners,&pending,&storage,&tick_obj))
+        return nullptr;
+    if (!PyLong_CheckExact(tick_obj)) Py_RETURN_FALSE;
+    const long long tick=PyLong_AsLongLong(tick_obj);
+    if (PyErr_Occurred()) { PyErr_Clear(); Py_RETURN_FALSE; }
+    return tick_packed_timers_at(timers,owners,pending,storage,tick);
+}
+
+// Advance the exact EB UART clock using its ordinary Python dictionary.
+// Fast case: no TX event, publish the two clock fields without allocating.
+// Due case: compute both shifter slots and return a coalesced TI edge. The
+// caller queues the request before Python's interrupt arbitration.
+enum UartKey { U_END,U_STOP,U_NOW,U_CPI,U_BUFFER,U_BAUD,U_TI };
+static int uart_clock_advance(PyObject *uart, PyObject *keys, PyObject *now, PyObject *cpi) {
+    if (!PyDict_CheckExact(uart) || !PyTuple_CheckExact(keys) ||
+        PyTuple_GET_SIZE(keys)!=7 || !PyLong_CheckExact(now) ||
+        !PyFloat_CheckExact(cpi)) return 0;
+    auto *end_obj=PyDict_GetItemWithError(uart,PyTuple_GET_ITEM(keys,U_END));
+    if (PyErr_Occurred()) return -1;
+    if (!end_obj) return 0;
+    if (end_obj!=Py_None) {
+        if (!PyLong_CheckExact(end_obj)) return 0;
+        int end_due=PyObject_RichCompareBool(now,end_obj,Py_GE);
+        if (end_due<0) return -1;
+        auto *stop_obj=PyDict_GetItemWithError(uart,PyTuple_GET_ITEM(keys,U_STOP));
+        if (PyErr_Occurred()) return -1;
+        if (!stop_obj) return 0;
+        int stop_due=0;
+        if (stop_obj!=Py_None) {
+            if (!PyLong_CheckExact(stop_obj)) return 0;
+            stop_due=PyObject_RichCompareBool(now,stop_obj,Py_GE);
+            if (stop_due<0) return -1;
+        }
+        if (end_due || stop_due) {
+            // Bound native arithmetic; unusual diagnostic state falls back
+            // with the original UART dictionary and request queue intact.
+            constexpr long long limit=1LL<<50;
+            const long long n=PyLong_AsLongLong(now), old_end=PyLong_AsLongLong(end_obj);
+            const long long old_stop=stop_obj==Py_None?-1:PyLong_AsLongLong(stop_obj);
+            if (PyErr_Occurred()) { PyErr_Clear(); return 0; }
+            if (n<0 || n>limit || old_end<0 || old_end>limit ||
+                (stop_obj!=Py_None && (old_stop<0 || old_stop>limit))) return 0;
+            const double cycles=PyFloat_AS_DOUBLE(cpi);
+            if (!(cycles>=1.0/1024 && cycles<=double(limit))) return 0;
+            auto *buf=PyDict_GetItemWithError(uart,PyTuple_GET_ITEM(keys,U_BUFFER));
+            auto *baud=PyDict_GetItemWithError(uart,PyTuple_GET_ITEM(keys,U_BAUD));
+            if (PyErr_Occurred()) return -1;
+            if (!buf || !baud || (buf!=Py_None && !PyLong_CheckExact(buf)) ||
+                !PyLong_CheckExact(baud)) return 0;
+            const long long divisor=PyLong_AsLongLong(baud);
+            if (PyErr_Occurred()) { PyErr_Clear(); return 0; }
+            if (divisor<0 || divisor>65535) return 0;
+            bool buffered=buf!=Py_None, edge=false;
+            long long end=old_end, stop=old_stop;
+            while (end>=0) {
+                if (stop>=0 && n>=stop) { edge=true; stop=-1; }
+                if (n<end) break;
+                const long long previous=end; end=-1;
+                if (buffered) {
+                    buffered=false;
+                    const int bits=8*((int(divisor)&0x7fff)+1);
+                    stop=previous+static_cast<long long>(std::ceil(9*bits/cycles));
+                    end=previous+static_cast<long long>(std::ceil(10*bits/cycles));
+                    if (end>limit) return 0;
+                }
+            }
+            RunnerRef new_end(end<0?Py_NewRef(Py_None):PyLong_FromLongLong(end));
+            RunnerRef new_stop(stop<0?Py_NewRef(Py_None):PyLong_FromLongLong(stop));
+            if (!new_end || !new_stop) return -1;
+            if (PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_END),new_end.p)<0 ||
+                PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_STOP),new_stop.p)<0 ||
+                (!buffered && PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_BUFFER),Py_None)<0) ||
+                (edge && PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_TI),Py_True)<0) ||
+                PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_NOW),now)<0 ||
+                PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_CPI),cpi)<0) return -1;
+            return edge?2:1;
+        }
+    }
+    if (PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_NOW),now)<0 ||
+        PyDict_SetItem(uart,PyTuple_GET_ITEM(keys,U_CPI),cpi)<0) return -1;
+    return 1;
+}
+
+// Timer poll followed by UART clock in one extension call. Return 0 if
+// timers declined, 1 if just timers ran, 2 if both completed, 3 if TI
+// asserted. Python queues TI before arbitration (same one-request latch).
+static PyObject *tick_packed_board_python(PyObject *, PyObject *args) {
+    PyObject *timers,*owners,*pending,*storage,*divisor,*uart,*keys,*now,*cpi;
+    if (!PyArg_ParseTuple(args,"OOOOOOOOO",&timers,&owners,&pending,&storage,&divisor,
+                         &uart,&keys,&now,&cpi)) return nullptr;
+    if (!PyLong_CheckExact(now) || !PyLong_CheckExact(divisor) ||
+        !PyFloat_CheckExact(cpi)) return PyLong_FromLong(0);
+    const double instructions=PyLong_AsDouble(now);
+    const double div=PyLong_AsDouble(divisor);
+    if (PyErr_Occurred()) { PyErr_Clear(); return PyLong_FromLong(0); }
+    // Same operations and order as ticks_for: int(instructions * (CPI/div)).
+    const double tick= instructions*(PyFloat_AS_DOUBLE(cpi)/div);
+    if (!std::isfinite(tick) || div<=0 || tick < -double(TIMER_LIMIT) ||
+        tick > double(TIMER_LIMIT)) return PyLong_FromLong(0);
+    RunnerRef result(tick_packed_timers_at(timers,owners,pending,storage,
+                                          static_cast<long long>(tick)));
+    if (!result) return nullptr;
+    if (result.p!=Py_True) return PyLong_FromLong(0);
+    const int clocked=uart_clock_advance(uart,keys,now,cpi);
+    if (clocked<0) return nullptr;
+    return PyLong_FromLong(1+clocked);
+}
+
 static PyMethodDef methods[]={
+    {"tick_packed_board",tick_packed_board_python,METH_VARARGS,"Advance packed timers and UART clock together."},
     {"tick_packed_timers",tick_packed_timers_python,METH_VARARGS,"Advance three contiguous board timer records."},
     {"tick_timers",tick_timers_python,METH_VARARGS,"Advance three exact board timers and latch IRQ requests."},
     {"run",run_python,METH_VARARGS,"Execute guarded interpreter instructions."},

@@ -49,6 +49,8 @@ CONTROL_CONTINUOUS = 0x0001
 
 COUNT_MODULUS = 0x10000
 _NATIVE_TIMER_FIELDS = ("control", "compare_a", "compare_b", "count", "origin", "max_counts", "index")
+_UART_CLOCK_FIELDS = ("_tx_end", "_tx_stop", "_now", "_cycles_per_instruction",
+                      "_tx_buffer", "baud_compare", "transmit_complete")
 
 # Interrupt controller registers, at the same peripheral control block. The
 # boot block programs these through I/O space and only then relocates the block
@@ -535,7 +537,24 @@ class TimerBlock:
         self.timers[:] = owners
         self._packed_storage, self._packed_owners = storage, owners
         self._packed_tick = kernel
+        self._packed_board_tick = getattr(module, "tick_packed_board", None)
         self.tick = self._tick_packed
+
+    def tick_packed_board(self, uart, instructions: int) -> int:
+        """0: timers declined; 1: timers ran; 2: also advanced UART and latched any TX request."""
+        kernel = getattr(self, "_packed_board_tick", None)
+        if kernel is None:
+            return 0
+        tb = self.timebase
+        if type(tb) is not Timebase:
+            return 0
+        result = kernel(self.timers, self._packed_owners, self._pending,
+                        self._packed_storage, tb.timer_divisor, uart.__dict__,
+                        _UART_CLOCK_FIELDS, instructions, tb.cycles_per_instruction)
+        if result == 3:
+            uart._request(0x15)
+            return 2
+        return result
 
     def _tick_packed(self, instructions: int) -> None:
         if not self._packed_tick(self.timers, self._packed_owners, self._pending,
