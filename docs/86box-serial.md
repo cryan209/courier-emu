@@ -6,6 +6,9 @@ them. The 86Box side is written for 7.0 and is in the `courier-modem-v7` branch
 of the 86Box fork, not in this repository. (`tools/86box_serial_smoke/86box-v6/`
 has the earlier patches for 6.0; they have no lamps, sound or reconnection.)
 
+The comparison with upstream v90modem/MC'97 and the proposed selectable
+telephone connections is in [86box-line-backends.md](86box-line-backends.md).
+
 ## Using it
 
 Start the modem on the port 86Box looks for:
