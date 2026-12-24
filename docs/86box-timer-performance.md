@@ -210,3 +210,95 @@ errors, and identical received bytes. The difference occurred with the
 new snapshot disabled. All four observed 779 DSP mailbox messages and
 6972 boot strobes. The host timing varies too much to infer an
 end-to-end improvement from the faster snapshot run. Leave opt-in.
+
+## Profile-guided C5x build (experimental)
+
+The native core already uses threaded C++ dispatch. Measure before assuming
+that more aggressive optimization will improve integrated execution.
+`tools/build_c5x_pgo.py` builds a separate Clang library without replacing
+the normal cached library. Example on macOS (use matching Clang and
+llvm-profdata versions):
+
+```sh
+python3 tools/build_c5x_pgo.py generate /tmp/c5x-training.dylib
+export COURIER_C5X_LIBRARY=/tmp/c5x-training.dylib
+export LLVM_PROFILE_FILE=/tmp/c5x-training-%p.profraw
+# Run representative modem calls normally, with clean process exit.
+xcrun llvm-profdata merge -o /tmp/c5x-training.profdata /tmp/c5x-training-*.profraw
+python3 tools/build_c5x_pgo.py use /tmp/c5x-pgo.dylib --profile /tmp/c5x-training.profdata
+export COURIER_C5X_LIBRARY=/tmp/c5x-pgo.dylib
+# Test independent calls and native instruction/interrupt regressions.
+# unset COURIER_C5X_LIBRARY to return to the normal build.
+```
+
+On Linux use matching llvm-profdata without xcrun and .so output names.
+Use the same source revision for both builds; the tool rejects stale or
+missing profile data at compile time and refuses to overwrite existing
+libraries. Keep the training profiles and firmware local.
+
+Apple Clang 17 (arm64) instrumented a stock 403 board 2 call with the
+native timer, mailbox and lane options enabled. The 32 KiB payload
+and G.711 streams matched the established reference, 256 complete
+128-byte I frames, zero retries/bad FCS. Front-end profile counts
+included 374,470,090 step retirements and 799,950,197 condition snapshots
+(including nested/repeated operations); these are execution counts, not
+a time breakdown.
+
+Four independent fresh V.90 calls (normal / PGO / normal / PGO)
+all negotiated 52,000 downstream, 31,200 upstream and delivered the exact
+32 KiB payload with identical full G.711 streams across those four
+runs; 256 I frames and 5.339 s of modem line time in each, zero LAPM
+retries/REJ/RNR/SREJ/bad FCS. CPU time is the Courier worker's CPU time
+(not guest elapsed time); host load and core assignment varied.
+
+| Build | Worker CPU through CONNECT (s) | Worker CPU for data (s) | Data wall (s) |
+|---|---:|---:|---:|
+| Normal | 25.73 | 5.84 | 5.885 |
+| Profile-guided | 26.18 | 5.95 | 5.983 |
+| Normal | 32.93 | 7.71 | 7.760 |
+| Profile-guided | 32.50 | 6.57 | 6.694 |
+
+The first pair is slightly slower with PGO, the second somewhat faster.
+No reliable end-to-end speedup is established. Do not enable by default;
+these builds are optional and the test is direct modem-to-modem, not a
+Windows guest download.
+
+### Direct XC status-flag packing
+
+The profile pointed to `condition_state()`, used at instruction entry
+and cycle accounting. OV, C and TC are initialized or assigned only
+0/1 (arithmetic, LST and interrupt-shadow restore). An experimental
+build packs them directly without three redundant nonzero comparisons.
+It retains the existing delayed-transfer and one-cycle-early XC
+semantics. Build it explicitly:
+
+```sh
+python3 tools/build_c5x_pgo.py baseline /tmp/c5x-flags.dylib --direct-flags
+COURIER_C5X_LIBRARY=/tmp/c5x-flags.dylib python3 -m pytest -q tests/test_c5x_xc_sampling.py
+```
+
+The 48 new status-load cases cover every combination of OV, C and TC
+and each positive/negative XC predicate. The full focused native suite
+passed 229 tests with the direct-flags library and 229 with PGO.
+The directly compiled flag experiment and the tool-built version both
+passed the same suite.
+
+A synthetic status-load/arithmetic/conditional/store/branch loop ran
+40 million requested cycles per comparison. Three alternating normal /
+direct-flags process-CPU times were 0.164878/0.157153,
+0.158603/0.141586 and 0.146895/0.147515 s, identical final state,
+memory and retired instruction/cycle counts. This is a small,
+workload-specific improvement, not a universal speedup.
+
+Two further fresh stock 403 V.90 calls using the flag experiment and
+normal library respectively delivered the same 32 KiB with matching
+full 199,920-byte G.711 streams in both directions. Both had 256 I frames,
+5.340 s line time, zero retries, REJ, RNR, SREJ or bad FCS. This paired
+run differed in waveform from the earlier PGO pair (first difference
+after the CONNECT boundary), not from each other. The worker consumed
+5.73 versus 6.58 CPU seconds for data (about 13% less); wall data time
+5.761 versus 6.614 s (45.5 versus 39.6 kbps). CPU before CONNECT was
+29.18 versus 29.46 s. Each observed 779 mailbox messages, 6972 boot
+strobes and 9896 overlay strobes. This single live pair is encouraging
+but needs replication, including in the Windows guest. Leave the
+compile-time option off by default.

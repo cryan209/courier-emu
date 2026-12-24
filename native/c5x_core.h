@@ -592,8 +592,17 @@ private:
     bool m_delay_condition_pending = false;
     ConditionState condition_state() const
     {
+#ifdef COURIER_C5X_DIRECT_FLAGS
+        // OV, C and TC are architectural one-bit flags (reset, arithmetic,
+        // status-register loads and the interrupt shadow all preserve 0/1).
+        // Pack them directly rather than normalizing three flags twice per
+        // instruction. XC retains the original one-cycle-early sample.
+        return uint64_t(uint32_t(m_acc))
+            | uint64_t(m_st0.ov | m_st1.c << 1 | m_st1.tc << 2) << 32;
+#else
         return uint64_t(uint32_t(m_acc))
             | uint64_t((m_st0.ov != 0) | (m_st1.c != 0) << 1 | (m_st1.tc != 0) << 2) << 32;
+#endif
     }
     void execute_opcode();
     bool step_front_rare();

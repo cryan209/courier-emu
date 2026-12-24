@@ -50,3 +50,22 @@ def test_logical_long_immediates_take_two_cycles(opcode):
     with core:
         core.set_pc(0x6000); before=core.state()['cycles']; core.step(1)
         assert core.state()['cycles']-before==2
+
+
+@pytest.mark.parametrize("flags", range(8))
+@pytest.mark.parametrize("xc,bit,want", [
+    (0xf722, 0, True), (0xf702, 0, False),  # OV / NOV
+    (0xf711, 1, True), (0xf701, 1, False),  # C / NC
+    (0xf500, 2, True), (0xf600, 2, False),  # TC / NTC
+])
+def test_xc_samples_all_status_load_flag_combinations(flags, xc, bit, want):
+    # Both LST instructions take two cycles. The complete status words
+    # contain unrelated bits too, but OV/C/TC are always one-bit fields.
+    words = (0x0e60, 0x0f61, xc, 0xae62, 0xa55a, 0x8b00)
+    with NativeC5x.from_program(0x6000, struct.pack('<6H', *words)) as core:
+        core.set_pc(0x6000)
+        core.set_data(0x60, 0xe800 | ((flags & 1) << 12))
+        core.set_data(0x61, 0xe454 | ((flags & 2) << 8) | ((flags & 4) << 9))
+        core.set_data(0x62, 0)
+        core.step(4)
+        assert core.data(0x62) == (0xa55a if bool(flags & (1 << bit)) == want else 0)
