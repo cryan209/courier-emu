@@ -1935,6 +1935,25 @@ int courier_c5x_service_step(void *handle, uint64_t count, uint16_t port,
     }
 }
 
+// The full board service needs the last posted mailbox word only if the
+// write counter advanced. Keep the observation on the same core/epoch as
+// the cycle step; no host latch is acknowledged or consumed here.
+int courier_c5x_service_step_mailbox(void *handle, uint64_t count,
+    uint16_t tag_port, uint16_t word_port, uint64_t previous_writes,
+    uint64_t *out, char *error, std::size_t error_size)
+{
+    const int result = courier_c5x_service_step(handle, count, word_port,
+        out, error, error_size);
+    if (result) return result;
+    const auto *core = static_cast<const C5xCore *>(handle);
+    out[4] = out[5] = 0;
+    if (out[2] > previous_writes) {
+        out[4] = core->io_output(tag_port);
+        out[5] = core->io_output(word_port);
+    }
+    return 0;
+}
+
 std::size_t courier_c5x_advance_imodem(void *handle, uint64_t count,
     std::size_t tx_start, uint8_t *tx, std::size_t tx_capacity,
     uint64_t *values, std::size_t value_count,

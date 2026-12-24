@@ -137,3 +137,42 @@ larger-transfer recovery and timing are independent of the combined
 poll switch. The full emulator is not consistently real-time under load;
 keep the optimization opt-in and measure frame-level wall/line pacing
 rather than changing modulation parameters.
+
+## Fused C5x board-service mailbox observation
+
+`COURIER_NATIVE_MAILBOX_SERVICE=1` combines the regular C5x cycle-budget
+step and immediate mailbox/TDM observations in one native call.
+The old loop still owns timing, debt repayment, and IRQ scheduling.
+The native result includes elapsed instructions/cycles, write count, TDM
+state, and the final mailbox tag/word only when the write count advanced.
+It does not acknowledge or consume a pending word. The Python histogram
+keeps the previous sampling behavior even when multiple writes occur
+between observations. Sub-cycle debt, non-ROM cores and old libraries
+use the original path; no change to default behavior is requested.
+
+A randomized 5,000-service comparison includes real DSP OUT instructions,
+fractional cycle debt, multiple writes per observation, reset epochs and
+TDM state transitions. Complete core state, port statistics, debt, CPI
+and mailbox histograms matched on every service. The native service was
+accepted over 3,000 times. 91 focused tests passed; the two new tests
+also passed after adding the utilization counter. A prebuilt earlier
+library passed the no-step fallback test.
+
+Three alternating 100,000-service process CPU benchmarks with genuine
+mailbox-writing instructions took 0.6532/0.4014, 0.6395/0.4126 and
+0.6248/0.4054 seconds (separate/fused), a 35–39% reduction for that
+isolated operation. The whole board service has other costs.
+
+Four fresh V.90 52,000/31,200 signal-socket calls using the original
+403 board 2 firmware, native timer and combined lane poll transferred
+the same 32 KiB binary payload. Separate/fused wall times were
+11.522/10.879 s and 11.127/10.858 s under concurrent CPU load. All
+payloads and complete 199,920-octet G.711 streams each direction were
+identical to the earlier reference. All carried 256 full LAPM I
+frames over 5.339 s without retries, REJ, RNR, SREJ or bad FCS.
+Each produced 779 observed mailbox messages, identical tag histograms
+and ordered mailbox logs, and identical boot/overlay counters. The report
+counted 595,944 and 595,948 fused service calls in the enabled runs.
+The modest wall-time differences are encouraging but do not establish
+a repeatable whole-emulator speed gain under variable load. No new
+Windows guest benchmark yet; keep this path opt-in.

@@ -488,6 +488,12 @@ class NativeC5x:
         lib.courier_c5x_service_step.argtypes = [
             ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint16, ctypes.c_void_p,
             ctypes.c_char_p, ctypes.c_size_t]
+        self._service_mailbox_function = getattr(lib, "courier_c5x_service_step_mailbox", None)
+        if self._service_mailbox_function is not None:
+            self._service_mailbox_function.argtypes = [
+                ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint16, ctypes.c_uint16,
+                ctypes.c_uint64, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
+            self._service_mailbox_function.restype = ctypes.c_int
         lib.courier_c5x_step_until.argtypes = [
             ctypes.c_void_p, ctypes.c_int, ctypes.c_uint16, ctypes.c_uint64,
             ctypes.c_uint64, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
@@ -591,6 +597,20 @@ class NativeC5x:
         if result:
             raise RuntimeError(error.value.decode("utf-8", "replace"))
         return out[0], out[1], out[2], bool(out[3])
+
+    def service_step_mailbox(self, count: int, tag: int, word: int,
+                             previous_writes: int) -> tuple[int, int, int, bool, int, int]:
+        """Step and snapshot the final mailbox write (if any), without an ACK."""
+        cells = self.__dict__.get("_service_mailbox_cells")
+        if cells is None:
+            out = (ctypes.c_uint64 * 6)()
+            cells = self._service_mailbox_cells = (out, ctypes.addressof(out), self._error_buffer)
+        out, address, error = cells
+        result = self._service_mailbox_function(
+            self.handle, count, tag, word, previous_writes, address, error, len(error))
+        if result:
+            raise RuntimeError(error.value.decode("utf-8", "replace"))
+        return out[0], out[1], out[2], bool(out[3]), out[4], out[5]
 
     @property
     def _error_buffer(self):

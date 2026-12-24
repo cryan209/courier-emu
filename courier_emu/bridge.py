@@ -422,6 +422,7 @@ class BridgeStatus:
     dsp_mmr_writes: dict[str, int] | None = None
     dsp_cells: dict[str, str] | None = None
     dsp_writes: list[dict[str, int]] | None = None
+    native_mailbox_services: int = 0
     configured_scheduling_batch: int = 256
     scheduling_batch: int = 256
     scheduling_batch_changes: list[dict[str, Any]] = field(default_factory=list)
@@ -715,6 +716,8 @@ class CourierDspBridge:
         # DSP cycles owed, carried between batches so the average ratio stays
         # exact. It goes negative when a batch's last instruction overshoots.
         self._dsp_cycle_debt = 0.0
+        self._native_mailbox_service = os.environ.get("COURIER_NATIVE_MAILBOX_SERVICE") == "1"
+        self._native_mailbox_services = 0
         # Recent cycles per instruction, to size each step call.
         self._dsp_cpi = 1.35
         # The board's own ratio, so a re-pin reaches the scheduler. It starts
@@ -2878,6 +2881,33 @@ class CourierDspBridge:
         if ran > 0:
             self._dsp_cpi = 0.9 * self._dsp_cpi + 0.1 * max(1.0, (cycles - start_cycles) / ran)
 
+    def _run_native_mailbox_service(self) -> bool:
+        """Fuse the regular C5x cycle step and its immediate observations.
+
+        Decline before stepping on an unsupported core, old native library,
+        disabled ROM mailbox, or sub-cycle debt. The original path handles
+        those cases (including reset/overlay bookkeeping) unchanged.
+        """
+        core = self.core
+        if (not getattr(self, "_native_mailbox_service", False)
+                or not self.boot_rom_enabled or type(core) is not NativeC5x
+                or core._service_mailbox_function is None or self._dsp_cycle_debt < 1):
+            return False
+        previous = self._dsp_mailbox_writes
+        ran, elapsed, writes, tdm_active, tag, word = core.service_step_mailbox(
+            max(1, int(self._dsp_cycle_debt)), HOST_TAG_CELL, HOST_WORD_CELL, previous)
+        self._dsp_cycle_debt -= elapsed
+        if ran > 0:
+            self._dsp_cpi = 0.9 * self._dsp_cpi + 0.1 * max(1.0, elapsed / ran)
+        self._native_mailbox_services += 1
+        self._dsp_mailbox_writes = writes
+        if writes > previous:
+            self.dsp_originated_messages += 1
+            self.dsp_originated_tags[f"{tag:04x}:{word:04x}"] += 1
+        if not self._call_overlay_active and tdm_active:
+            self._call_overlay_active = True
+        return True
+
     def _lanes_live(self) -> bool:
         """Whether the transfer window is the resident's data lanes.
 
@@ -3273,16 +3303,18 @@ class CourierDspBridge:
                 self._resume_armed_call()
             if self.rx_acquisition_assist:
                 self._maybe_assist_t1_acquisition(self.core.serial_state())
-            self._run_dsp_cycles()
-            self._collect_dsp_messages()
-            if (
-                not self._call_overlay_active
-                and hasattr(self.core, "call_tdm_active")
-                and self.core.call_tdm_active()
-            ):
-                # The native scheduler has now crossed the recovered entry
-                # ABI; only this edge publishes the overlay to bridge users.
-                self._call_overlay_active = True
+            if (not getattr(self, "_native_mailbox_service", False)
+                    or not self._run_native_mailbox_service()):
+                self._run_dsp_cycles()
+                self._collect_dsp_messages()
+                if (
+                    not self._call_overlay_active
+                    and hasattr(self.core, "call_tdm_active")
+                    and self.core.call_tdm_active()
+                ):
+                    # The native scheduler has now crossed the recovered entry
+                    # ABI; only this edge publishes the overlay to bridge users.
+                    self._call_overlay_active = True
             if self.sip is not None and self._sip_line is None:
                 # The loop path already carries this audio, at the line's rate
                 # rather than the codec's; taking it again here would send the
@@ -4147,6 +4179,7 @@ class CourierDspBridge:
             mailbox_windows=dict(self.mailbox_windows.most_common()),
             runtime_messages=list(self.runtime_messages),
             runtime_message_counts=dict(self.runtime_message_counts.most_common()),
+            native_mailbox_services=getattr(self, "_native_mailbox_services", 0),
             configured_scheduling_batch=self._configured_batch,
             scheduling_batch=self.batch,
             scheduling_batch_changes=list(self._scheduling_batch_changes),
