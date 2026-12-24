@@ -302,3 +302,35 @@ after the CONNECT boundary), not from each other. The worker consumed
 strobes and 9896 overlay strobes. This single live pair is encouraging
 but needs replication, including in the Windows guest. Leave the
 compile-time option off by default.
+
+### Windows 95 with all current C++ options
+
+An isolated clone of the previous 486 Windows 95 test disk was booted
+with the internal ISA PnP Courier at COM2/IRQ3 and no guest NIC. The
+original 403 firmware dialled the local v90modem peer using the normal
+Windows Dial-Up Networking initialization. The caller library was the
+non-PGO `--direct-flags` build, with native timer, combined lane poll,
+fused mailbox service and native lane snapshot enabled. It loaded the
+experimental library and reported 2,283,515 native mailbox services
+and 9,233,432 lane snapshots.
+
+The Windows Winsock client negotiated V.90 52,000/31,200/LAPM,
+authenticated PAP, established IPCP, and received the following local
+HTTP files. Both were read back from the actual guest FAT disk after
+the test ended and matched the original SHA-256 hashes.
+
+| Payload | Windows elapsed time | Payload rate | Exact |
+|---|---:|---:|---|
+| 16 KiB | 8.595 s | 15.25 kbps | Yes |
+| 64 KiB | 32.116 s | 16.32 kbps | Yes |
+
+Zero PPP FCS errors and 693 LAPM I frames, zero retries, REJ, RNR,
+SREJ or bad FCS. The 64 KiB burst contained 542 consecutive I frames,
+69,304 information octets over 11.334 s of sample-derived modem time
+(48.92 kbps). The 32.116 s guest completion time is 2.83 times the
+main modem burst. The preceding native-timer-only run took 40.598 s
+for 64 KiB; earlier 10 ms control completed in 27.051 s. The current
+host was heavily loaded with unrelated processes, so the single new
+run proves stable actual Windows interoperability, not a controlled
+speedup. The bottleneck remains outside raw modem line throughput.
+Keep the options experimental pending a same-clone CPU-controlled A/B.
