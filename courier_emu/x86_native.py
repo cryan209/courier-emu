@@ -57,6 +57,7 @@ class NativeInterpreter:
             and getattr(cpu, 'native_after_run_gate', None) is not None else None)
         self._inject_interrupt = module.inject_interrupt
         self._dispatch_board_irq = getattr(module, "dispatch_board_irq", None)
+        self._dispatch_board_irq_redirect = getattr(module, "dispatch_board_irq_redirect", None)
         self.guard = bytearray(len(cpu.memory))
         self.signature = None
         self.retired = 0
@@ -102,9 +103,16 @@ class NativeInterpreter:
     def inject_interrupt(self, cpu, vector):
         return bool(self._inject_interrupt(cpu.regs, cpu.memory, vector))
 
-    def dispatch_board_irq(self, cpu, vector):
+    def dispatch_board_irq(self, cpu, vector, *, require_redirect=False):
         """Guarded 80186 board entry; None leaves state untouched for Python."""
-        if self._dispatch_board_irq is None or type(cpu) is not Uc or cpu.profile != "186eb":
+        if type(cpu) is not Uc or cpu.profile != "186eb":
+            return None
+        if require_redirect:
+            if self._dispatch_board_irq_redirect is None:
+                return None
+            return self._dispatch_board_irq_redirect(cpu.regs, cpu.memory, cpu.mapped,
+                    cpu._read_hooks, cpu._write_hooks, vector, True)
+        if self._dispatch_board_irq is None:
             return None
         return self._dispatch_board_irq(cpu.regs, cpu.memory, cpu.mapped,
                                         cpu._read_hooks, cpu._write_hooks, vector)

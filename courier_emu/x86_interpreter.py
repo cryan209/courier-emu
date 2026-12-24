@@ -265,6 +265,8 @@ class Uc:
         # wants the dispatch edge not charged (the run loop's own path for the
         # same interrupt is not charged either).
         self.redirect_is_free = False
+        # A guarded board IRQ entered at a clock boundary, before code hooks.
+        self.board_irq_reentry = False
         self.native_mmio_batch: tuple[tuple[int, int], ...] = ()
         self.native_mmio_callback: Callable[[memoryview, int], None] | None = None
         # A watched write can schedule device updates after the instruction
@@ -976,6 +978,12 @@ class Uc:
                 self._clock_next = clock_next
                 if not self.running:
                     break
+                if self.board_irq_reentry:
+                    # Entry replaced CS:IP before the old instruction ran.
+                    # Re-enter the engine without charging a retired edge or
+                    # executing old-PC hooks (the outer stop path did neither).
+                    self.board_irq_reentry = False
+                    continue
                 if (native is not None and native_service_reentry
                         and self._after_instruction is None
                         and not self.redirect_is_free

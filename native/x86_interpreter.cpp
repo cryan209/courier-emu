@@ -706,8 +706,8 @@ static bool board_irq_hooked(PyObject *hooks, uint32_t address) {
 
 static PyObject *dispatch_board_irq_python(PyObject *,PyObject *args) {
     PyObject *registers,*memory,*mapped,*reads,*writes;
-    unsigned vector;
-    if (!PyArg_ParseTuple(args,"OOOOOI",&registers,&memory,&mapped,&reads,&writes,&vector))
+    unsigned vector; int require_redirect=0;
+    if (!PyArg_ParseTuple(args,"OOOOOI|p",&registers,&memory,&mapped,&reads,&writes,&vector,&require_redirect))
         return nullptr;
     if (!PyList_CheckExact(registers)||PyList_GET_SIZE(registers)!=14||
         !PyByteArray_CheckExact(memory)||PyByteArray_GET_SIZE(memory)!=0x100000||
@@ -756,9 +756,11 @@ static PyObject *dispatch_board_irq_python(PyObject *,PyObject *args) {
     }
     const uint16_t offset=uint16_t(vec[0]|uint16_t(vec[1])<<8);
     const uint16_t segment=uint16_t(vec[2]|uint16_t(vec[3])<<8);
+    const uint32_t physical=(uint32_t(segment)*16+offset)&0xfffff;
+    if(require_redirect && physical==((r[2]*16+r[3])&0xfffff)) Py_RETURN_NONE;
     RunnerRef new_sp(PyLong_FromUnsignedLong(sp)),new_f(PyLong_FromUnsignedLong(r[4]&~IF)),
         new_cs(PyLong_FromUnsignedLong(segment)),new_ip(PyLong_FromUnsignedLong(offset)),
-        pc(PyLong_FromUnsignedLong((uint32_t(segment)*16+offset)&0xfffff));
+        pc(PyLong_FromUnsignedLong(physical));
     if(!new_sp||!new_f||!new_cs||!new_ip||!pc) return nullptr;
     for(int i=0;i<3;i++){
         mem[addresses[i]]=uint8_t(values[i]);mem[addresses[i]+1]=uint8_t(values[i]>>8);
@@ -1013,6 +1015,7 @@ static PyObject *tick_packed_board_python(PyObject *, PyObject *args) {
 
 static PyMethodDef methods[]={
     {"dispatch_board_irq",dispatch_board_irq_python,METH_VARARGS,"Enter guarded 80186 board IRQ exactly."},
+    {"dispatch_board_irq_redirect",dispatch_board_irq_python,METH_VARARGS,"Enter board IRQ only if it redirects execution."},
     {"tick_packed_board",tick_packed_board_python,METH_VARARGS,"Advance packed timers and UART clock together."},
     {"tick_packed_timers",tick_packed_timers_python,METH_VARARGS,"Advance three contiguous board timer records."},
     {"tick_timers",tick_timers_python,METH_VARARGS,"Advance three exact board timers and latch IRQ requests."},

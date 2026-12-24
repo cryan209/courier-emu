@@ -2191,6 +2191,51 @@ class CourierMachine:
                 # model has to answer the board's input latches from.
                 fixed_refresh[0]()
 
+        inline_frame_irq = (
+            os.environ.get("COURIER_INLINE_FRAME_IRQ") == "1"
+            and os.environ.get("COURIER_NATIVE_BOARD_IRQ") == "1"
+            and self.cpu_engine == "interpreter"
+            and self._rom_tick and not self._quad_profile
+            and not self._supervisor_23)
+        in_full_clock_callback = [False]
+        deferred_frame_irq = [False]
+        self._inline_frame_irqs = self._inline_frame_fallbacks = 0
+
+        def frame_irq_alone(_uc: Any) -> bool:
+            # No competing source or outstanding action the outer loop would
+            # have processed first. This is tested after the suffix too.
+            return bool(
+                _uc.running and self.online_mode and not self.stop_requested
+                and self._int0_pending == INT0_VECTOR and not self._int0_in_service
+                and self._external_interrupt_pending is None
+                and self._int1_pending is None and self._timer_interrupt_pending is None
+                and (self.uart is None or not self.uart.pending)
+                and not self._serial_irq_requested and not self._timer_irq_requested
+                and not self._service_resume and self.cpu_fault is None and self.interrupt is None
+                and not self._serial_started and not self._tick_owed
+                and self._rom_link_errors is None
+                and _uc._native is not None and not _uc.halted
+                and _uc._after_instruction is None and _uc._irq_retry is None
+                and not _uc.interrupt_shadow_active and not _uc.redirect_is_free
+                and _uc.reg_read(UC_X86_REG_FLAGS) & 0x0200)
+
+        def finish_deferred_frame(_uc: Any) -> None:
+            if not deferred_frame_irq[0]:
+                return
+            deferred_frame_irq[0] = False
+            if frame_irq_alone(_uc):
+                target = _uc._native.dispatch_board_irq(_uc, INT0_VECTOR, require_redirect=True)
+                if target is not None:
+                    self._track_external_interrupt(INT0_VECTOR)
+                    self._int0_pending = None
+                    _uc.board_irq_reentry = True
+                    if count_native_board_irq:
+                        self._native_board_irqs += 1
+                    self._inline_frame_irqs += 1
+                    return
+            self._inline_frame_fallbacks += 1
+            _uc.emu_stop()
+
         def service_after_tick(_uc: Any, elapsed: int, interrupts_on: bool, frame_snapshot=None, uart_advanced=False) -> None:
             """Every interrupt source the board raises on a service, once the timers have run."""
             if self.uart is not None and not uart_advanced:
@@ -2457,7 +2502,11 @@ class CourierMachine:
                 # stop. Stop again while anything is outstanding. The
                 # dispatch clears IF, so a handler still runs to its IRET
                 # before the next source is delivered.
-                _uc.emu_stop()
+                if (inline_frame_irq and in_full_clock_callback[0]
+                        and frame_irq_alone(_uc)):
+                    deferred_frame_irq[0] = True
+                else:
+                    _uc.emu_stop()
 
         def service_tail_suffix(_uc: Any, elapsed: int) -> None:
             """The board tick and the DSP-paced tick."""
@@ -3904,7 +3953,15 @@ class CourierMachine:
                 worker_arm[0] = True
                 if fast_service_on and fast_service(_uc, elapsed):
                     return
-                service_chunk(_uc, elapsed)
+                if inline_frame_irq:
+                    in_full_clock_callback[0] = True
+                    try:
+                        service_chunk(_uc, elapsed)
+                    finally:
+                        in_full_clock_callback[0] = False
+                    finish_deferred_frame(_uc)
+                else:
+                    service_chunk(_uc, elapsed)
 
             uc.instruction_clock_add(interpreter_period, interpreter_service)
         elif disassembler is not None and not fast_rom_clock:
@@ -4782,6 +4839,9 @@ class CourierMachine:
             if count_native_board_irq:
                 bridge_result["line"]["native_board_irqs"] = self._native_board_irqs
                 bridge_result["line"]["native_board_irq_fallbacks"] = self._native_board_irq_fallbacks
+            if inline_frame_irq:
+                bridge_result["line"]["inline_frame_irqs"] = self._inline_frame_irqs
+                bridge_result["line"]["inline_frame_fallbacks"] = self._inline_frame_fallbacks
             if getattr(self, "_fused_board_polls", 0):
                 bridge_result["line"]["fused_board_polls"] = self._fused_board_polls
                 bridge_result["line"]["fused_board_uart_polls"] = self._fused_board_uart_polls

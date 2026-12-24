@@ -623,3 +623,65 @@ throughput result.
 regressions passed with the new board IRQ mode enabled. The published
 benchmark using explicit reference register reads repeated at
 0.829/0.114, 0.822/0.109 and 0.827/0.113 s (7.3–7.5x faster, exact state).
+
+### Keep isolated online frame interrupts in the interpreter (opt-in)
+
+With `COURIER_NATIVE_BOARD_IRQ=1`, the new
+`COURIER_INLINE_FRAME_IRQ=1` option tries an inline INT0 entry on the normal
+80186 ROM full-service callback. It applies only during online data mode,
+when INT0 is the sole pending source, IF is set, no serial/timer/CPU
+fault or software interrupt is pending, and no device action, interrupt
+shadow, trace or halt requires the outer dispatcher. The service first
+defers only the final stop; the tick suffix and fixed-input refresh still
+run in their original order. It checks all guards again afterwards,
+including a competing external tick or an earlier stop. If any guard or
+the native stack/vector entry declines, it stops and uses the original
+outer loop with the same pending interrupt.
+
+The guarded redirect entry rejects an IRQ that would land on the same
+physical PC before modifying memory. The interpreter recognizes the
+new successful clock-boundary re-entry before dispatching code hooks at
+the old PC, returns to the new CS:IP, and charges no retired instruction
+for the IRQ itself. This differs from a normal charged code-hook
+redirect, and leaves the earlier fast-service and native worker polling
+modes unchanged. Old libraries without the explicit redirect export,
+Quad/386EX, legacy serial mode, HLT and link-error tracing retain the
+original behavior.
+
+Synthetic checks compare clock callbacks, CPU registers, every memory
+byte, instruction count and old/new PC hook observations between the
+outer-stop and inline paths at 1, 4, 16 and 64 instruction intervals.
+A separate check ensures same-PC targets and missing native exports
+decline without partial stack changes. The option is off by default.
+
+First fresh V.90 A/B pair (32 KiB, 52,000/31,200 bps) delivered identical
+full 199,920-byte G.711 streams in both directions and byte-exact data.
+Both used 256 LAPM I frames with zero retries, FCS errors, REJ/RNR/SREJ,
+and 35 timer IRQs. The candidate entered 10,060 frame IRQs inline, with
+21 deferred attempts returning to the original outer dispatcher.
+
+The second control/candidate pair repeated the same result. All four
+calls had bit-identical full G.711 streams in each direction, exact
+32 KiB data, 256 LAPM I frames, zero retries, REJ/RNR/SREJ or bad FCS,
+35 timer interrupts, and zero UART overruns. The second candidate
+handled 10,077 frame IRQs inline with 21 deferred fallbacks. Neither
+candidate had a native stack/vector entry decline.
+
+| Mode | Worker CPU before data (s) | Worker data CPU (s) | Data wall (s) |
+|---|---:|---:|---:|
+| Outer | 57.20 | 11.61 | 13.310 |
+| Inline | 55.50 | 11.31 | 12.199 |
+| Outer | 55.62 | 11.42 | 12.571 |
+| Inline | 56.40 | 11.30 | 12.733 |
+
+These runs were on a heavily contended host. Worker data CPU was
+slightly lower in each candidate; wall time varied. No reliable
+whole-emulator or new Win95 throughput improvement is established.
+
+The complete focused regression run with inline, native board IRQ,
+packed timer and UART modes enabled passed 215 tests. A synthetic
+300,000-instruction CPU-loop benchmark (18,750 hardware IRQs) compared
+outer stop/resume with inline entry: 0.093/0.058, 0.092/0.057,
+0.101/0.057 s, or 38–44% less process CPU for that IRQ-heavy synthetic
+workload, with exact final registers, RAM, deadlines and interrupt counts.
+Reproduce with `PYTHONPATH=. python tools/bench_inline_irq.py`.
