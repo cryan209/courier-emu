@@ -16,6 +16,7 @@ import select
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 from typing import TextIO
@@ -44,13 +45,47 @@ def _pty_channel() -> tuple[int, int, str]:
     return master, slave, os.ttyname(slave)
 
 
+def _serial_listener(address: str) -> tuple[socket.socket, str | None]:
+    """Listen on a Unix socket path, or on HOST:PORT for a loopback host.
+
+    TCP is for a client that cannot open a Unix socket, such as 86Box on
+    Windows with this modem under WSL. Nothing on the wire authenticates the
+    peer, so it is refused on any address another machine could reach.
+    Returns the socket and the path to unlink afterwards, if any.
+    """
+    host, separator, port = address.rpartition(":")
+    if separator and port.isdigit() and "/" not in address:
+        if host not in ("127.0.0.1", "localhost"):
+            raise ValueError("--serial-socket only listens on 127.0.0.1")
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", int(port)))
+        listener.listen(1)
+        return listener, None
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    if os.path.exists(address) and stat.S_ISSOCK(os.stat(address).st_mode):
+        # Left by a run that was killed, unless something still answers it.
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            try:
+                probe.connect(address)
+            except ConnectionRefusedError:
+                os.unlink(address)
+    previous_umask = os.umask(0o177)
+    try:
+        listener.bind(address)
+    finally:
+        os.umask(previous_umask)
+    listener.listen(1)
+    return listener, address
+
+
 def run_console(
     args: argparse.Namespace, command: list[str], environment: dict[str, str]
 ) -> int:
     socket_path = getattr(args, "serial_socket", None)
     if sum(bool(x) for x in (args.console, args.serial_pty, socket_path)) > 1:
         raise ValueError("use only one of --console, --serial-pty, --serial-socket")
-    listener = peer = None
+    listener = unlink_path = None
 
     keep_open: int | None = None
     lamps_read: int | None = None
@@ -58,20 +93,9 @@ def run_console(
     if lamps_write is not None and not args.console:
         raise ValueError("--lamps-fd requires --console")
     if socket_path:
-        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        previous_umask = os.umask(0o177)
-        try:
-            listener.bind(socket_path)
-        finally:
-            os.umask(previous_umask)
-        listener.listen(1)
+        listener, unlink_path = _serial_listener(socket_path)
         print(f"serial signal socket on {socket_path}", file=sys.stderr, flush=True)
-        try:
-            peer, _ = listener.accept()
-        finally:
-            listener.close()
-            os.unlink(socket_path)
-        worker_end, terminal, device = peer.fileno(), None, socket_path
+        worker_end, terminal, device = listener.fileno(), None, socket_path
     elif args.serial_pty:
         worker_end, keep_open, device = _pty_channel()
         terminal: socket.socket | None = None
@@ -103,7 +127,7 @@ def run_console(
     # The worker owns its end now; holding a second copy open here would keep
     # the channel from ever reporting that the far side has gone.
     if socket_path:
-        peer.close()
+        listener.close()
     elif args.serial_pty:
         os.close(worker_end)
     else:
@@ -137,6 +161,8 @@ def run_console(
             terminal.close()
         if keep_open is not None:
             os.close(keep_open)
+        if unlink_path is not None:
+            os.unlink(unlink_path)
         if lamps_read is not None:
             os.close(lamps_read)
 

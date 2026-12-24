@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Boot a real 86Box guest, exercise COM1 DTR/RTS and capture PnP via COM2."""
+"""Boot a guest in 86Box 7.0, exercise COM1 DTR/RTS and capture PnP via COM2.
+
+COM2 is read over 86Box's automation socket: build it with AUTOMATION=ON.
+"""
 import argparse
 import contextlib
 import json
 import os
-import pty
-import select
-import tty
+import socket
 from pathlib import Path
 import subprocess
 import tempfile
@@ -27,6 +28,18 @@ def stop(process):
             process.wait()
 
 
+def guest_output(control):
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(10)
+            client.connect(str(control))
+            client.sendall(b'serial read 2\n')
+            reply = json.loads(client.makefile().readline())
+    except (FileNotFoundError, ConnectionRefusedError):
+        return b''  # not up yet
+    return bytes.fromhex(reply.get('data', ''))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--box', type=Path, required=True)
@@ -36,6 +49,7 @@ def main():
     parser.add_argument('--objcopy', default='llvm-objcopy')
     parser.add_argument('--timeout', type=float, default=120)
     parser.add_argument('--headless', action='store_true', help='request Qt offscreen platform')
+    parser.add_argument('--hold', type=float, default=0, help='seconds to stay up afterwards')
     args = parser.parse_args()
     box, roms, firmware = (p.expanduser().resolve(strict=True) for p in
                            (args.box, args.roms, args.firmware))
@@ -49,11 +63,10 @@ def main():
     if len(program) > 510:
         raise ValueError('boot probe exceeds boot sector')
     (d/'probe.img').write_bytes((program.ljust(510,b'\0')+b'\x55\xaa').ljust(360*1024,b'\0'))
-    socket = d/'modem.sock'
+    with socket.socket() as spare:
+        spare.bind(('127.0.0.1', 0))
+        port = spare.getsockname()[1]
     evidence = d/'guest-output.bin'
-    gm, gs = pty.openpty()
-    tty.setraw(gs)
-    os.set_blocking(gm, False)
     cfg = f'''[Machine]
 machine = ibmxt
 mem_size = 640
@@ -63,11 +76,9 @@ gfxcard = cga
 serial1_enabled = 1
 serial1_device = courier
 serial2_enabled = 1
-serial2_device = pipe
-[CourierEmu (COM) #1]
-path = {socket}
-[Named Pipe (COM) #2]
-path = {os.ttyname(gs)}
+serial2_device = automation
+[USRobotics Courier (CourierEmu) #1]
+port = {port}
 [Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
 fdd_01_fn = {d/'probe.img'}
@@ -77,39 +88,31 @@ fdd_02_type = none
     (d/'86box.cfg').write_text(cfg)
     modem = vm = None
     with contextlib.ExitStack() as cleanup:
-        cleanup.callback(os.close, gm)
-        cleanup.callback(os.close, gs)
         guest_data = bytearray()
         try:
             modem = subprocess.Popen([str(ROOT/'courier'), 'run', str(firmware),
-                '--board-id','7','--serial-socket',str(socket),'--summary'],cwd=d,
+                '--board-id','7','--serial-socket',f'127.0.0.1:{port}','--summary'],cwd=d,
                 stdout=cleanup.enter_context((d/'courier.json').open('wb')),
                 stderr=cleanup.enter_context((d/'courier.stderr').open('wb')))
-            deadline = time.monotonic()+15
-            while not socket.exists() and time.monotonic()<deadline:
-                if modem.poll() is not None:
-                    raise RuntimeError('modem exited before socket ready')
-                time.sleep(.05)
-            if not socket.exists():
-                raise TimeoutError('modem socket unavailable')
             env = dict(os.environ)
             if args.headless:
                 env['QT_QPA_PLATFORM']='offscreen'
             vm = subprocess.Popen([str(box),'-N','-W','-P',str(d),'-O',str(d/'global.cfg'),
-                '-R',str(roms),'-V','Courier serial PnP probe','-L',str(d/'86box.log'),str(d/'86box.cfg')],
+                '-R',str(roms),'-V','Courier serial PnP probe','-L',str(d/'86box.log'),
+                '--automation',f"unix:{d/'control'}",'-C',str(d/'86box.cfg')],
                 cwd=d,env=env,stdout=cleanup.enter_context((d/'86box.stdout').open('wb')),
                 stderr=subprocess.STDOUT)
             deadline = time.monotonic()+args.timeout
             while time.monotonic()<deadline:
                 if vm.poll() is not None:
                     raise RuntimeError('86Box exited; see 86box.stdout')
-                if select.select([gm], [], [], .1)[0]:
-                    guest_data.extend(os.read(gm, 8192))
-                    evidence.write_bytes(guest_data)
+                time.sleep(.2)
+                guest_data[:] = guest_output(d/'control')
                 if EXPECTED in guest_data:
                     break
             else:
                 raise TimeoutError('guest did not capture full PnP identifier')
+            time.sleep(args.hold)
         finally:
             stop(vm)
             stop(modem)

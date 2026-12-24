@@ -630,6 +630,12 @@ void C5xCore::codec_frame(bool secondary)
             uint16_t(std::abs(int(echo))));
         present = true;
     }
+    if (m_monitor_on) {
+        // Ahead of the input gain: the line and the hybrid's return, as the
+        // AC01's analog monitor takes them.
+        m_monitor.push_back(int16_t(std::clamp(analog, -32768, 32767)));
+        if (m_monitor.size() > 8192) m_monitor.pop_front();
+    }
     uint16_t sample = 0;
     if (present) {
         if (m_si3034_codec) {
@@ -654,6 +660,15 @@ void C5xCore::codec_frame(bool secondary)
     // the firmware, which previously only saw samples on the legacy TDM path.
     m_v8_rx_window.push_back(int16_t(sample));
     if (m_v8_rx_window.size() > 960) m_v8_rx_window.pop_front();
+}
+
+std::size_t C5xCore::take_monitor(int16_t *values, std::size_t capacity)
+{
+    m_monitor_on = true;
+    const std::size_t count = std::min(capacity, m_monitor.size());
+    std::copy_n(m_monitor.begin(), count, values);
+    m_monitor.erase(m_monitor.begin(), m_monitor.begin() + count);
+    return count;
 }
 
 C5xCore::CodecState C5xCore::codec_state() const

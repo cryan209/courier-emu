@@ -2440,6 +2440,11 @@ std::size_t courier_c5x_get_line_tx_samples(void *handle, std::size_t first,
     return count;
 }
 
+std::size_t courier_c5x_take_monitor(void *handle, int16_t *values, std::size_t capacity)
+{
+    return handle ? static_cast<C5xCore *>(handle)->take_monitor(values, capacity) : 0;
+}
+
 std::size_t courier_c5x_get_line_tx_clock_events(void *handle, uint64_t *values, std::size_t count)
 {
     if (!handle) return 0;

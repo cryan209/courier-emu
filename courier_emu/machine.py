@@ -2725,6 +2725,10 @@ class CourierMachine:
                     if self.console.closed:
                         self.stop_requested = True
                     self.console.show_lamps(self.panel.format_leds())
+                    if isinstance(self.console, SignalConsole) and self.console.speaker_wanted:
+                        bridge = self.dsp_bridge
+                        sound = bridge.speaker_audio() if bridge is not None else []
+                        self.console.play(sound, self.panel.speaker_gain)
             while (self._serial_input_schedule
                    and self.instructions >= self._serial_input_schedule[0][0]):
                 _, typed = self._serial_input_schedule.popleft()

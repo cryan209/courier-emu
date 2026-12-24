@@ -1,5 +1,7 @@
 # Signal-aware external serial cable (86Box 6.0)
 
+Superseded by the 86Box 7.0 devices; see [docs/86box-serial.md](../../../docs/86box-serial.md).
+
 Apply `git apply --unidiff-zero char-registration.patch` from an official 86Box v6.0 source
 checkout and copy `char_courier.c` into its `src/char` directory. Build
 86Box normally on macOS/Linux, then start CourierEmu first:
@@ -8,10 +10,8 @@ checkout and copy `char_courier.c` into its `src/char` directory. Build
 ./courier run IDSDL302.ROM --board-id 7 --serial-socket /tmp/courier-test.sock --summary
 ```
 
-Use a caller-owned directory and unused socket name. The listening socket
-accepts exactly one connection, then the worker runs and the path is removed.
-Restart the worker before a new 86Box process. This avoids connecting to a
-stale peer. In the 86Box config select:
+Use a caller-owned directory and unused socket name. This adapter does not
+reconnect, so start the modem first. In the 86Box config select:
 
 ```
 [Ports (COM & LPT)]

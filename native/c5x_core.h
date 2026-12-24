@@ -476,6 +476,7 @@ public:
         update_front_aux();
     }
     const std::vector<uint16_t> &line_tx_samples() const { return m_line_tx; }
+    std::size_t take_monitor(int16_t *values, std::size_t capacity);
     const std::vector<std::array<uint64_t, 2>> &line_tx_clock_events() const { return m_line_tx_clock_events; }
     // The per-instruction probes in step(): the V.8 dispatch record, the
     // negotiation-loop capture, the first-execution record and the built-in
@@ -845,6 +846,10 @@ private:
     uint16_t m_negotiation_d26 = 0, m_negotiation_indx = 0;
     uint16_t m_negotiation_arp = 0, m_negotiation_pm = 0;
     std::vector<uint16_t> m_line_tx;
+    // What is at the codec's analog input, for a listener. Kept only once
+    // something has asked for it.
+    std::deque<int16_t> m_monitor;
+    bool m_monitor_on = false;
     // [first DAC sample index, clock period in DSP cycles]. Host draining
     // may straddle a firmware retune; samples retain their original spacing.
     std::vector<std::array<uint64_t, 2>> m_line_tx_clock_events;

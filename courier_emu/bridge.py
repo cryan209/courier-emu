@@ -797,6 +797,7 @@ class CourierDspBridge:
         # The other direction: what the datapump clocks out is at the codec's
         # rate, and the exchange, the peer link and SIP all speak the line's.
         self._codec_to_line = Resampler()
+        self._codec_to_speaker = Resampler()
         self._exchange_line_buffer: list[int] = []
         # Wire the supervisor's runtime ports straight onto the DSP's I/O ports
         # instead of interpreting them. SPRU056D makes data 0x50-0x5f the C5x's
@@ -906,6 +907,19 @@ class CourierDspBridge:
             _peak(converted),
         )
         self._exchange_line_buffer.extend(converted)
+
+    def speaker_audio(self) -> list[int]:
+        """What a monitor on the codec's analog input has heard, at LINE_RATE.
+
+        Ungated: whether it reaches the speaker is the CPU's latch to say.
+        """
+        if not self.active or not hasattr(self.core, 'take_monitor'):
+            return []
+        samples = self.core.take_monitor()
+        rate = self.codec_sample_rate()
+        if not samples or rate <= 0:
+            return []
+        return self._codec_to_speaker.convert(samples, rate, LINE_RATE)
 
     def _clocked_line_input(self) -> bool:
         """ROM line PCM stays at 8 kHz until the native codec's ADC edge."""

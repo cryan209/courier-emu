@@ -501,6 +501,9 @@ class NativeC5x:
             ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint16),
             ctypes.c_size_t]
         lib.courier_c5x_get_line_tx_samples.restype = ctypes.c_size_t
+        lib.courier_c5x_take_monitor.argtypes = [
+            ctypes.c_void_p, ctypes.POINTER(ctypes.c_int16), ctypes.c_size_t]
+        lib.courier_c5x_take_monitor.restype = ctypes.c_size_t
         lib.courier_c5x_get_line_tx_clock_events.argtypes = [
             ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64), ctypes.c_size_t]
         lib.courier_c5x_get_line_tx_clock_events.restype = ctypes.c_size_t
@@ -1285,6 +1288,15 @@ class NativeC5x:
         got = self.library.courier_c5x_get_line_tx_samples(
             self.handle, first, buffer, count)
         return [value - 0x10000 if value & 0x8000 else value for value in buffer[:got]]
+
+    def take_monitor(self) -> list[int]:
+        """What has been at the codec's analog input since the last call.
+
+        One sample per conversion, so at `codec_sample_rate`. The first call
+        starts the recording.
+        """
+        buffer = (ctypes.c_int16 * 8192)()
+        return buffer[:self.library.courier_c5x_take_monitor(self.handle, buffer, 8192)]
 
     def line_tx_clock_events(self) -> list[tuple[int, float]]:
         count = self.library.courier_c5x_get_line_tx_clock_events(self.handle, None, 0)

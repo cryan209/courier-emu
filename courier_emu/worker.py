@@ -204,7 +204,8 @@ def main() -> int:
         type=int,
         help="inherited descriptor carrying live terminal bytes both ways",
     )
-    parser.add_argument("--serial-signals", action="store_true")
+    parser.add_argument("--serial-signals", action="store_true",
+                        help="--serial-fd is a listening socket speaking the signal-cable format")
     parser.add_argument(
         "--lamps-fd",
         type=int,
@@ -214,10 +215,10 @@ def main() -> int:
     if args.serial_frame_progress and not (args.line_link and args.line_frames and args.line_frames > 0):
         parser.error('--serial-frame-progress requires --line-link and positive --line-frames')
 
-    console = (
-        (SignalConsole if args.serial_signals else SerialConsole)(args.serial_fd, lamps_fd=args.lamps_fd)
-        if args.serial_fd is not None else None
-    )
+    console = None
+    if args.serial_fd is not None:
+        console = (SignalConsole(listener_fd=args.serial_fd) if args.serial_signals
+                   else SerialConsole(args.serial_fd, lamps_fd=args.lamps_fd))
 
     ports: dict[int, int] = {}
     for assignment in args.port:

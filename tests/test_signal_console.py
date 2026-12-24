@@ -1,6 +1,7 @@
 import socket
 
 from courier_emu.console import SignalConsole
+from courier_emu.panel import CourierPanel
 from courier_emu.uart import EbSerial, CLEAR_TO_SEND, S0STS
 
 
@@ -102,3 +103,91 @@ def test_native_302_serial_pnp_identifier():
         if not cable.closed:
             cable.close()
         client.close()
+
+
+def _listening():
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    address = listener.getsockname()
+    return SignalConsole(listener_fd=listener.detach()), address
+
+
+def _poll_until(cable, condition):
+    import time
+    deadline = time.monotonic() + 5
+    while not condition() and time.monotonic() < deadline:
+        cable.poll()
+    assert condition()
+
+
+def test_modem_survives_the_computer_being_reset():
+    cable, address = _listening()
+    try:
+        cable.show_status(0x30)
+        cable.write(0x41)  # nobody attached: not kept for whoever comes next
+        for attempt in (1, 2):
+            client = socket.create_connection(address, timeout=5)
+            _poll_until(cable, lambda: cable.connections == attempt)
+            assert client.recv(8) == b'\x01\x30'
+            client.sendall(b'\x01\x03')
+            _poll_until(cable, lambda: cable.control == 3)
+            client.sendall(b'\x00')  # half a record must not shift the next session
+            client.close()
+            _poll_until(cable, lambda: cable.fd is None)
+            assert cable.control == 0 and not cable.closed
+    finally:
+        cable.close()
+
+
+def test_lamps_are_sent_only_to_a_client_that_asks():
+    client, server = socket.socketpair()
+    cable = SignalConsole(server.detach())
+    try:
+        client.settimeout(5)
+        cable.show_lamps("AA .. .. MR .. ... ...")
+        cable.show_status(0x10)
+        assert client.recv(8) == b'\x01\x10'
+        client.sendall(b'\x09\x01')
+        assert cable.poll() == b''
+        assert client.recv(8) == b'\x09\x09'
+        cable.show_lamps("AA CD OH MR CS ... ARQ")
+        cable.show_lamps("AA CD OH MR CS ... ARQ")
+        assert client.recv(8) == b'\x09\x5f'
+    finally:
+        cable.close()
+        client.close()
+
+
+def test_speaker_sound_is_opt_in_and_never_costs_data():
+    client, server = socket.socketpair()
+    cable = SignalConsole(server.detach())
+    try:
+        client.settimeout(5)
+        client.sendall(b'\x09\x01')
+        cable.poll()
+        cable.play([1000])
+        client.sendall(b'\x09\x03')
+        cable.poll()
+        cable.play([0], 0.0)  # the firmware has the speaker off
+        cable.play([0, 8000], 0.5)
+        cable.write(0x41)
+        assert client.recv(8) == b'\x0a\xff\x0a\xaf\x00\x41'
+        for _ in range(40):
+            cable._sound_due = 0.0  # the pacing is not under test
+            cable.play([1] * 4000)
+        assert not cable.closed and cable.dropped == 0
+    finally:
+        cable.close()
+        client.close()
+
+
+def test_speaker_follows_the_firmware_latch():
+    panel = CourierPanel()
+    assert panel.speaker_gain == 0.0
+    # ATL0 to ATL3 off hook, then the gate released.
+    levels = []
+    for value in (0x0D, 0x2D, 0x4D, 0x6D, 0x7D):
+        panel.observe_write(0x12, value, 0, 0)
+        levels.append(panel.speaker_gain)
+    assert levels == sorted(levels[:4]) + [0.0] and levels[3] == 1.0

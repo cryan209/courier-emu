@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import errno
 import os
+import socket
 import time
+
+from .g711_native import encode_pcm16
 
 # The firmware runs at roughly a million instructions a second, so this polls
 # the terminal about a hundred times a second: far below the cost of the
@@ -24,6 +27,10 @@ DEFAULT_POLL_INSTRUCTIONS = 8192
 # A terminal that stops reading must not stall the emulation or grow without
 # bound; past this the console drops the oldest unsent output.
 MAX_PENDING_OUTPUT = 64 * 1024
+# Half a second of speaker sound.
+MAX_PENDING_SOUND = 8 * 1024
+# How far ahead of real time the modem may get, in seconds.
+SOUND_LEAD = 0.04
 
 
 class SerialConsole:
@@ -31,7 +38,7 @@ class SerialConsole:
 
     def __init__(
         self,
-        fd: int,
+        fd: int | None,
         *,
         poll_instructions: int = DEFAULT_POLL_INSTRUCTIONS,
         lamps_fd: int | None = None,
@@ -47,7 +54,8 @@ class SerialConsole:
         self.dropped = 0
         self.closed = False
         self._pending = bytearray()
-        os.set_blocking(fd, False)
+        if fd is not None:
+            os.set_blocking(fd, False)
         if lamps_fd is not None:
             os.set_blocking(lamps_fd, False)
 
@@ -146,12 +154,34 @@ class SerialConsole:
 # 0 carries a literal byte, 1 is DTE control (DTR=1, RTS=2, BREAK=0x40)
 # or DCE status (CTS=0x10, DSR=0x20, RI=0x40, DCD=0x80), 2..8 are
 # guest line settings (data bits, parity, stop bits, baud little-endian).
+# 9 is optional: a client that can draw the front panel sends it with the
+# protocol revision, and from then on receives it back carrying one bit per
+# lamp, in FRONT_PANEL_LEDS order (AA CD OH MR CS SYN ARQ, bit 0 upwards). A
+# client that never sends it never sees it.
 # No byte value is reserved or escaped, and no result code is synthesized.
 class SignalConsole(SerialConsole):
-    """Framed bidirectional serial cable over an inherited stream socket."""
+    """Framed bidirectional serial cable over an inherited stream socket.
 
-    def __init__(self, fd: int, **kwargs):
+    With `listener_fd` the modem is a box on the desk rather than one end of a
+    single conversation: it runs whether or not a computer is plugged in, and
+    unplugging one (an emulated PC closes its ports on every hard reset) drops
+    DTR and leaves it waiting for the next.
+    """
+
+    def __init__(self, fd: int | None = None, *, listener_fd: int | None = None, **kwargs):
+        if (fd is None) == (listener_fd is None):
+            raise ValueError("a signal console needs a connected or a listening socket")
         super().__init__(fd, **kwargs)
+        self._listener = None
+        if listener_fd is not None:
+            self._listener = socket.socket(fileno=listener_fd)
+            self._listener.setblocking(False)
+        self.connections = int(fd is not None)
+        self._lamp_bits: int | None = None
+        self._lamps_wanted = False
+        self._speaker_wanted = False
+        self.speaker_samples = 0
+        self._sound_due = 0.0
         self.control = 0
         self.status = None
         self.configuration = bytearray(7)
@@ -164,7 +194,49 @@ class SignalConsole(SerialConsole):
     def baud(self) -> int:
         return int.from_bytes(self.configuration[3:], 'little')
 
+    def _attach(self) -> None:
+        """Take the next waiting client, if there is one."""
+        try:
+            peer, _ = self._listener.accept()
+        except (BlockingIOError, ConnectionAbortedError, InterruptedError):
+            return
+        if peer.family != socket.AF_UNIX:
+            peer.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        peer.setblocking(False)
+        self.fd = peer.detach()
+        self.connections += 1
+        if self.status is not None:
+            self._record(1, self.status)
+
+    def _detach(self) -> None:
+        """The computer has gone: its lines go low and nothing is held for it."""
+        os.close(self.fd)
+        self.fd = None
+        self.closed = False
+        self.control = 0
+        self._lamps_wanted = False
+        self._speaker_wanted = False
+        self._wire_in.clear()
+        self._pending.clear()
+
+    def _drain(self) -> None:
+        if self.fd is not None:
+            super()._drain()
+
     def poll(self, limit: int = 4096) -> bytes:
+        if self._listener is not None:
+            if self.closed and self.fd is not None:
+                self._detach()
+            if self.fd is None:
+                self._attach()
+            if self.fd is None:
+                return b""
+        payload = self._exchange(limit)
+        if self.closed and self._listener is not None:
+            self._detach()
+        return payload
+
+    def _exchange(self, limit: int) -> bytes:
         self._drain()
         if not self.closed and len(self._wire_in) < MAX_PENDING_OUTPUT:
             try:
@@ -199,6 +271,11 @@ class SignalConsole(SerialConsole):
                 break
             elif 2 <= tag <= 8:
                 self.configuration[tag-2] = value
+            elif tag == 9:
+                self._lamps_wanted = bool(value & 1)
+                self._speaker_wanted = bool(value & 2)
+                if self._lamps_wanted and self._lamp_bits is not None:
+                    self._record(9, self._lamp_bits)
             else:
                 self.closed = True  # never interpret a malformed tag as data
                 break
@@ -208,6 +285,8 @@ class SignalConsole(SerialConsole):
         return bytes(out)
 
     def _record(self, tag: int, value: int) -> None:
+        if self.fd is None or self.closed:
+            return
         if len(self._pending) + 2 > MAX_PENDING_OUTPUT:
             # A dropped control transition would make the virtual cable lie.
             # Close on backpressure instead of silently losing its framing.
@@ -225,8 +304,56 @@ class SignalConsole(SerialConsole):
             self.status = status
             self._record(1, status)
 
+    def show_lamps(self, line: str) -> None:
+        super().show_lamps(line)
+        bits = sum(1 << index for index, lamp in enumerate(line.split())
+                   if lamp.strip(".?"))
+        if bits != self._lamp_bits:
+            self._lamp_bits = bits
+            if self._lamps_wanted:
+                self._record(9, bits)
+
+    @property
+    def speaker_wanted(self) -> bool:
+        return self.fd is not None and not self.closed and self._speaker_wanted
+
+    def play(self, samples: list[int], gain: float = 1.0) -> None:
+        """Send the speaker's sound: 8 kHz mu-law, a sample to a record.
+
+        The samples also keep the modem to real time, heard or not. A host
+        with speed to spare would otherwise dial faster than it can be played.
+
+        Unlike everything else on the cable it can be thrown away, and is when
+        the computer has fallen behind: it never costs a data byte its place.
+        """
+        if not samples:
+            return
+        now = time.monotonic()
+        self._sound_due = max(self._sound_due, now) + len(samples) / 8000
+        if self._sound_due - now > SOUND_LEAD:
+            time.sleep(min(self._sound_due - now - SOUND_LEAD, 0.05))
+        if not gain or not self.speaker_wanted or len(self._pending) > MAX_PENDING_SOUND:
+            return
+        samples = [int(sample * gain) for sample in samples]
+        encoded = encode_pcm16(samples, 0)
+        if encoded is None:
+            from .sip import linear_to_ulaw
+            encoded = bytes(map(linear_to_ulaw, samples))
+        records = bytearray([10]) * (2 * len(samples))
+        records[1::2] = encoded
+        self._pending.extend(records)
+        self.speaker_samples += len(samples)
+        self._drain()
+
+    def close(self) -> None:
+        super().close()
+        if self._listener is not None:
+            self._listener.close()
+
     def summary(self):
         return dict(super().summary(), control=self.control,
+                    connections=self.connections, lamps=self._lamp_bits,
+                    speaker_samples=self.speaker_samples,
                     status=self.status, control_changes=self._control_changes,
                     control_history=self.control_history,
                     configuration=list(self.configuration), baud=self.baud)

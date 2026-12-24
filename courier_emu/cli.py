@@ -67,6 +67,10 @@ DEFAULT_ISDN_INSTRUCTIONS = 20_000_000
 # so this only has to be further away than a session will reach: about four
 # hours of emulated execution.
 CONSOLE_INSTRUCTIONS = 10_000_000_000
+# A modem on a serial socket is left running like the real thing, for as long
+# as its owner likes; the native core passes that console limit in under an
+# hour.
+SOCKET_INSTRUCTIONS = 1 << 60
 from .dsp import run_dsp
 from .timers import SUGGESTED_TICK_MS, TICK_SOURCES
 from .terminal import run_console
@@ -137,7 +141,9 @@ def instruction_limit(args: argparse.Namespace) -> int:
     """Resolve --instructions, which defaults by how the run is driven."""
     if args.instructions is not None:
         return args.instructions
-    if getattr(args, "console", False) or getattr(args, "serial_pty", False) or getattr(args, "serial_socket", None):
+    if getattr(args, "serial_socket", None):
+        return SOCKET_INSTRUCTIONS
+    if getattr(args, "console", False) or getattr(args, "serial_pty", False):
         return CONSOLE_INSTRUCTIONS
     return DEFAULT_RUN_INSTRUCTIONS
 
@@ -1115,7 +1121,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="terminal format completed by the byte attention adapter (default: 8N1 "
              "on recognized firmware, otherwise stored); stored leaves the firmware's setting untouched",
     )
-    run.add_argument("--serial-socket", help="local Unix socket serial cable with modem-control signals")
+    run.add_argument("--serial-socket", metavar="PATH|127.0.0.1:PORT",
+                     help="serial cable with modem-control signals, for 86Box; stays "
+                          "available across client restarts")
     run.add_argument(
         "--serial-pty",
         action="store_true",

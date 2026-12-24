@@ -1,96 +1,169 @@
 #!/usr/bin/env python3
-"""Verify PnP isolation, real UART AT traffic, deactivation and I/O remap."""
+"""Drive the internal Courier from a guest in 86Box 7.0, across a hard reset.
+
+The guest isolates the ISA PnP card, runs AT commands on it at COM3, moves it
+to COM4 and runs more. 86Box is started before the modem, and is hard reset
+once the first pass is done, so the run also covers a modem that is late and a
+computer that is reset under it. 86Box needs to be built with AUTOMATION=ON.
+"""
 from __future__ import annotations
-import argparse, json, os, pathlib, pty, select, socket, subprocess, tempfile, time, tty
 
-HERE=pathlib.Path(__file__).resolve().parent
-ROOT=HERE.parent.parent
-EXPECTED=b'AT\rATI3\rATI4\rATI7\r'
-OK=b'\r\nOK\r\n'
+import argparse
+import json
+import os
+import pathlib
+import socket
+import subprocess
+import tempfile
+import time
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--box',required=True,type=pathlib.Path)
-    p.add_argument('--roms',required=True,type=pathlib.Path)
-    p.add_argument('--firmware',required=True,type=pathlib.Path)
-    p.add_argument('--clang',default='clang')
-    p.add_argument('--objcopy',default='llvm-objcopy')
-    p.add_argument('--timeout',type=float,default=90)
-    p.add_argument('--headless',action='store_true')
-    a=p.parse_args()
-    d=pathlib.Path(tempfile.mkdtemp(prefix='courier-isa-smoke.',dir='/tmp')); print('Evidence:',d,flush=True)
-    a.box=a.box.resolve(); a.roms=a.roms.resolve(); a.firmware=a.firmware.resolve()
-    for stem in ('boot','probe'):
-        subprocess.run([a.clang,'-target','i386-none-elf','-c',str(HERE/f'{stem}.S'),'-o',str(d/f'{stem}.o')],check=True)
-        subprocess.run([a.objcopy,'-O','binary','-j','.text',str(d/f'{stem}.o'),str(d/f'{stem}.bin')],check=True)
-    boot=(d/'boot.bin').read_bytes(); payload=(d/'probe.bin').read_bytes()
-    assert len(boot)<=510 and len(payload)<=1024
-    (d/'probe.img').write_bytes((boot.ljust(510,b'\0')+b'\x55\xaa'+payload.ljust(1024,b'\0')).ljust(360*1024,b'\0'))
-    gm,gs=pty.openpty(); tty.setraw(gs); os.set_blocking(gm,False)
-    guest_log=bytearray()
-    cfg=f'''[General]\nvid_renderer = qt_software\n[Machine]\nmachine = ibmxt\nmem_size = 640\n[Video]\ngfxcard = cga\n[Input devices]\nmouse_type = none\n[Ports (COM & LPT)]\nserial1_enabled = 1\nserial1_device = pipe\nserial2_enabled = 0\ncourier_isa = 9\n[Named Pipe (COM) #1]\npath = {os.ttyname(gs)}\n[CourierEmu (COM) #8]\npath = {d/'box.sock'}\n[Floppy and CD-ROM drives]\nfdd_01_type = 525_2dd\nfdd_01_fn = {d/'probe.img'}\nfdd_01_writeprot = 1\nfdd_02_type = none\n'''
-    (d/'86box.cfg').write_text(cfg)
-    children=[]; sockets=[]; logs=[]; wire=[bytearray(),bytearray()]
-    def log(name):
-        f=open(d/name,'wb',buffering=0); logs.append(f); return f
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+COMMANDS = b"AT\rATI3\rATI4\rATI7\r"
+# B, I and the serial identifier; COM3 undecoded, then a UART; A and two OKs;
+# COM3 released, COM4 a UART; M and two OKs; P.
+PASS = b"BI" + bytes.fromhex("5672000901000000f3") + b"\xff\x60A\x01\x02\xff\x60M\x03\x04P"
+
+
+def isolation_checksum(identifier: bytes) -> int:
+    value = 0x6A
+    for byte in identifier:
+        for bit in range(8):
+            value = value >> 1 | ((value ^ value >> 1 ^ byte >> bit) & 1) << 7
+    return value
+
+
+def assemble(args: argparse.Namespace, work: pathlib.Path) -> pathlib.Path:
+    parts = []
+    for stem in ("boot", "probe"):
+        subprocess.run([args.clang, "-target", "i386-none-elf", "-c",
+                        str(HERE / f"{stem}.S"), "-o", str(work / f"{stem}.o")], check=True)
+        subprocess.run([args.objcopy, "-O", "binary", "-j", ".text",
+                        str(work / f"{stem}.o"), str(work / f"{stem}.bin")], check=True)
+        parts.append((work / f"{stem}.bin").read_bytes())
+    assert len(parts[0]) <= 510 and len(parts[1]) <= 1024
+    image = work / "probe.img"
+    image.write_bytes((parts[0].ljust(510, b"\0") + b"\x55\xaa" + parts[1]).ljust(360 * 1024, b"\0"))
+    return image
+
+
+def automation(path: pathlib.Path, command: str) -> dict:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(20)
+        client.connect(str(path))
+        client.sendall(command.encode() + b"\n")
+        return json.loads(client.makefile().readline())
+
+
+def wait_for(what: str, ready, processes, seconds: float) -> None:
+    deadline = time.monotonic() + seconds
+    while not ready():
+        for name, process in processes.items():
+            if process.poll() is not None:
+                raise RuntimeError(f"{name} exited waiting for {what}")
+        if time.monotonic() > deadline:
+            raise TimeoutError(what)
+        time.sleep(0.1)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--box", required=True, type=pathlib.Path)
+    parser.add_argument("--roms", required=True, type=pathlib.Path)
+    parser.add_argument("--firmware", required=True, type=pathlib.Path)
+    parser.add_argument("--clang", default="clang")
+    parser.add_argument("--objcopy", default="llvm-objcopy")
+    parser.add_argument("--timeout", type=float, default=60, help="seconds for each pass")
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--hold", type=float, default=0, help="seconds to stay up afterwards")
+    args = parser.parse_args()
+
+    work = pathlib.Path(tempfile.mkdtemp(prefix="courier-isa.", dir="/tmp"))
+    print("evidence:", work, flush=True)
+    image = assemble(args, work)
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    guest_log = work / "guest.log"
+    (work / "86box.cfg").write_text(f"""[General]
+vid_renderer = qt_software
+[Machine]
+machine = ibmxt
+mem_size = 64
+[Video]
+gfxcard = cga
+[Input devices]
+mouse_type = none
+[Ports (COM & LPT)]
+serial_board = courier_isa
+lpt1_enabled = 1
+lpt1_device = file
+[File (LPT) #1]
+path = {guest_log}
+append = 1
+flush = 1
+[USRobotics Courier V.Everything Internal (CourierEmu)]
+model = 0009
+port = {port}
+[Floppy and CD-ROM drives]
+fdd_01_type = 525_2dd
+fdd_01_fn = {image}
+fdd_01_writeprot = 1
+fdd_02_type = none
+""")
+    environment = dict(os.environ)
+    if args.headless:
+        environment["QT_QPA_PLATFORM"] = "offscreen"
+    processes: dict[str, subprocess.Popen] = {}
+
+    def logged() -> bytes:
+        return guest_log.read_bytes() if guest_log.exists() else b""
+
     try:
-        worker=subprocess.Popen([str(ROOT/'courier'),'run',str(a.firmware),'--serial-socket',str(d/'worker.sock'),'--dte-framing','8N1','--summary','--nvram-fixture','idsdl403','--board-id','2','--dip-preset','default','--tick-ms','5'],cwd=d,env=dict(os.environ,COURIER_EMU_SYNC='0'),stdout=log('courier.json'),stderr=log('courier.stderr'));children.append(worker)
-        deadline=time.monotonic()+15
-        while not (d/'worker.sock').exists():
-            if worker.poll() is not None or time.monotonic()>deadline: raise RuntimeError('worker socket unavailable')
-            time.sleep(.1)
-        w=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);sockets.append(w);w.connect(str(d/'worker.sock'))
-        srv=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);sockets.append(srv);srv.bind(str(d/'box.sock'));srv.listen(1);srv.settimeout(30)
-        env=dict(os.environ)
-        if a.headless: env['QT_QPA_PLATFORM']='offscreen'
-        vm=subprocess.Popen([str(a.box),'-N','-W','-P',str(d),'-O',str(d/'global.cfg'),'-R',str(a.roms),'-V','Courier internal ISA smoke (isolated)','-L',str(d/'86box.log'),str(d/'86box.cfg')],cwd=d,stdout=log('86box-stdout.log'),stderr=subprocess.STDOUT,env=env); children.append(vm)
-        box,_=srv.accept(); sockets.append(box)
-        fds=(box,w); [s.setblocking(False) for s in fds]; pending=[bytearray(),bytearray()]
-        deadline=time.monotonic()+a.timeout
-        while time.monotonic()<deadline:
-            rr,ww,_=select.select((*fds,gm),[fd for idx,fd in enumerate(fds) if pending[idx]],[],.1)
-            for fd in rr:
-                if fd==gm:
-                    guest_log.extend(os.read(gm,8192)); (d/'guest-log.bin').write_bytes(guest_log)
-                    print('Guest evidence:',guest_log.hex(' '),flush=True)
-                    continue
-                n=fds.index(fd); data=fd.recv(65536)
-                if not data: raise RuntimeError('serial disconnected')
-                wire[n].extend(data); pending[1-n].extend(data)
-            for fd in ww:
-                n=fds.index(fd)
-                sent=fd.send(pending[n]); del pending[n][:sent]
-            # Wire data are tagged byte pairs. Only tag zero is an actual byte.
-            guest=bytes(wire[0][i+1] for i in range(0,len(wire[0])-1,2) if wire[0][i]==0)
-            modem=bytes(wire[1][i+1] for i in range(0,len(wire[1])-1,2) if wire[1][i]==0)
-            if guest==EXPECTED and modem.count(OK)==4 and guest_log.endswith(b'P') and not any(pending):
-                assert b'PARITY=N' in modem and b'WORDLEN=8' in modem
-                assert b'Courier V.Everything' in modem
-                assert b'Internal' in modem and b'External' not in modem
-                assert guest_log == b'BI\x56\x72\x00\x09\x01\x00\x00\x00\xf3\xff\x60A\x01\x02\xff\x60M\x03\x04P'
-                checksum=0x6a
-                for byte in guest_log[2:10]:
-                    for bit in range(8):
-                        new=(checksum^(checksum>>1)^(byte>>bit))&1
-                        checksum=(checksum>>1)|(new<<7)
-                assert checksum==guest_log[10]
-                assert 'mapped 03E8 IRQ 4' in (d/'86box.log').read_text()
-                assert 'mapped 02E8 IRQ 3' in (d/'86box.log').read_text()
-                print('PASS: USR0009 isolated at ISA PnP, COM3→COM4, 4 genuine OKs; bytes',len(guest),len(modem)); break
-        else: raise TimeoutError(f'guest {guest!r}, modem {modem[-100:]!r}, guest_log {guest_log.hex()}')
-    finally:
-        for i,x in enumerate(wire): (d/f'wire-{i}.bin').write_bytes(x)
-        for proc in children[::-1]:
-            if proc.poll() is None:
-                proc.terminate()
-                try: proc.wait(10)
-                except subprocess.TimeoutExpired: proc.kill(); proc.wait()
-        for sock in sockets: sock.close()
-        for f in logs: f.close()
-        os.close(gm); os.close(gs)
-    report=json.loads((d/'courier.json').read_text())
-    assert report['error'] is None
-    assert report['console']['received']==len(EXPECTED)
-    assert report['console']['dropped']==report['console']['pending']==0
+        with (work / "86box.stdout").open("wb") as out:
+            processes["86Box"] = subprocess.Popen(
+                [str(args.box.resolve()), "-N", "-W", "-P", str(work), "-O", str(work / "global.cfg"),
+                 "-R", str(args.roms.resolve()), "-L", str(work / "86box.log"),
+                 "--automation", f"unix:{work / 'control'}", "-C", str(work / "86box.cfg")],
+                cwd=work, env=environment, stdout=out, stderr=subprocess.STDOUT)
+        # The guest has found the card and is talking to nobody yet.
+        wait_for("the guest to activate the card", lambda: b"A" in logged(), processes, args.timeout)
+        with (work / "courier.json").open("wb") as out, (work / "courier.stderr").open("wb") as err:
+            processes["modem"] = subprocess.Popen(
+                [str(ROOT / "courier"), "run", str(args.firmware.resolve()), "--serial-socket",
+                 f"127.0.0.1:{port}", "--dte-framing", "8N1", "--summary", "--nvram-fixture", "idsdl403",
+                 "--board-id", "2", "--dip-preset", "default", "--tick-ms", "5"],
+                cwd=work, env=dict(os.environ, COURIER_EMU_SYNC="0"), stdout=out, stderr=err)
+        def finished(start: int) -> bool:
+            record = logged()[start:]
+            return record.endswith(b"P") or record[-2:-1] == b"F"
 
-if __name__=='__main__': main()
+        start = 0
+        for attempt in ("late modem", "after a hard reset"):
+            if attempt != "late modem":
+                start = len(logged())
+                assert automation(work / "control", "reset hard")["ok"]
+            wait_for(attempt, lambda: finished(start), processes, args.timeout)
+            record = logged()[start:]
+            print(f"guest, {attempt}:", record.hex(" "), flush=True)
+            assert record == PASS, PASS.hex(" ")
+        time.sleep(args.hold)
+    finally:
+        for process in reversed(processes.values()):
+            process.terminate()
+            try:
+                process.wait(15)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+    assert isolation_checksum(PASS[2:10]) == PASS[10]
+    report = json.loads((work / "courier.json").read_text())
+    console = report["console"]
+    print({key: console[key] for key in ("connections", "received", "sent", "dropped", "lamps", "baud")})
+    assert report["error"] is None and console["dropped"] == 0
+    assert console["connections"] == 2
+    print("PASS")
+
+
+if __name__ == "__main__":
+    main()

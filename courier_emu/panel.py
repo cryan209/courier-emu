@@ -249,6 +249,15 @@ MAX_LED_TRANSITIONS = 64
 # reading still produced an off-hook, just late and from the wrong line.
 HOOK_RELAY_PORT = 0x10
 HOOK_RELAY_BIT = 0x01
+# Active low; see "speaker-on" above.
+SPEAKER_PORT = 0x12
+SPEAKER_BIT = 0x10
+# ATL, bit for bit, on the boards whose volume the firmware sets: a 403 as board
+# 2 (internal) writes 0x0d, 0x2d, 0x4d and 0x6d off hook for L0 to L3. As board
+# 7 (external) it leaves both bits high. The attenuations are assumed; the
+# circuit behind the bits has not been measured.
+SPEAKER_LEVEL_SHIFT = 5
+SPEAKER_GAINS = (0.25, 0.4, 0.63, 1.0)
 
 # OUTPUT_BITS with each port's bits ordered once, at import, rather than on
 # every call to `signals` - the panel status is built for each ASIC probe pass.
@@ -632,6 +641,17 @@ class CourierPanel:
         if value is None:
             return False
         return bool(value & HOOK_RELAY_BIT)
+
+    @property
+    def speaker_on(self) -> bool:
+        """Whether the firmware has opened the speaker's gate (ATM, off hook)."""
+        return not self.latches.get(SPEAKER_PORT, 0xFF) & SPEAKER_BIT
+
+    @property
+    def speaker_gain(self) -> float:
+        if not self.speaker_on:
+            return 0.0
+        return SPEAKER_GAINS[self.latches[SPEAKER_PORT] >> SPEAKER_LEVEL_SHIFT & 3]
 
     def status(self) -> dict[str, Any]:
         return {

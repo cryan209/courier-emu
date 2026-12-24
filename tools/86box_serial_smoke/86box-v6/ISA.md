@@ -1,5 +1,7 @@
 # Internal ISA PnP Courier (86Box 6.0)
 
+Superseded by the 86Box 7.0 devices; see [docs/86box-serial.md](../../../docs/86box-serial.md).
+
 Apply the external character adapter first, then copy `courier_isa.c`
 into `src/device` and apply `isa-registration.patch` at the 86Box source
 root. Build as usual. Use a private socket and no ordinary port on the

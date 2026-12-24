@@ -12,22 +12,8 @@ _start:
     movw $0x7c00,%sp
     sti
     cld
-    # Ordinary COM1 is an independent 115200/8N1 evidence logger.
-    # It never accesses the PnP card or the modem's data path.
-    movw $0x3fb,%dx
-    movb $0x80,%al
-    outb %al,%dx
-    movw $0x3f8,%dx
-    movb $1,%al
-    outb %al,%dx
-    incw %dx
-    xorb %al,%al
-    outb %al,%dx
-    movw $0x3fb,%dx
-    movb $3,%al
-    outb %al,%dx
-    movw $0x3fc,%dx
-    outb %al,%dx
+    # LPT1, a file on the host, is the evidence logger. It is independent of
+    # the PnP card and the modem's data path.
     movb $'B',%al
     call logbyte
     call key
@@ -59,15 +45,7 @@ read_bit:
     stc
     jmp bit_done
 zero_bit:
-    testb %al,%al
-    je 9f
-    jmp fail
-9:
-    inb %dx,%al
-    testb %al,%al
-    je 9f
-    jmp fail
-9:
+    inb %dx,%al            # no card drives the bus for a 0 bit
     clc
 bit_done:
     rcrb $1,%bl
@@ -213,16 +191,14 @@ waitticks:
 logbyte:
     pushw %ax
     pushw %dx
-    pushw %bx
-    movb %al,%bl
-2:  movw $0x3fd,%dx
-    inb %dx,%al
-    testb $0x20,%al
-    jz 2b
-    movw $0x3f8,%dx
-    movb %bl,%al
+    movw 0x408,%dx         # LPT1 base, from the BIOS
     outb %al,%dx
-    popw %bx
+    incw %dx
+    incw %dx
+    movb $0x0d,%al         # pulse STROBE
+    outb %al,%dx
+    movb $0x0c,%al
+    outb %al,%dx
     popw %dx
     popw %ax
     ret
