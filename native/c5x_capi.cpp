@@ -1158,6 +1158,19 @@ uint32_t courier_laneio_snapshot(void *context, void *handle)
     return (courier_laneio_has_pending(context) ? 0x10000u : 0u)
         | (core ? uint32_t(core->program_counter()) : 0x20000u);
 }
+// Return the lane observation and XF counter/epoch from the same cooperative
+// scheduler boundary. No event is consumed, and the actual current core is
+// supplied by the caller. A pending queue invalidates the sample for replay.
+uint32_t courier_laneio_snapshot_xf(void *context, void *handle, uint64_t *values)
+{
+    const auto *core = static_cast<const C5xCore *>(handle);
+    const auto packed = courier_laneio_snapshot(context, handle);
+    if (values) {
+        values[0] = core ? core->xf_falling_edges() : 0;
+        values[1] = core ? core->reset_generation() : 0;
+    }
+    return packed;
+}
 std::size_t courier_laneio_boot_pending(void *context)
 {
     auto *io = static_cast<LaneHostIo *>(context);

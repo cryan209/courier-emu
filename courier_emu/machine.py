@@ -1197,11 +1197,17 @@ class CourierMachine:
         return bool(self._use_dsp_xf_int0 and self._frame_hz is None and self._rom_tick
                     and bridge and getattr(bridge, 'boot_rom_enabled', False))
 
-    def _frame_irq_due(self, instructions: int) -> bool:
+    def _frame_irq_due(self, instructions: int, frame_snapshot=None) -> bool:
         bridge = self.dsp_bridge
         core = bridge.core if bridge else None
         if self._xf_frame_source() and core is not None and hasattr(core, 'xf_falling_edges'):
-            if hasattr(core, 'xf_frame_state'):
+            if frame_snapshot is not None and frame_snapshot[0] is core:
+                count, generation = frame_snapshot[1], frame_snapshot[2]
+                if getattr(self, "_verify_lane_xf_snapshot", False):
+                    if core.xf_frame_state() != (count, generation):
+                        raise AssertionError("DSP frame snapshot changed before IRQ poll")
+                    self._verified_lane_xf_checks += 1
+            elif hasattr(core, 'xf_frame_state'):
                 count, generation = core.xf_frame_state()
             else:
                 count = core.xf_falling_edges()
@@ -2183,7 +2189,7 @@ class CourierMachine:
                 # model has to answer the board's input latches from.
                 fixed_refresh[0]()
 
-        def service_after_tick(_uc: Any, elapsed: int, interrupts_on: bool) -> None:
+        def service_after_tick(_uc: Any, elapsed: int, interrupts_on: bool, frame_snapshot=None) -> None:
             """Every interrupt source the board raises on a service, once the timers have run."""
             if self.uart is not None:
                 self.uart.advance(self.instructions, self.timers.timebase.cycles_per_instruction)
@@ -2413,7 +2419,7 @@ class CourierMachine:
                 and self._int0_pending is None
                 and not self._int0_in_service
                 and interrupts_on
-                and self._frame_irq_due(self.instructions)
+                and self._frame_irq_due(self.instructions, frame_snapshot)
                 and self._int0_vector_installed(_uc)
             ):
                 # Advance the phase by exactly one period, the way the
@@ -2519,7 +2525,7 @@ class CourierMachine:
                 self.ticks += 1
                 _uc.emu_stop()
 
-        def service_tail(_uc: Any, elapsed: int) -> None:
+        def service_tail(_uc: Any, elapsed: int, frame_snapshot=None) -> None:
             """Everything a service does once the DSP has been clocked."""
             if self._serial_started and not self._serial_in_handler:
                 if self._serial_cooldown:
@@ -2619,7 +2625,7 @@ class CourierMachine:
                 self._timer_poll_owed += self._interrupt_poll_instructions
                 self.timers.tick(self.instructions)
                 interrupts_on = bool(_uc.reg_read(UC_X86_REG_FLAGS) & 0x0200)
-                service_after_tick(_uc, elapsed, interrupts_on)
+                service_after_tick(_uc, elapsed, interrupts_on, frame_snapshot)
             elif (self.emulate_interrupts and self.quad_terminal is not None
                   and self.online_mode and self.uart is not None
                   and (self.uart.transmit_busy or self.uart.pending)):
@@ -2635,7 +2641,7 @@ class CourierMachine:
                 # normal timer/UART polling period and outer IRQ arbitration.
                 if (not self._int0_in_service and self._int0_pending is None
                         and _uc.reg_read(UC_X86_REG_FLAGS) & 0x0200
-                        and self._frame_irq_due(self.instructions)
+                        and self._frame_irq_due(self.instructions, frame_snapshot)
                         and self._int0_vector_installed(_uc)):
                     self._consume_frame_irq(self.instructions)
                     self._int0_pending = INT0_VECTOR
@@ -2733,11 +2739,29 @@ class CourierMachine:
                 self.serial_trace.append(f"typed at {self.instructions}")
             if self.stop_requested:
                 _uc.emu_stop()
+            frame_snapshot = None
             if self.dsp_bridge is not None and not self.stop_requested:
                 self.dsp_bridge.clock_x86(elapsed)
                 if self._lane_io is not None:
-                    self._refresh_native_lanes()
-            service_tail(_uc, elapsed)
+                    # The snapshot is valid only through this service. A DTE
+                    # byte can enter the firmware command/line model after
+                    # the clock, so never reuse it on such a path, nor on a
+                    # Quad/legacy path. IRQ/timer/UART checks themselves do
+                    # not step/reset the DSP.
+                    if (fused_lane_xf and self.online_mode and not self.serial_rx
+                            and not self.dte_line.busy and not self._serial_started
+                            and not self._supervisor_23 and not self._quad_profile
+                            and self.quad_c50 is None and self.quad_usart is None
+                            and self.quad_terminal is None and self._xf_frame_source()
+                            and self._int0_pending is None and not self._int0_in_service):
+                        frame_snapshot = self._refresh_native_lanes(True)
+                    else:
+                        self._refresh_native_lanes()
+            service_tail(_uc, elapsed, frame_snapshot)
+
+        fused_lane_xf = os.environ.get("COURIER_NATIVE_LANE_XF_SNAPSHOT") == "1"
+        self._verify_lane_xf_snapshot = os.environ.get("COURIER_VERIFY_LANE_XF_SNAPSHOT") == "1"
+        self._verified_lane_xf_checks = 0
 
         fast_service_on = (
             self.cpu_engine == "interpreter"
@@ -4357,16 +4381,27 @@ class CourierMachine:
                 lane_io.snapshot if boot_native and overlay_native
                 and os.environ.get("COURIER_NATIVE_LANE_SNAPSHOT") == "1" else None
             )
+            lane_xf_snapshot = (lane_io.snapshot_xf
+                                if fused_lane_xf and lane_snapshot is not None else None)
             native_lane_snapshots = 0
+            native_lane_xf_snapshots = 0
 
-            def refresh_native_lanes() -> None:
+            def refresh_native_lanes(capture_frame=False):
                 # What the native strobes did is replayed before anything here
                 # reads the state they changed. Only reuse the sampled PC if
                 # neither queue requires replay; errors take the old path too.
-                nonlocal native_lane_snapshots
+                nonlocal native_lane_snapshots, native_lane_xf_snapshots
                 pc = None
+                frame_snapshot = None
                 if lane_snapshot is not None and type(bridge.core) is NativeC5x:
-                    snapshot = lane_snapshot(bridge.core.handle)
+                    core = bridge.core
+                    if capture_frame and lane_xf_snapshot is not None:
+                        snapshot, count, generation = lane_xf_snapshot(core.handle)
+                        if not snapshot & 0x30000:
+                            frame_snapshot = (core, count, generation)
+                            native_lane_xf_snapshots += 1
+                    else:
+                        snapshot = lane_snapshot(core.handle)
                     if not snapshot & 0x30000:
                         pc = snapshot & 0xFFFF
                         native_lane_snapshots += 1
@@ -4420,6 +4455,7 @@ class CourierMachine:
                         inbound=state[4], overlay=bool(state[5]),
                         overlay_status=state[6], zero_ok=bool(served and mailbox_ports),
                         status_cell=HOST_STATUS_CELL)
+                return frame_snapshot
 
             # The panel's input latch at 0x14 reads as a function of a few
             # things only the harness can see. It works that out here and
@@ -4487,6 +4523,7 @@ class CourierMachine:
                  *(DSP_RUNTIME_PORTS if boot_native else ())))
             self._refresh_native_lanes = refresh_native_lanes
             self._native_lane_snapshot_count = lambda: native_lane_snapshots
+            self._native_lane_xf_snapshot_count = lambda: native_lane_xf_snapshots
             uc.native_host_io = (lane_io.function, lane_io.context, host_ports)
             if fixed_refresh[0] is not None:
                 def after_io() -> None:
@@ -4711,6 +4748,9 @@ class CourierMachine:
             bridge_result["line"]["native_lane_io"] = self._lane_io is not None
             count = getattr(self, "_native_lane_snapshot_count", None)
             bridge_result["line"]["native_lane_snapshots"] = count() if count else 0
+            count = getattr(self, "_native_lane_xf_snapshot_count", None)
+            bridge_result["line"]["native_lane_xf_snapshots"] = count() if count else 0
+            bridge_result["line"]["verified_lane_xf_checks"] = getattr(self, "_verified_lane_xf_checks", 0)
         if self.dsp_bridge is not None and self.dsp_tx_pcm:
             self.dsp_bridge.save_tx_pcm(self.dsp_tx_pcm)
         vector_data = bytes(uc.mem_read(0, 0x400))

@@ -1455,6 +1455,21 @@ class LaneHostIo:
             self.snapshot = partial(snapshot, self.context)
 
 
+        snapshot_xf = getattr(lib, "courier_laneio_snapshot_xf", None)
+        self.snapshot_xf = None
+        if snapshot_xf is not None:
+            snapshot_xf.restype = ctypes.c_uint32
+            snapshot_xf.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
+                                      ctypes.POINTER(ctypes.c_uint64)]
+            values = (ctypes.c_uint64 * 2)()
+            context = self.context
+
+            def read_snapshot_xf(handle):
+                packed = snapshot_xf(context, handle, values)
+                return packed, values[0], values[1]
+
+            self.snapshot_xf = read_snapshot_xf
+
         self.function = ctypes.cast(
             lib.courier_laneio_access, ctypes.c_void_p).value
         self._counts = (

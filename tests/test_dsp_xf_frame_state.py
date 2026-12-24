@@ -35,3 +35,26 @@ def test_native_snapshot_handles_null_core_and_output():
         function(None, values)
         assert tuple(values) == (0, 0)
         function(core.handle, None)
+
+
+def test_lane_and_xf_snapshot_matches_independent_getters():
+    from courier_emu.dsp import LaneHostIo
+    with NativeC5x.from_program(0x6000, struct.pack('<3H', 0xbe4c, 0xbe4d, 0xbe22)) as core:
+        lane = LaneHostIo()
+        try:
+            if lane.snapshot_xf is None:
+                import pytest
+                pytest.skip("older core library")
+            for reset in (False, False, True, False):
+                if reset:
+                    core.reset()
+                core.set_pc(0x6000)
+                core.step(2)
+                before = core.state()
+                packed, count, generation = lane.snapshot_xf(core.handle)
+                assert packed == lane.snapshot(core.handle)
+                assert (count, generation) == core.xf_frame_state()
+                assert core.state() == before
+            assert lane.snapshot_xf(None) == (0x20000, 0, 0)
+        finally:
+            lane.close()

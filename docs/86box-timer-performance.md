@@ -378,3 +378,53 @@ time distribution, but confirms real work in both emulator processes.
 The next useful optimization is the Python board scheduling boundary
 or guest execution/polling, rather than assuming further C5x opcode
 changes will fix the entire download rate.
+
+## Combined lane and XF interrupt observation (experimental)
+
+`COURIER_NATIVE_LANE_XF_SNAPSHOT=1` (with the combined lane snapshot
+enabled) reads the native lane queue/error state, DSP PC, XF falling-edge
+count and reset epoch in one C++ query. It is used only in an online
+non-Quad service with no DTE receive byte or active receive wire, no
+legacy serial handler, and no pending/in-service INT0. The sample is
+passed explicitly through that service, not cached across scheduler
+boundaries. An event/error queue requires ordinary replay and invalidates
+the observation; a replacement core also requires a fresh read. UART
+advance, timer polling, interrupt masks, EOI ordering, XF coalescing and
+the original fallback frame clock remain unchanged. Older libraries
+without the export retain the earlier path.
+
+The additional `COURIER_VERIFY_LANE_XF_SNAPSHOT=1` debug mode compares
+every reused sample with a fresh live core read at the IRQ poll and
+raises if the state changed. It is not a performance option.
+
+70 focused tests passed, including native queue/error replay, multiple
+XF edges, reset epochs, core replacement, stale-snapshot detection,
+frame cadence, timers and DTE flow; older library fallback passed nine
+tests with one skipped. Three alternating one-million-query process CPU
+measurements (separate/combined) were 1.298/0.986, 1.320/0.955 and
+1.308/0.976 s. The isolated query is 24–28% cheaper, not the full service.
+
+Four fresh stock 403 board 2 signal-socket V.90 calls negotiated 52,000
+down / 31,200 up and each delivered 32 KiB exactly; 256 I frames, zero
+retries, REJ, RNR, SREJ or bad FCS, about 5.34 s line time. All observed
+779 mailbox messages, 6972 boot strobes and 9896 overlay strobes.
+The verification run captured 250,131 fused lane/XF observations and
+successfully compared 245,014 reused samples against live state. The
+performance run captured 250,829 fused observations.
+
+| Mode | Worker data CPU (s) | Data wall time (s) |
+|---|---:|---:|
+| Separate | 9.63 | 9.695 |
+| Fused + fresh-read verification | 6.43 | 6.493 |
+| Separate | 9.46 | 9.584 |
+| Fused | 10.76 | 11.159 |
+
+The host was heavily and variably loaded. Each 199,920-byte PCM direction
+matched one of the established earlier full-waveform variants, with the
+first control matching the last enabled run and the verification run
+matching the second control (different data-start timing by 10 ms).
+Neither payload nor line throughput changed. The verified state matches
+are strong correctness evidence, but the live timings do not establish
+a whole-emulator speed increase. With about 250,000 relevant polls per
+call the isolated saving is only about 0.08 CPU seconds; leave opt-in.
+No new Windows guest timing claim.

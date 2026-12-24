@@ -77,3 +77,43 @@ def test_explicit_frame_rate_and_disabled_control_keep_original_phase_accounting
         assert m._last_frame == 1415
         assert not m._frame_irq_due(2000)
         assert m._frame_xf_delivered == 0
+
+
+def test_service_snapshot_respects_core_identity_and_reset_epoch():
+    m, core = machine()
+    core.generation = 0
+    core.xf_frame_state = lambda: (core.count, core.generation)
+    control, control_core = machine()
+    control_core.generation = 0
+    control_core.xf_frame_state = lambda: (control_core.count, control_core.generation)
+    for i, (count, epoch) in enumerate(((0, 0), (3, 0), (3, 0), (5, 0),
+                                         (1, 1), (1, 1), (2, 1), (0, 2), (9, 2))):
+        core.count = control_core.count = count
+        core.generation = control_core.generation = epoch
+        now = i * 64
+        a = m._frame_irq_due(now, (core, count, epoch))
+        b = control._frame_irq_due(now)
+        assert a == b
+        if a:
+            m._consume_frame_irq(now)
+            control._consume_frame_irq(now)
+        for field in ('_frame_xf_seen', '_frame_xf_sample', '_frame_xf_generation',
+                      '_frame_xf_delivered', '_frame_xf_coalesced', '_last_frame'):
+            assert getattr(m, field) == getattr(control, field)
+    replacement = SimpleNamespace(xf_falling_edges=lambda: 1)
+    m.dsp_bridge.core = replacement
+    assert m._frame_irq_due(999, (core, 0, 99))
+    m._consume_frame_irq(999)
+    assert m._frame_xf_seen == 1
+
+
+def test_snapshot_diagnostic_detects_stale_observation():
+    import pytest
+    m, core = machine(3)
+    core.xf_frame_state = lambda: (3, 2)
+    m._verify_lane_xf_snapshot = True
+    m._verified_lane_xf_checks = 0
+    assert m._frame_irq_due(64, (core, 3, 2))
+    assert m._verified_lane_xf_checks == 1
+    with pytest.raises(AssertionError, match="snapshot changed"):
+        m._frame_irq_due(128, (core, 2, 2))

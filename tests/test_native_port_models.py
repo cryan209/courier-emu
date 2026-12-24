@@ -372,6 +372,10 @@ def test_combined_pending_lane_events_and_errors():
             assert bool(model.boot_pending() or model.overlay_pending()) == expected
             if model.snapshot is not None:
                 assert model.snapshot(dsp.handle) == (int(expected) << 16) | dsp.pc()
+            if model.snapshot_xf is not None:
+                packed, count, generation = model.snapshot_xf(dsp.handle)
+                assert packed == (int(expected) << 16) | dsp.pc()
+                assert (count, generation) == dsp.xf_frame_state()
         model.configure(dsp.handle, False, command_port=0x18, ack_port=0x1a,
                         lane_first=0x40, banks=6, dsp_first=0x58, dsp_status=0x56)
         check(False)
