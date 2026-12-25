@@ -114,7 +114,11 @@ time*: call timers and the inactivity timer (S19) stand still, the other end get
 the `+++` twice, `ATI6` counts only what the modems carried, and XON/XOFF (`&I`)
 is passed on and not acted upon. The modems carry the call themselves if carrier
 detect was already on (`AT&C0`) or, between two Couriers, unless both have the
-option. Use *all the time* for fax, which is untried in either.
+option. A fax is always carried by the modems, as only one end has carrier at a time.
+
+**Fax.** `AT+FCLASS=1` turns on XON/XOFF and takes both characters out of the data
+(`&H3&I2`), and nearly every fax frame has a 13 in it. Fax software that does not then
+choose hardware flow control needs `AT&H1&R2&I0` after it.
 
 **Settings.** *Configure* has the line, the modem's own number and the option
 switches. *Modem settings* there edits what the modem keeps in its EEPROM, which
@@ -206,6 +210,16 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   200,000-byte download from the host intact at 6.2 KB/s, or 11 KB/s with
   *Processor use: Low*.
 - V.90 and x2 to and from the Courier, with data both ways, outside 86Box.
+- Each older standard between two Couriers, outside 86Box, with exact data: HST,
+  V.32terbo, V.32bis, V.22bis, V.22, V.21 and Bell 103, and MNP over V.34. V.34 is
+  kept off with `S56=192S58=33`; `S56=192` alone does not. At 300 bps the answering
+  end needs `B1`, or both `S27=1`.
+- Class 1 fax, outside 86Box: a page between two Couriers at each speed from 4800 to
+  14400, and to and from spandsp 0.0.6 in V.27ter, V.29 and V.17. In 86Box's board
+  code, 20,000 bytes with *Processor use* at either setting. At 2400 the receiver
+  gets the first 0.9 s wrong, from either sender, though spandsp receives the
+  Courier's 2400 without an error; and the end of spandsp's 4800 is not noticed. Not
+  tried with fax software, nor Class 2.0.
 - *Processor use: Low*, outside 86Box, between two Couriers and to v90modem: data
   both ways, `+++`, `ATI6`, `ATO` and data again, `ATH`, DTR, RTS, `AT&C0`, `ATQ1` and
   the other end hanging up. In 86Box, the call test with `--direct`.
@@ -235,7 +249,7 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   one end killed; SIP through Asterisk.
 - 86Box for 64-bit Windows, as GitHub builds it, under Wine 10: the call test between
   two modems, between two machines, with `--direct`, `--outside incoming` and `busy`,
-  the speaker and the settings windows. Wine 10 needs a stand-in for `mscms.dll`, as it
+  the speaker, the settings windows and SIP through Asterisk. Wine 10 needs a stand-in for `mscms.dll`, as it
   lacks a function that Qt 6.12 calls. The build for Windows on ARM was not run.
   Nothing was run on Windows itself.
 - SIP calls from v90modem to the Courier through the exchange: 53333/V.90,

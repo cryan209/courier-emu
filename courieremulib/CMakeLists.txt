@@ -16,6 +16,8 @@ target_link_libraries(courier_dial courieremulib)
 find_package(Threads REQUIRED)
 add_executable(courier_pair tools/courier_pair.cpp)
 target_link_libraries(courier_pair courieremulib Threads::Threads)
+add_executable(courier_fax tools/courier_fax.cpp)
+target_link_libraries(courier_fax courieremulib Threads::Threads)
 
 # The firmware is not ours to ship, so the tests need to be told where it is.
 set(COURIER_ROM "" CACHE FILEPATH "A 512 KiB Courier 403 ROM to test with")
@@ -35,5 +37,8 @@ if(COURIER_ROM)
         # These pass only if every byte arrives, both ways.
         add_test(NAME call COMMAND courier_pair ${roms} 60 5000 -)
         add_test(NAME call-plain COMMAND courier_pair ${roms} 60 5000 - AT&M0 AT&M0)
+        foreach(speed 48 96 145)
+            add_test(NAME fax-${speed} COMMAND courier_fax ${COURIER_ROM} ${COURIER_DSP_ROM} ${speed} 3000)
+        endforeach()
     endif()
 endif()
