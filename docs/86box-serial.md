@@ -1,17 +1,133 @@
 # The Courier in 86Box
 
-CourierEmu runs the modem; 86Box supplies the PC, and a UART or a Plug and Play
-card to reach the modem through. No AT parser or synthetic modem sits between
-them. The 86Box side is written for 7.0 and is in the `courier-modem-v7` branch
-of the 86Box fork, not in this repository. (`tools/86box_serial_smoke/86box-v6/`
-has the earlier patches for 6.0; they have no lamps, sound or reconnection.)
+86Box runs the modem itself, or CourierEmu does and 86Box connects to it. Either
+way it is the modem's own firmware behind a UART or a Plug and Play card, with no
+AT parser or synthetic modem between them. The 86Box side is written for 7.0 and
+is in the `courier-modem-v7` branch of the 86Box fork, not in this repository.
+(`tools/86box_serial_smoke/86box-v6/` has the earlier patches for 6.0; they have
+no lamps, sound or reconnection.)
 
 The comparison with upstream v90modem/MC'97 and the proposed selectable
 telephone connections is in [86box-line-backends.md](86box-line-backends.md).
 
 ## Using it
 
-Start the modem on the port 86Box looks for:
+Under Settings > Ports > Serial ports, choose one or both of:
+
+- **External**: *USRobotics Courier V.Everything* on a COM port.
+- **Internal**: *USRobotics Courier V.Everything Internal* as the serial card.
+  The guest assigns its COM port. A machine without serial ports on its mainboard
+  then has no others, as there is one serial card.
+
+### Run by 86Box
+
+86Box contains [courieremulib](../courieremulib/README.md), copied there with
+`courieremulib/vendor.sh`. It needs two files in its ROM directory:
+
+| File | What | Here |
+|---|---|---|
+| `modem/courier/courier403.bin` | the 512 KiB flash | `dumps/courier-board-21210-capture-403/courier-board.rom` |
+| `modem/courier/tms320c5x.bin` | the signal processor's 16 KiB ROM | `dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin` |
+
+Each modem has a thread that follows the guest's clock and slows the guest if it
+cannot keep up. The telephone line is a small exchange shared by the modems of
+one machine: a modem that dials another's number rings it, and any other number is
+busy, unless *Telephone line* includes the internet and Telnet, or SIP.
+
+**Other 86Box machines.** *Calls to and from* lets a modem call those in other
+machines by their numbers, and be called by them. Give each modem its own number;
+they all start as 5550101.
+
+- *Machines on this computer* needs nothing else.
+- *Machines on the network* also looks on the computers in *Addresses of other
+  computers*: IP addresses with spaces or commas between them. The one that is
+  called needs this choice too, but not the caller's address.
+
+A machine listens on the first free TCP port from 3370 to 3377, so eight on one
+computer can be called. On loopback only for the first choice, on every network
+interface for the second. Nothing is encrypted or authenticated, so use that on a
+network you trust. A number that no other machine has goes to the internet and
+Telnet, if the line has those.
+
+The samples go one for one, so the slower machine sets the pace of both. The line
+has 60 ms of delay each way to cover the network. With 50 ms each way on the
+network itself, calls work but the guests run about 15% slow. If the other machine
+is paused, this one slows to a crawl for up to 5 s, and then the call is dropped.
+*Processor use: Low* needs to be on at both ends.
+
+**Internet and Telnet.** With that choice, calls to other numbers go to v90modem,
+which 86Box already contains for its AC'97 softmodem. The Courier trains with it
+over the line as with any modem, and behind it is 86Box's own network code:
+
+- The *Internet telephone number*, 5551234 unless changed, is an internet provider
+  with PPP, SLIP or CSLIP. Without a user name it lets anyone in.
+- The *Phonebook file* has a number and a `host:port` on each line. Calls to those
+  are TCP connections. Any other number is busy.
+- With *Answer calls on TCP port*, a connection to that port rings the modem.
+
+There is one v90modem for the whole machine, so a second call at the same time is
+busy. *Other end* chooses V.90, x2 or V.34 for calls the guest makes. With the
+guest's port below 38400 all calls are V.34, as the Courier does not use the 56K
+standards on a slow port. Calls to the guest are V.90 or V.34, not x2.
+
+**SIP.** *Telephone line: Local exchange and SIP* sends other numbers to a SIP
+server, such as a PBX, a provider or an analogue adapter, and rings for its calls.
+With a user name it registers. The account is part of the machine's configuration
+and each modem has its own, so machines can be different extensions of one PBX.
+Each needs its own user name there. The password is in `86box.cfg` as plain text:
+use one that is for this alone, and take it out before giving the file to anyone.
+*Sound coding* is what is asked for first, and should be
+what the telephone network there uses: 56K does not survive a conversion.
+
+This is SIP over UDP with digest (MD5) sign-in and G.711 over RTP, with no TCP,
+TLS, SRTP, STUN or T.38. Behind a router the server has to cope with a private
+address, as most do for telephones. The server must not touch the sound: turn off
+echo cancelling, silence suppression, jitter-buffer adaptation and any codec but
+G.711. The modem keeps to the clock of the far end, with 60 ms in hand each way. A
+lost packet is 20 ms of silence, which error control repairs, and loses more in
+slow retrains if there are many. *Processor use: Low* only stops the modem while it
+is idle, since the far end of a SIP call is another modem.
+
+**Cost.** On an M4, as a share of one core: the modem idle 10%, training 15-20%,
+in a call 20-35%; v90modem 1-4% on top, on the emulation thread. A computer with
+cores a third as fast will not keep up with a call.
+
+**Processor use: Low** is for such a computer, and is off unless chosen. The
+modem sleeps while it is on the hook with nothing to do, and starts on a character,
+DTR or a ring. A call is dialled and trained in full, with its sounds and its
+`CONNECT` rate. A second after the `CONNECT` both modems stop, and the data goes
+straight from one end to the other at the speed of the port. Idle and in a call the
+modem then takes about 0.1% of a core; starting, dialling and training cost what
+they did, so a slow computer slows the guest for that half minute only. With an XT
+and two Couriers in a call with each other, all of 86Box takes 36% of a core rather
+than 123%.
+
+The modems stop at the same sample and before they have been given any data, so
+they can go on as if no time had passed, and do for the rest of the call on
+`+++`, a change of DTR, a break or the end of the call. What differs from *all the
+time*: call timers and the inactivity timer (S19) stand still, the other end gets
+the `+++` twice, `ATI6` counts only what the modems carried, and XON/XOFF (`&I`)
+is passed on and not acted upon. The modems carry the call themselves if carrier
+detect was already on (`AT&C0`) or, between two Couriers, unless both have the
+option. Use *all the time* for fax, which is untried in either.
+
+**Settings.** *Configure* has the line, the modem's own number and the option
+switches. *Modem settings* there edits what the modem keeps in its EEPROM, which
+is what `AT&W` saves: dialling, speaker, error control, speeds, flow control,
+stored numbers and every S register. It can also import and export the 512 bytes,
+so a dump of a real modem's works. They are kept in the machine's `nvr` directory
+as `courier_isa.nvr` and `courier_com1.nvr` to `courier_com4.nvr`. Changes take
+effect when the modem next starts. *Restore Defaults* is the profile of the
+captured board, not `AT&F`, except for S39, the transmit level. The board had 0
+there, which is 3 dB louder than the 8 of `AT&F`, and with that 56K calls crawled
+and V.34 failed. A settings file with S39=0 needs `ATS39=8&W`.
+
+A modem that has never been sent an AT command uses the port speed it has stored,
+115200, whatever the guest's port is set to.
+
+### Run by CourierEmu
+
+Set *Run by* to CourierEmu, and start the modem on the port 86Box looks for:
 
 ```sh
 ./courier run courier-board.rom --serial-socket 127.0.0.1:3368 \
@@ -21,16 +137,13 @@ Start the modem on the port 86Box looks for:
 
 `--board-id 2` is an internal modem and `7` an external one. `--exchange` is a
 line with dial tone and a modelled far end; use the SIP options instead for a
-real call. Then in 86Box, under Settings > Ports > Serial ports, choose one of:
-
-- **External**: *USRobotics Courier (CourierEmu)* on a COM port.
-- **Internal**: *USRobotics Courier V.Everything Internal (CourierEmu)* as the
-  serial card. The guest assigns its COM port. A machine without serial ports on
-  its mainboard then has no others, as there is one serial card.
+real call.
 
 Either order of starting works, and so does restarting or resetting either side.
 The modem keeps running when the PC goes: it sees DTR drop. It needs several
 seconds to boot, and ignores what is typed before that.
+
+## Lamps and sound
 
 **Lamps** are in the status bar. AA, CD, OH, MR, CS, SYN and ARQ are the
 firmware's latches; TR, RS, RD and SD are the cable. HS is missing because the
@@ -43,7 +156,7 @@ follows the firmware: `ATM` opens and closes the gate, and on an internal board
 cannot keep up leaves gaps in it; `--dsp-batch 1024` is what kept a dial at real
 time on an M4.
 
-## The cable
+## The cable to CourierEmu
 
 A TCP connection on loopback only (nothing authenticates the peer), or a Unix
 socket if `--serial-socket` is given a path. Each record is two bytes, a tag and
@@ -76,7 +189,44 @@ the internal codes lack. ID 2 is a consistent choice, not a measured strap.
 
 ## What has been checked
 
-With 86Box 7.0 (25 December 2026), Mac only:
+With 86Box 7.0 (25 December 2026), Mac only. Run by 86Box:
+
+- `tools/86box_call_smoke/run.py`: an 8088 guest dials from a Courier on COM1 to
+  one on COM2, and 2000 bytes each way arrive intact over V.34 and LAPM. With
+  `--outside` it calls a TCP server with tones or pulses, is called over TCP, or
+  gets a busy number. The guest's port is at 9600, so these are V.34.
+- Windows 95 dials the internet with the internal card: 53333/V.90, PPP, and a
+  200,000-byte download from the host intact at 6.2 KB/s, or 11 KB/s with
+  *Processor use: Low*.
+- V.90 and x2 to and from the Courier, with data both ways, outside 86Box.
+- *Processor use: Low*, outside 86Box, between two Couriers and to v90modem: data
+  both ways, `+++`, `ATI6`, `ATO` and data again, `ATH`, DTR, RTS, `AT&C0`, `ATQ1` and
+  the other end hanging up. In 86Box, the call test with `--direct`.
+- Calls between two machines on one computer: `run.py --machines`, with and without
+  `--direct`. Outside 86Box, between two programs, also `+++` and `ATO`, delays of
+  10 to 50 ms, a busy and an unknown number, one end killed or paused, and the
+  network choice through the computer's own address. Not between two computers.
+- SIP, all on one computer. Outside 86Box: v90modem as the server, with a password,
+  at 53333/V.90 in mu-law and 54666/V.90 in A-law; two Couriers through a test
+  exchange at 33600/V.34, with 35 ms of jitter, 0.2% of the packets or a quarter of
+  the SIP messages lost, a change of address and an offer of T.38 during the call,
+  cancelling, an unknown number, a wrong password and no server. Data was exact in
+  each call. In 86Box: a call between two machines through that exchange. Not with
+  a real PBX, provider or adapter.
+- SIP calls from v90modem to the Courier through the exchange: 53333/V.90,
+  33600/V.34 and 14400/V.32bis.
+- V.34 to and from v90modem, outside 86Box: 33600 at the first try, in mu-law and
+  A-law, and a connection at each of the other symbol rates, with exact data.
+- Closing a modem in a call and opening it again, as a reset does, over SIP and
+  between machines: the other end hangs up within 2 s, and the next call works.
+- Random and malformed SIP, RTP and machine-link messages, 6 million rounds under
+  the address and undefined-behaviour sanitizers, and SIP calls under the thread
+  sanitizer: nothing found.
+- `tools/86box_isa_smoke/run.py` without `--firmware`, as below.
+- Windows 95 finds the internal card as "Courier V.Everything INT PnP (V.90&x2)",
+  sets it up and dials with it.
+
+Run by CourierEmu:
 
 - `tools/86box_isa_smoke/run.py`: an 8088 guest isolates the card, runs `AT`,
   `ATI3`, `ATI4` and `ATI7` on it across a move from COM3 to COM4, with the modem
@@ -92,8 +242,8 @@ With the 6.0 patches only: Windows 95 matched the card to *Courier V.Everything
 INT PnP* from the vendor's MDMIDSDL.INF, and a call between two 403 modems over
 the external cable carried PPP at 33600/V.34/LAPM.
 
-Not checked: Windows or Linux hosts, a data call through the internal card, and
-Windows 3.1.
+Not checked: Windows or Linux hosts (the modem's sources compile for Windows),
+SLIP, the Telnet protocol option, PPP with a user name, and Windows 3.1.
 
 Notes for Windows 95: its DOS boxes do not map COM3, and its detector picks
 *Standard Modem* over an installed USR INF, so choose the model by hand. Work on

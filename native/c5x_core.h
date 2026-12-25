@@ -476,6 +476,7 @@ public:
         update_front_aux();
     }
     const std::vector<uint16_t> &line_tx_samples() const { return m_line_tx; }
+    void clear_line_tx() { m_line_tx.clear(); m_line_tx_clock_events.clear(); }
     std::size_t take_monitor(int16_t *values, std::size_t capacity);
     const std::vector<std::array<uint64_t, 2>> &line_tx_clock_events() const { return m_line_tx_clock_events; }
     // The per-instruction probes in step(): the V.8 dispatch record, the

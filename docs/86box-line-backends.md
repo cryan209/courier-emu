@@ -2,8 +2,9 @@
 
 Design note: 25 December 2026. This records the upstream v90modem comparison,
 the existing Courier integration and a proposed way to make its telephone
-connections selectable in 86Box. **The backend picker and the local ISP
-adapter described below are design work, not implemented features.**
+connections selectable in 86Box. The built-in modem since has a line choice with
+v90modem and a local ISP behind it, other 86Box machines, or SIP, see [86box-serial.md](86box-serial.md). **The
+rest of what is described below is design work.**
 
 ## What upstream 86Box does
 

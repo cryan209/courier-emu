@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Drive the internal Courier from a guest in 86Box 7.0, across a hard reset.
 
+Without --firmware 86Box runs the modem itself, and needs its ROMs.
+
 The guest isolates the ISA PnP card, runs AT commands on it at COM3, moves it
-to COM4 and runs more. 86Box is started before the modem, and is hard reset
+to COM4 and runs more. With CourierEmu 86Box is started before the modem, and is hard reset
 once the first pass is done, so the run also covers a modem that is late and a
 computer that is reset under it. 86Box needs to be built with AUTOMATION=ON.
 """
@@ -70,7 +72,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--box", required=True, type=pathlib.Path)
     parser.add_argument("--roms", required=True, type=pathlib.Path)
-    parser.add_argument("--firmware", required=True, type=pathlib.Path)
+    parser.add_argument("--firmware", type=pathlib.Path)
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--timeout", type=float, default=60, help="seconds for each pass")
@@ -102,8 +104,9 @@ lpt1_device = file
 path = {guest_log}
 append = 1
 flush = 1
-[USRobotics Courier V.Everything Internal (CourierEmu)]
+[USRobotics Courier V.Everything Internal]
 model = 0009
+link = {int(args.firmware is not None)}
 port = {port}
 [Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
@@ -128,19 +131,21 @@ fdd_02_type = none
                 cwd=work, env=environment, stdout=out, stderr=subprocess.STDOUT)
         # The guest has found the card and is talking to nobody yet.
         wait_for("the guest to activate the card", lambda: b"A" in logged(), processes, args.timeout)
-        with (work / "courier.json").open("wb") as out, (work / "courier.stderr").open("wb") as err:
-            processes["modem"] = subprocess.Popen(
-                [str(ROOT / "courier"), "run", str(args.firmware.resolve()), "--serial-socket",
-                 f"127.0.0.1:{port}", "--dte-framing", "8N1", "--summary", "--nvram-fixture", "idsdl403",
-                 "--board-id", "2", "--dip-preset", "default", "--tick-ms", "5"],
-                cwd=work, env=dict(os.environ, COURIER_EMU_SYNC="0"), stdout=out, stderr=err)
+        if args.firmware:
+            with (work / "courier.json").open("wb") as out, (work / "courier.stderr").open("wb") as err:
+                processes["modem"] = subprocess.Popen(
+                    [str(ROOT / "courier"), "run", str(args.firmware.resolve()), "--serial-socket",
+                     f"127.0.0.1:{port}", "--dte-framing", "8N1", "--summary", "--nvram-fixture", "idsdl403",
+                     "--board-id", "2", "--dip-preset", "default", "--tick-ms", "5"],
+                    cwd=work, env=dict(os.environ, COURIER_EMU_SYNC="0"), stdout=out, stderr=err)
+
         def finished(start: int) -> bool:
             record = logged()[start:]
             return record.endswith(b"P") or record[-2:-1] == b"F"
 
         start = 0
-        for attempt in ("late modem", "after a hard reset"):
-            if attempt != "late modem":
+        for attempt in ("first start", "after a hard reset"):
+            if attempt != "first start":
                 start = len(logged())
                 assert automation(work / "control", "reset hard")["ok"]
             wait_for(attempt, lambda: finished(start), processes, args.timeout)
@@ -157,11 +162,12 @@ fdd_02_type = none
                 process.kill()
                 process.wait()
     assert isolation_checksum(PASS[2:10]) == PASS[10]
-    report = json.loads((work / "courier.json").read_text())
-    console = report["console"]
-    print({key: console[key] for key in ("connections", "received", "sent", "dropped", "lamps", "baud")})
-    assert report["error"] is None and console["dropped"] == 0
-    assert console["connections"] == 2
+    if args.firmware:
+        report = json.loads((work / "courier.json").read_text())
+        console = report["console"]
+        print({key: console[key] for key in ("connections", "received", "sent", "dropped", "lamps", "baud")})
+        assert report["error"] is None and console["dropped"] == 0
+        assert console["connections"] == 2
     print("PASS")
 
 
