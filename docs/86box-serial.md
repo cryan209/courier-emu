@@ -232,7 +232,12 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
 - The settings windows, the lamps and the speaker, on Linux with X11 and PulseAudio.
 - The modem, SIP and the link between machines built for Windows, outside 86Box and
   under Wine 10: linked calls, also with Linux at either end, with `direct` and with
-  one end killed; SIP through Asterisk. Not on Windows itself, nor 86Box there.
+  one end killed; SIP through Asterisk.
+- 86Box for 64-bit Windows, as GitHub builds it, under Wine 10: the call test between
+  two modems, between two machines, with `--direct`, `--outside incoming` and `busy`,
+  the speaker and the settings windows. Wine 10 needs a stand-in for `mscms.dll`, as it
+  lacks a function that Qt 6.12 calls. The build for Windows on ARM was not run.
+  Nothing was run on Windows itself.
 - SIP calls from v90modem to the Courier through the exchange: 53333/V.90,
   33600/V.34 and 14400/V.32bis.
 - V.34 to and from v90modem, outside 86Box: 33600 at the first try, in mu-law and
