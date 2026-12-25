@@ -219,7 +219,12 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   and `ATO`, a busy and an unknown number, hanging up, a wrong password, and 145 s
   with a session timer of 90 s. With 0.6 ms to it no packet was lost; over a VPN with
   24 ms and a few lost the data was still exact. In 86Box: a Mac called a Linux
-  computer. Not with a provider or an analogue adapter, and not V.90.
+  computer. v90modem answered at 50666/V.90. Not with a provider or an analogue
+  adapter.
+- The settings windows, the lamps and the speaker, on Linux with X11 and PulseAudio.
+- The modem, SIP and the link between machines built for Windows, outside 86Box and
+  under Wine 10: linked calls, also with Linux at either end, with `direct` and with
+  one end killed; SIP through Asterisk. Not on Windows itself, nor 86Box there.
 - SIP calls from v90modem to the Courier through the exchange: 53333/V.90,
   33600/V.34 and 14400/V.32bis.
 - V.34 to and from v90modem, outside 86Box: 33600 at the first try, in mu-law and
