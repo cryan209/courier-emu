@@ -216,10 +216,26 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   end needs `B1`, or both `S27=1`.
 - Class 1 fax, outside 86Box: a page between two Couriers at each speed from 4800 to
   14400, and to and from spandsp 0.0.6 in V.27ter, V.29 and V.17. In 86Box's board
-  code, 20,000 bytes with *Processor use* at either setting. At 2400 the receiver
-  gets the first 0.9 s wrong, from either sender, though spandsp receives the
-  Courier's 2400 without an error; and the end of spandsp's 4800 is not noticed. Not
-  tried with fax software, nor Class 2.0.
+  code, 20,000 bytes with *Processor use* at either setting. Not tried with fax
+  software, nor Class 2.0. Two faults at the V.27ter speeds look like the
+  firmware's own; no real Courier was tried to confirm it:
+  - *Receiving at 2400 usually gets the first 0.9 s wrong*, from either sender,
+    though spandsp receives the Courier's 2400 without an error. The DSP measures
+    the signal to set its gain, then starts again from samples it kept, and `df97`
+    stores those at twice the size it measured. So training starts 6 dB too loud,
+    in every Courier firmware here from 2.1.1 to 2.3.33. At 4800 the equalizer
+    just stands that. At 2400 it overflows and settles on a false answer, and only
+    trains again when the error check fails. A gain 5% lower was enough to cure it.
+    Its arithmetic was worked out again outside the emulator and agrees. Whether a
+    call trains turns on the line and the phase it arrives with: over cable of 3,
+    6, 8 and 10 dB, 0, 4, 0 and 6 of 6 did. No loss is right for all, so the line
+    was left as it is.
+  - *Receiving at 2400 and 4800 sometimes misses the end of the signal*, and the
+    modem keeps sending data until it is told to stop. About three page lengths in
+    ten do it, repeating every 80 symbols: 5 of 16 at 4800. The level is looked at
+    every 20 ms and the error every 80 symbols. If the error check is the first to
+    see the end, it starts training again and forgets there was a carrier, so its
+    loss is never reported.
 - *Processor use: Low*, outside 86Box, between two Couriers and to v90modem: data
   both ways, `+++`, `ATI6`, `ATO` and data again, `ATH`, DTR, RTS, `AT&C0`, `ATQ1` and
   the other end hanging up. In 86Box, the call test with `--direct`.

@@ -23,8 +23,8 @@ them is in [docs/86box-serial.md](../docs/86box-serial.md).
 
 It finds the computer's speed from the line, keeps its settings, dials,
 recognises busy and ringing, answers, and connects to another one at 33600 with
-V.42bis or MNP 5. V.90 and x2 work with v90modem. Not tried yet: faxes, and real
-telephone lines.
+V.42bis or MNP 5. V.90 and x2 work with v90modem, and Class 1 fax from 4800 to
+14400. Not tried yet: real telephone lines.
 
 The line is samples with 32767 at +8.75 dBm. Take about 3 dB off between two
 modems; far less loss than that overloads the receiver.

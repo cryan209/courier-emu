@@ -3,6 +3,8 @@
 //   courier_fax ROM DSP_ROM SPEED BYTES
 // SPEED is that of AT+FTM: 48, 72, 96, 73, 97, 121 or 145. Those of short
 // training, 74 to 146, need a page at the long one first, which this does not send.
+// At 24 the start of the page is usually wrong, and at 24 and 48 some lengths fail with
+// "no end of data". Both look like the firmware's doing: see docs/86box-serial.md.
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
