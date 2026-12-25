@@ -82,7 +82,7 @@ what the telephone network there uses: 56K does not survive a conversion.
 
 The tooltip of the modem's lamps says whether the server has accepted the account.
 If this computer changes networks, the modem registers again from its new address
-within about 10 seconds, or as soon as a call is over.
+within about 10 seconds, or within a minute of the end of a call.
 
 This is SIP over UDP with digest (MD5) sign-in and G.711 over RTP, with no TCP,
 TLS, SRTP, STUN or T.38. Behind a router the server has to cope with a private
