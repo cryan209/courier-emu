@@ -116,9 +116,11 @@ is passed on and not acted upon. The modems carry the call themselves if carrier
 detect was already on (`AT&C0`) or, between two Couriers, unless both have the
 option. A fax is always carried by the modems, as only one end has carrier at a time.
 
-**Fax.** `AT+FCLASS=1` turns on XON/XOFF and takes both characters out of the data
-(`&H3&I2`), and nearly every fax frame has a 13 in it. Fax software that does not then
-choose hardware flow control needs `AT&H1&R2&I0` after it.
+**Fax.** `AT+FCLASS=1` turns on XON/XOFF (`&H3&I2`) whatever was set before, and the
+first frame each end sends in a call loses any 11 or 13 in it. Later frames and the
+pages keep theirs. Fax software that sends its own number first, as Microsoft Fax
+does, has no trouble; any that starts with the frame that has a 13 needs
+`AT&H1&R2&I0` after `AT+FCLASS=1`.
 
 **Settings.** *Configure* has the line, the modem's own number and the option
 switches. *Modem settings* there edits what the modem keeps in its EEPROM, which
@@ -216,8 +218,8 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   end needs `B1`, or both `S27=1`.
 - Class 1 fax, outside 86Box: a page between two Couriers at each speed from 4800 to
   14400, and to and from spandsp 0.0.6 in V.27ter, V.29 and V.17. In 86Box's board
-  code, 20,000 bytes with *Processor use* at either setting. Not tried with fax
-  software, nor Class 2.0. Two faults at the V.27ter speeds look like the
+  code, 20,000 bytes with *Processor use* at either setting. Class 2.0 was
+  not tried. Two faults at the V.27ter speeds look like the
   firmware's own; no real Courier was tried to confirm it:
   - *Receiving at 2400 usually gets the first 0.9 s wrong*, from either sender,
     though spandsp receives the Courier's 2400 without an error. The DSP measures
@@ -236,6 +238,11 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     every 20 ms and the error every 80 symbols. If the error check is the first to
     see the end, it starts training again and forgets there was a carrier, so its
     loss is never reported.
+- Microsoft Fax in Windows 95, from one 86Box machine to another with the internal
+  card: it finds Class 1 and all the speeds by itself, sends and answers. A page at
+  each of 4800, 7200, 9600 and 12000, and seven pages at 14400, all without error
+  correction: every bit of every page as sent. With error correction, a page
+  at 14400, and with *Processor use: Low* a text file sent as a file.
 - *Processor use: Low*, outside 86Box, between two Couriers and to v90modem: data
   both ways, `+++`, `ATI6`, `ATO` and data again, `ATH`, DTR, RTS, `AT&C0`, `ATQ1` and
   the other end hanging up. In 86Box, the call test with `--direct`.
