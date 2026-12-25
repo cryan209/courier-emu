@@ -214,8 +214,12 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   exchange at 33600/V.34, with 35 ms of jitter, 0.2% of the packets or a quarter of
   the SIP messages lost, a change of address and an offer of T.38 during the call,
   cancelling, an unknown number, a wrong password and no server. Data was exact in
-  each call. In 86Box: a call between two machines through that exchange. Not with
-  a real PBX, provider or adapter.
+  each call. In 86Box: a call between two machines through that exchange.
+- SIP through Asterisk 22.5: two Couriers at 33600/V.34 in mu-law and A-law, `+++`
+  and `ATO`, a busy and an unknown number, hanging up, a wrong password, and 145 s
+  with a session timer of 90 s. With 0.6 ms to it no packet was lost; over a VPN with
+  24 ms and a few lost the data was still exact. In 86Box: a Mac called a Linux
+  computer. Not with a provider or an analogue adapter, and not V.90.
 - SIP calls from v90modem to the Courier through the exchange: 53333/V.90,
   33600/V.34 and 14400/V.32bis.
 - V.34 to and from v90modem, outside 86Box: 33600 at the first try, in mu-law and
