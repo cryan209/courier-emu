@@ -309,7 +309,39 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   between machines: the other end hangs up within 2 s, and the next call works.
 - Each version of the firmware, 26 December 2026, on a Mac: `run.py --firmware`, between
   two external modems. Outside 86Box, each called itself and called and was called by
-  403 at 33600/V.34 with exact data. V.90 and x2 were tried with 403 only.
+  403 at 33600/V.34 with exact data.
+- V.90 and x2 with each version, 26 December 2026: `tools/86box_call_smoke/pcm_call.cpp`,
+  which has the line of 86Box's board code between courieremulib and 86Box's v90modem.
+  Each kind of call was made four times with 10,000 bytes each way, exact in all but
+  6.5.4 with x2, and once more with 150,000 bytes for those at 56K:
+
+  | Version | V.90, from the Courier | V.90, to it | x2, from the Courier |
+  |---|---|---|---|
+  | 403 | 53333 | 53333 | 52000 |
+  | 7.6.7 | 53333 | 53333 | 50666-52000 |
+  | 7.4.16 | 46666-50666 | 44000-54666 | 46666 |
+  | 7.3.14 | 44000-52000 | 44000-54666 | 46666 |
+  | 7.2.1, 7.2.0 | 33600/V.34 | 33600/V.34 | 50666, see below |
+  | 7.1.4 | 33600/V.34 | 33600/V.34 | 52000 |
+  | 6.5.4 | 33600/V.34 | 33600/V.34 | no carrier |
+
+  - 6.5.4 has no x2, and v90modem set to x2 does not fall back. Set it to V.90 or V.34.
+  - *7.2.0 and 7.2.1 could lose a long x2 call,* from a fault in v90modem, put right on
+    26 December 2026. After each change of rate they asked for a full retrain, which
+    stops the data for some 10 s, and v90modem gives up at the third
+    (`ME_X2_SERVER_MAX_RETRAINS`). With 150,000 bytes, two starts in four ended so, at
+    46 and 82 KB, and the others had one retrain.
+    - v90modem's rate record is 85 bits and then zeros to the end of a frame of B+MD
+      bits. In a change of rate B is 19 and MD is what the Courier asked for: 5 from
+      the other versions, so 96 bits, but 3 from these two, so 88. v90modem always
+      sent 96.
+    - The Courier (7.2.1, DSP `eae4`-`eb0a`) works out the zeros to skip, 3 here, and
+      then takes a frame of ones as the order to change. It finds 8 more zeros, goes
+      back to looking for a record (`a4b7`), which does not know that order, and stays
+      at the old rate while v90modem sends at the new one. Some 2 s later it retrains.
+    - `x2_record_length()` now gives the length, 85 rounded up to a multiple of B+MD.
+      Both versions then passed all four starts with no retrain, going up to 53333, and
+      the other x2 versions two each, as before. Emulated only, not tried on hardware.
 - A signal processor ROM of random bytes, which could end 86Box until 26 December 2026,
   leaves a modem that answers commands and has no dial tone.
 - Random and malformed SIP, RTP and machine-link messages, 6 million rounds under
