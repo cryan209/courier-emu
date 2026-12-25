@@ -70,10 +70,10 @@ patch the checksum or force the conditional branch.
 >
 > Note that `0x77ffc..0x77ffd` lies *inside* the CRC'd range `0x40000..0x77ffd`
 > while `0x77ffe` holds the stored value, so a real board's CRC input is not
-> the image's. The algorithm is still unidentified: sum-8, sum-16 and the
-> IBM, MODBUS, CCITT, XMODEM and KERMIT CRC-16s over that range all miss
-> `0x7d59`. Whether the board's own firmware accepts its checksum has not been
-> run through the harness.
+> the image's. Both words are CRC-16/CCITT, low bit first, from `ffff` and not
+> inverted (RAM `03e0`): the first of the lower 256 KiB, the second of
+> `0x40000..0x77ffd` with the first in it. All seven board dumps agree, and an
+> image given them by `courier_emu.xmd.programmed()` starts.
 
 ## XMD decode, not a speculative bank transition
 

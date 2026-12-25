@@ -75,6 +75,29 @@ def decode(data: bytes, first_key: int = FIRST_KEY) -> bytes:
     return bytes(out)
 
 
+def crc16(data: bytes, crc: int = 0xFFFF) -> int:
+    """The boot block's checksum (RAM 03e0): CCITT, low bit first, from FFFF."""
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = crc >> 1 ^ (0x8408 if crc & 1 else 0)
+    return crc
+
+
+def programmed(flash: bytes) -> bytes:
+    """The flash as the modem's own downloader leaves it.
+
+    An XMD has FF at 77ffc..77fff. The downloader puts the CRC of the lower
+    256 KiB in the first word and that of 40000..77ffd in the second, and the
+    boot block does not start an application whose second word is wrong. It is
+    what all seven board dumps have there.
+    """
+    image = bytearray(flash)
+    image[0x77FFC:0x77FFE] = crc16(image[:0x40000]).to_bytes(2, "little")
+    image[0x77FFE:0x78000] = crc16(image[0x40000:0x77FFE]).to_bytes(2, "little")
+    return bytes(image)
+
+
 @dataclass(frozen=True)
 class XmdImage:
     """An obfuscated whole-flash Courier image and its decoded body."""

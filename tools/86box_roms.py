@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Make the Courier's files for 86Box's ROM directory.   86box_roms.py ROMS
+
+They come from the board dumps and update files here, and go in ROMS/modem/courier.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from courier_emu import xmd  # noqa: E402
+
+UPDATES = "firmware/legacy-usrobotics/"
+# The supervisor's version, and a dump, an XMD, or a self-extracting archive with one.
+SOURCES = {
+    "courier403.bin": ("7.4.16", "dumps/courier-board-21210-capture-403/courier-board.rom"),
+    "courier767.bin": ("7.6.7", UPDATES + "SDL1202I/V90XX.XMD"),
+    "courier7416.bin": ("7.4.16", UPDATES + "SV_49.XMD"),
+    "courier7314.bin": ("7.3.14", "dumps/courier-board-21210-capture-01/courier-board.rom"),
+    "courier721.bin": ("7.2.1", UPDATES + "USRSDL.EXE"),
+    "courier720.bin": ("7.2.0", UPDATES + "USRSDL-1.EXE"),
+    "courier714.bin": ("7.1.4", UPDATES + "USRSDL-2.EXE"),
+    "courier654.bin": ("6.5.4", UPDATES + "920sdl/USRSDL.XMD"),
+}
+DSP = "dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin"
+
+
+def flash(source: pathlib.Path) -> bytes:
+    data = source.read_bytes()
+    if source.suffix.lower() == ".rom":
+        return data
+    if source.suffix.lower() == ".exe":
+        with zipfile.ZipFile(source) as archive:
+            data = archive.read("SV20.XMD")
+    if len(data) != xmd.EXPECTED_SIZE:
+        raise SystemExit(f"{source} is not an XMD")
+    return xmd.programmed(xmd.decode(data))
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    target = pathlib.Path(sys.argv[1]) / "modem" / "courier"
+    images = {name: flash(ROOT / source) for name, (_, source) in SOURCES.items()}
+    for name, image in images.items():
+        if xmd.programmed(image) != image:
+            raise SystemExit(f"{name}: the checksums are wrong")
+    images["tms320c5x.bin"] = (ROOT / DSP).read_bytes()
+    target.mkdir(parents=True, exist_ok=True)
+    for name, image in images.items():
+        path = target / name
+        if path.exists() and path.read_bytes() != image:
+            raise SystemExit(f"{path} is there and is different: move it away first")
+        path.write_bytes(image)
+        print(path, SOURCES.get(name, ("signal processor",))[0])
+
+
+if __name__ == "__main__":
+    main()

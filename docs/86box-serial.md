@@ -22,15 +22,36 @@ Under Settings > Ports > Serial ports, choose one or both of:
 ### Run by 86Box
 
 86Box contains [courieremulib](../courieremulib/README.md), copied there with
-`courieremulib/vendor.sh`. It needs two files in its ROM directory:
+`courieremulib/vendor.sh`. It needs the signal processor's 16 KiB ROM and at least
+one version of the 512 KiB flash in `modem/courier` of its ROM directory. This makes
+them all from the dumps and update files here:
 
-| File | What | Here |
-|---|---|---|
-| `modem/courier/courier403.bin` | the 512 KiB flash | `dumps/courier-board-21210-capture-403/courier-board.rom` |
-| `modem/courier/tms320c5x.bin` | the signal processor's 16 KiB ROM | `dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin` |
+```sh
+.venv/bin/python tools/86box_roms.py "$HOME/Library/Application Support/net.86box.86Box/roms"
+```
 
-If one is missing or is not what it should be, the modem does not run, and 86Box's
-log says so. The second starts with the bytes `80 79`; one that starts `79 80` has
+*Firmware* in the modem's configuration lists the versions whose files are there:
+
+| File | Supervisor, DSP | Date | 56K |
+|---|---|---|---|
+| `courier403.bin`, the default | 7.4.16, 3.1.2, as changed by ID_SDL 4.03 | 2000 | V.90, x2 |
+| `courier767.bin` | 7.6.7, 3.1.2 | December 1998 | V.90, x2 |
+| `courier7416.bin` | 7.4.16, 3.0.13 | April 1998 | V.90, x2 |
+| `courier7314.bin` | 7.3.14, 3.0.13 | March 1998 | V.90, x2 |
+| `courier721.bin` | 7.2.1, 2.2.7 | July 1997 | x2 |
+| `courier720.bin` | 7.2.0, 2.2.7 | June 1997 | x2 |
+| `courier714.bin` | 7.1.4, 2.2.1 | February 1997 | x2 |
+| `courier654.bin` | 6.5.4, 1.3.3 | September 1996 | none |
+| `tms320c5x.bin` | the ROM in the signal processor, for all of them | | |
+
+The stored settings are kept when the version is changed. *Modem settings* has a few
+that older versions refuse: `&N38` before 7.3.14, and in 6.5.4 also `&U16`, S61 and S69.
+Not every value was tried. Left out are ID_SDL 3.02, which finds no dial tone with these settings until
+`AT&F1`, the other builds of ID_SDL 4, and those for boards with a 25 MHz processor,
+which courieremulib does not run.
+
+If a file is missing or is not what it should be, the modem does not run, and 86Box's
+log says so. `tms320c5x.bin` starts with the bytes `80 79`; one that starts `79 80` has
 its bytes the wrong way round. If the signal processor meets an instruction that
 does not exist, it stops until the modem resets it, and the log says that once.
 
@@ -286,6 +307,9 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   A-law, and a connection at each of the other symbol rates, with exact data.
 - Closing a modem in a call and opening it again, as a reset does, over SIP and
   between machines: the other end hangs up within 2 s, and the next call works.
+- Each version of the firmware, 26 December 2026, on a Mac: `run.py --firmware`, between
+  two external modems. Outside 86Box, each called itself and called and was called by
+  403 at 33600/V.34 with exact data. V.90 and x2 were tried with 403 only.
 - A signal processor ROM of random bytes, which could end 86Box until 26 December 2026,
   leaves a modem that answers commands and has no dial tone.
 - Random and malformed SIP, RTP and machine-link messages, 6 million rounds under

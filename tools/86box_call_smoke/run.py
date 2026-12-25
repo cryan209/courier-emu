@@ -60,9 +60,11 @@ append = 1
 flush = 1
 [USRobotics Courier V.Everything #1]
 direct = {int(args.direct)}
+firmware = {args.firmware}
 {first}
 [USRobotics Courier V.Everything #2]
 direct = {int(args.direct)}
+firmware = {args.firmware}
 {second}
 [Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
@@ -92,6 +94,7 @@ def main() -> None:
     parser.add_argument("--machines", action="store_true", help="call from one machine to another")
     parser.add_argument("--direct", action="store_true", help="stop the modems once they have connected")
     parser.add_argument("--standard", choices=("v90", "x2", "v34"), default="v90")
+    parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767")
     parser.add_argument("--timeout", type=float, default=80)
     args = parser.parse_args()
 
