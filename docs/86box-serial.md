@@ -189,12 +189,14 @@ the internal codes lack. ID 2 is a consistent choice, not a measured strap.
 
 ## What has been checked
 
-With 86Box 7.0 (25 December 2026), Mac only. Run by 86Box:
+With 86Box 7.0 (25 December 2026) on a Mac, and where it says so on Linux (Debian 13,
+GCC 14, Qt 6, x86-64). Run by 86Box:
 
 - `tools/86box_call_smoke/run.py`: an 8088 guest dials from a Courier on COM1 to
   one on COM2, and 2000 bytes each way arrive intact over V.34 and LAPM. With
   `--outside` it calls a TCP server with tones or pulses, is called over TCP, or
   gets a busy number. The guest's port is at 9600, so these are V.34.
+- Both programs in `tools/86box_*_smoke`, with all the kinds of call above, on Linux.
 - Windows 95 dials the internet with the internal card: 53333/V.90, PPP, and a
   200,000-byte download from the host intact at 6.2 KB/s, or 11 KB/s with
   *Processor use: Low*.
@@ -205,7 +207,8 @@ With 86Box 7.0 (25 December 2026), Mac only. Run by 86Box:
 - Calls between two machines on one computer: `run.py --machines`, with and without
   `--direct`. Outside 86Box, between two programs, also `+++` and `ATO`, delays of
   10 to 50 ms, a busy and an unknown number, one end killed or paused, and the
-  network choice through the computer's own address. Not between two computers.
+  network choice through the computer's own address. A Mac also called a
+  Linux computer 20 ms away, with and without `direct`.
 - SIP, all on one computer. Outside 86Box: v90modem as the server, with a password,
   at 53333/V.90 in mu-law and 54666/V.90 in A-law; two Couriers through a test
   exchange at 33600/V.34, with 35 ms of jitter, 0.2% of the packets or a quarter of
