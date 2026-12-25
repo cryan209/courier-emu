@@ -292,6 +292,8 @@ static constexpr uint64_t BOARD_OSCILLATOR_HZ = 40'320'000;
 // it. TCLKX (DSP pin 96, 5.04 vs 10.08 MHz) or CLKMD1/CLKMD2 would settle it.
 static constexpr uint64_t C5X_CLOCK_HZ = BOARD_OSCILLATOR_HZ;
 static constexpr uint16_t ASIC_CODEC_TIMING_BASE = 0x0078;
+// 40.32 MHz / 14 is the nominal 2.88 MHz codec clock.
+static constexpr uint64_t ASIC_CODEC_BASE_DIVISOR = 14;
 
 void C5xCore::set_hybrid_return(uint32_t return_scale, uint32_t delay)
 {
@@ -375,19 +377,26 @@ void C5xCore::codec_apply_asic_timing(uint16_t word)
 {
     if (m_si3034_codec) return;
     const uint16_t timing = word & 0x00ff;
-    // Word 2 of each firmware rate-table row. Relative to the 0x78 base,
-    // this models an ASIC-selected codec clock rather than a second PCM
-    // resampler in the bridge. At 0x90 with B=18, MCLK becomes 3.456 MHz and
-    // fs becomes 9.6 kHz: the measured 64-sample, 150-Hz V.34 probe rate.
     switch (timing) {
-    case 0x78: case 0x82: case 0x85: case 0x8e: case 0x90: case 0x9a:
-        m_codec.mclk_hz = uint32_t(
-            uint64_t(m_codec.nominal_mclk_hz) * timing / ASIC_CODEC_TIMING_BASE);
-        if (m_codec.rate_programmed) codec_recompute_rate();
-        break;
-    default:
-        break;
+    case 0x78: case 0x82: case 0x85: case 0x8e: case 0x90: case 0x9a: break;
+    default: return;
     }
+    // Each firmware rate-table row states the codec clock twice, as mixed
+    // numbers. Ports 0x68/0x69 divide the 40.32 MHz oscillator by
+    // (w0 - 1) + hi(w1) / (lo(w1) + 1); ports 0x6b/0x6c give the same clock as
+    // a multiple of 24 kHz, of which this word is only the whole part. With
+    // the row's B divider the first gives exactly three times the V.34 symbol
+    // rate in all six rows; the whole part alone is up to 0.35% slow.
+    const uint16_t whole = m_io[0x68], fraction = m_io[0x69];
+    uint64_t numerator = timing, denominator = ASIC_CODEC_TIMING_BASE;
+    if (whole > 1 && whole <= 0xff && fraction != 0xffff) {
+        const uint64_t parts = (fraction & 0xff) + 1;
+        numerator = ASIC_CODEC_BASE_DIVISOR * parts;
+        denominator = (whole - 1) * parts + (fraction >> 8);
+    }
+    m_codec.mclk_hz = uint32_t(
+        (uint64_t(m_codec.nominal_mclk_hz) * numerator + denominator / 2) / denominator);
+    if (m_codec.rate_programmed) codec_recompute_rate();
 }
 
 // fs = MCLK / (2 x A x B), datasheet equations 11 and 20.

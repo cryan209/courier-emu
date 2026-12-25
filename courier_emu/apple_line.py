@@ -46,8 +46,9 @@ def courier_codec_rates() -> tuple[float, ...]:
     rates = set(map(float, APPLE_RATES))
     rates.update((ASIC_DSP_CLOCK_HZ / 5320, 8228.0, 57_600 / 7,
                   30_800 / 3, 10285.0, 72_000 / 7))
-    for timing in (0x78, 0x82, 0x85, 0x8e, 0x90, 0x9a):
-        mclk = 2_880_000 * timing // 0x78
+    # The six firmware rows: 40.32 MHz over 14, 12 17/19, 12 12/19, 11 15/19,
+    # 11 2/3 and 10 8/9, as rounded by codec_apply_asic_timing.
+    for mclk in (2_880_000, 3_126_857, 3_192_000, 3_420_000, 3_456_000, 3_702_857):
         for b in (18, 19, 20):
             period = ASIC_DSP_CLOCK_HZ * (2 * 10 * b) // mclk
             rates.add(ASIC_DSP_CLOCK_HZ / period)

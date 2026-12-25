@@ -9,21 +9,27 @@
 > bridge still converts only once. The later sections that describe a separate
 > datapump PCM stream are retained as investigation history.
 >
-> With nominal MCLK 2.880 MHz at timing word `0078`, the six currently
-> modelled rows are:
+> **The four ASIC words are the clock, twice (2026-12-25).** Each pair is a
+> mixed number, a whole part and then `hi / (lo + 1)`:
 >
-> | index | timing word | B | effective MCLK | codec/serial rate |
-> |---:|---:|---:|---:|---:|
-> | 0 | 120 | 20 | 2.880 MHz | 7200 Hz |
-> | 1 | 130 | 19 | 3.120 MHz | 8210.53 Hz |
-> | 2 | 133 | 19 | 3.192 MHz | 8400 Hz |
-> | 3 | 142 | 19 | 3.408 MHz | 8968.42 Hz |
-> | 4 | 144 | 18 | 3.456 MHz | 9600 Hz |
-> | 5 | 154 | 18 | 3.696 MHz | 10266.67 Hz |
+> - ports `0x68`/`0x69`: MCLK = 40.32 MHz / ((w0 - 1) + hi(w1)/(lo(w1) + 1))
+> - ports `0x6b`/`0x6c`: MCLK = 24 kHz x (w2 + (lo(w3) >> 4)/((lo(w3) & 15) + 1))
 >
-> Rows 1, 3 and 5 reflect the integer timing words; their small difference
-> from exactly three times the nominal V.34 symbol rate is the table's own
-> quantization.
+> Both give the same clock in every row, and with the row's B it is exactly three
+> samples per V.34 symbol. The high byte of w3 (`09`) is not decoded.
+>
+> | index | divisor | multiplier | B | MCLK | codec/serial rate |
+> |---:|---:|---:|---:|---:|---:|
+> | 0 | 14 | 120 | 20 | 2.880 MHz | 7200 Hz |
+> | 1 | 12 17/19 | 130 2/7 | 19 | 3.126857 MHz | 8228.57 Hz |
+> | 2 | 12 12/19 | 133 | 19 | 3.192 MHz | 8400 Hz |
+> | 3 | 11 15/19 | 142 1/2 | 19 | 3.420 MHz | 9000 Hz |
+> | 4 | 11 2/3 | 144 | 18 | 3.456 MHz | 9600 Hz |
+> | 5 | 10 8/9 | 154 2/7 | 18 | 3.702857 MHz | 10285.71 Hz |
+>
+> The model used only the whole part of w2 until then, so rows 1, 3 and 5 ran
+> 0.22%, 0.35% and 0.19% slow. Two emulated modems had the same error and
+> agreed; any other modem failed to train at 3429.
 
 `codec-rate-312.md` closes on a contradiction: the dial path runs at 7200 Hz,
 the AC01's divider registers are written once at reset and never again, and the
@@ -528,9 +534,8 @@ All of those are `B = 18`. **The V.PCM sample rate on this firmware is 8000 Hz.*
   `ff20..ff25`, or watching those six words on hardware during Phase 2.
 * **The four ASIC words in each table row.** Ports `0x68`/`0x69` and
   `0x6b`/`0x6c` take two pairs per row. Word 2 is the `360 x baud / Fs` figure,
-  which looks like a timing-recovery or decimator increment. Words 0, 1 and 3
-  (`000f..000b`, `0002/1112/0c12/0f12/0202/0808`, `0901/0926/0911`) are not
-  decoded.
+  the whole part of the clock multiplier. Decoded 2026-12-25: see the top of this
+  document. Only the high byte of word 3 is left.
 * **Whether overlay 6 is specifically x2** rather than a shared PCM core.
   Nothing here separates an x2 core from a V.90 one, the same limit
   [vpcm-datapump.md](vpcm-datapump.md) records for the descriptor.

@@ -1,6 +1,7 @@
 from courier_emu.bridge import CourierDspBridge, LINE_FRAME_SAMPLES, Resampler
 from courier_emu.dsp import NativeC5x
 from courier_emu.resample import BandLimitedResampler
+import pytest
 import math
 
 
@@ -98,6 +99,26 @@ def test_asic_timing_row_scales_codec_clock_from_board_source():
         core.set_io(0x6B, 0x0090)
 
         assert core.codec_state()["mclk_hz"] == 3_456_000
+    finally:
+        core.close()
+
+
+@pytest.mark.parametrize("words, b, baud", [
+    ((0x0F, 0x0002, 0x78, 0x0901), 20, 2400),
+    ((0x0D, 0x1112, 0x82, 0x0926), 19, 19200 / 7),
+    ((0x0D, 0x0C12, 0x85, 0x0901), 19, 2800),
+    ((0x0C, 0x0F12, 0x8E, 0x0911), 19, 3000),
+    ((0x0C, 0x0202, 0x90, 0x0901), 18, 3200),
+    ((0x0B, 0x0808, 0x9A, 0x0926), 18, 24000 / 7),
+])
+def test_firmware_rate_row_gives_three_samples_per_symbol(words, b, baud):
+    core = NativeC5x.from_program(0, b"\x00\x00")
+    try:
+        core.configure_rom_codec()
+        for port, word in zip((0x68, 0x69, 0x6B, 0x6C), words):
+            core.set_io(port, word)
+        mclk = core.codec_state()["mclk_hz"]
+        assert mclk / (2 * 10 * b) == pytest.approx(3 * baud, rel=1e-6)
     finally:
         core.close()
 

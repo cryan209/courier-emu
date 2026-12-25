@@ -1,7 +1,7 @@
 """Band-limited streaming rate conversion for the line <-> codec boundary.
 
 The socket line carries 8 kHz samples and the AC01 converts at whatever rate
-the firmware programs - 7200, 7578.95, 8000, 9600 or 10266.67 Hz - so audio
+the firmware programs - 7200 to 10285.71 Hz - so audio
 crossing between them has to be re-sampled. Physically that crossing is the
 exchange codec's reconstruction filter on one side and an anti-alias filter on
 the other: the line between them is analogue and band-limited below 4 kHz.
