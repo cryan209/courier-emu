@@ -58,3 +58,16 @@ def test_repeated_out_writes_consecutive_ports():
     state, ports = run(0xAE60, 0x1234, 0xBB02, 0x0C60, 0x0200, steps=3,
                        ports=(0x200, 0x201, 0x202))
     assert ports == [0x1234, 0x1234, 0x1234]
+
+
+def test_trap_and_nmi_instructions_take_their_vectors():
+    # Both push the next PC, which the POP at each vector shows; NMI alone
+    # masks interrupts.
+    INTM, CLRC_INTM, NOP, POP = 1 << 7, 0xBE40, 0x8B00, 0xBE32
+    for opcode, vector, masked in ((0xBE51, 0x22, False), (0xBE52, 0x24, True)):
+        words = [NOP] * 0x28
+        words[0], words[1], words[vector] = CLRC_INTM, opcode, POP
+        state, _ = run(*words, steps=3)
+        assert state["pc"] == vector + 1
+        assert state["acc"] & 0xFFFF == 2
+        assert bool(state["flags"] & INTM) == masked

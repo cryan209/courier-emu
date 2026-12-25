@@ -1,4 +1,5 @@
 // Boots a Courier 403 ROM and talks to it.   courier_test ROM
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -39,6 +40,29 @@ int main(int argc, char **argv) {
     check(!courier_new(nullptr, 0, nullptr, 0, nullptr, COURIER_BOARD_INTERNAL), "no ROM is refused");
     const std::vector<uint8_t> blank(COURIER_ROM_SIZE, 0xff);
     check(!courier_new(blank.data(), blank.size(), nullptr, 0, nullptr, COURIER_BOARD_INTERNAL), "a blank ROM is refused");
+    std::vector<uint8_t> dsp(COURIER_DSP_ROM_SIZE, 0);
+    check(!courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, COURIER_BOARD_INTERNAL), "a blank DSP ROM is refused");
+
+    // One that branches to an opcode that does not exist, in a delay slot and
+    // not. It must stop the DSP and nothing else, each time it is reset.
+    for (uint8_t branch : {0x79, 0x7d}) {
+        const uint8_t bad[] = {0x80, 0x79, 0x02, 0x00, 0x80, branch, 0x04, 0x00, 0x57, 0xbe, 0x57, 0xbe};
+        std::copy(std::begin(bad), std::end(bad), dsp.begin());
+        courier_t *broken = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, COURIER_BOARD_INTERNAL);
+        courier_set_signals(broken, COURIER_DTR | COURIER_RTS);
+        courier_set_line(broken, 9600, 8, 'N', 1);
+        listen(broken, 6000);
+        courier_stats_t s;
+        courier_stats(broken, &s);
+        const uint64_t before = s.dsp_faults;
+        check(before > 0 && has(say(broken, "AT"), "OK"), "a DSP that fails leaves the modem running");
+        courier_reset(broken);
+        listen(broken, 6000);
+        courier_stats(broken, &s);
+        check(s.dsp_faults > before, "and starts again when it is reset");
+        courier_free(broken);
+    }
+
     courier_t *m = courier_new(rom.data(), rom.size(), nullptr, 0, nullptr, COURIER_BOARD_INTERNAL);
     if (!m) { std::fprintf(stderr, "not a Courier ROM\n"); return 2; }
 

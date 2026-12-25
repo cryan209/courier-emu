@@ -29,6 +29,11 @@ Under Settings > Ports > Serial ports, choose one or both of:
 | `modem/courier/courier403.bin` | the 512 KiB flash | `dumps/courier-board-21210-capture-403/courier-board.rom` |
 | `modem/courier/tms320c5x.bin` | the signal processor's 16 KiB ROM | `dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin` |
 
+If one is missing or is not what it should be, the modem does not run, and 86Box's
+log says so. The second starts with the bytes `80 79`; one that starts `79 80` has
+its bytes the wrong way round. If the signal processor meets an instruction that
+does not exist, it stops until the modem resets it, and the log says that once.
+
 Each modem has a thread that follows the guest's clock and slows the guest if it
 cannot keep up. The telephone line is a small exchange shared by the modems of
 one machine: a modem that dials another's number rings it, and any other number is
@@ -281,6 +286,8 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   A-law, and a connection at each of the other symbol rates, with exact data.
 - Closing a modem in a call and opening it again, as a reset does, over SIP and
   between machines: the other end hangs up within 2 s, and the next call works.
+- A signal processor ROM of random bytes, which could end 86Box until 26 December 2026,
+  leaves a modem that answers commands and has no dial tone.
 - Random and malformed SIP, RTP and machine-link messages, 6 million rounds under
   the address and undefined-behaviour sanitizers, and SIP calls under the thread
   sanitizer: nothing found.
