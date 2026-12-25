@@ -35,8 +35,9 @@ one machine: a modem that dials another's number rings it, and any other number 
 busy, unless *Telephone line* includes the internet and Telnet, or SIP.
 
 **Other 86Box machines.** *Calls to and from* lets a modem call those in other
-machines by their numbers, and be called by them. Give each modem its own number;
-they all start as 5550101.
+machines by their numbers, and be called by them. They all start as 5550101, which
+is enough for two of them: a modem that dials its own number gets another one that
+has it. With more, give each its own.
 
 - *Machines on this computer* needs nothing else.
 - *Machines on the network* also looks on the computers in *Addresses of other
@@ -78,6 +79,10 @@ Each needs its own user name there. The password is in `86box.cfg` as plain text
 use one that is for this alone, and take it out before giving the file to anyone.
 *Sound coding* is what is asked for first, and should be
 what the telephone network there uses: 56K does not survive a conversion.
+
+The tooltip of the modem's lamps says whether the server has accepted the account.
+If this computer changes networks, the modem registers again from its new address
+within about 10 seconds, or as soon as a call is over.
 
 This is SIP over UDP with digest (MD5) sign-in and G.711 over RTP, with no TCP,
 TLS, SRTP, STUN or T.38. Behind a router the server has to cope with a private
@@ -221,6 +226,9 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   24 ms and a few lost the data was still exact. In 86Box: a Mac called a Linux
   computer. v90modem answered at 50666/V.90. Not with a provider or an analogue
   adapter.
+- A change of this computer's address before a SIP call, and a server that comes up
+  a minute late, outside 86Box on Linux. Two modems with the same number calling each
+  other between two programs, and a settings file that cannot be written at first.
 - The settings windows, the lamps and the speaker, on Linux with X11 and PulseAudio.
 - The modem, SIP and the link between machines built for Windows, outside 86Box and
   under Wine 10: linked calls, also with Linux at either end, with `direct` and with
