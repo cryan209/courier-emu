@@ -29,6 +29,11 @@ V.42bis or MNP 5. V.90 and x2 work with v90modem, and Class 1 fax from 4800 to
 The line is samples with 32767 at +8.75 dBm. Take about 3 dB off between two
 modems; far less loss than that overloads the receiver.
 
+The ROM decides which model it is: one with a 20 MHz 80186, or with a 25 MHz one,
+which has a different codec that is not modelled. With the same version of the
+signal processor's program the latter gets the same speed at x2, but 46666 instead
+of 50666 at V.90. Whether that is the codec has not been checked.
+
 Inferred, not measured on a board: INT3, the firmware's 5 ms tick, is driven
 from timer 0's output; INT0 is driven from the signal processor's XF pin; every
 80186 instruction costs the same 5.93 cycles; the 20 dB of its own signal that a

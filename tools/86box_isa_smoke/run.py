@@ -106,6 +106,7 @@ append = 1
 flush = 1
 [USRobotics Courier V.Everything Internal]
 model = 0009
+pnp_id = 0009
 link = {int(args.firmware is not None)}
 port = {port}
 [Floppy and CD-ROM drives]

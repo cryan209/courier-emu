@@ -24,6 +24,9 @@ SOURCES = {
     "courier720.bin": ("7.2.0", UPDATES + "USRSDL-1.EXE"),
     "courier714.bin": ("7.1.4", UPDATES + "USRSDL-2.EXE"),
     "courier654.bin": ("6.5.4", UPDATES + "920sdl/USRSDL.XMD"),
+    # For the model with a 25 MHz processor.
+    "courier403_25.bin": ("7.4.16", UPDATES + "ID25C403/ID25_403.XMD"),
+    "courier7314_25.bin": ("7.3.14", "dumps/courier-2806-25mhz-flash-20260912/courier-board.rom"),
 }
 DSP = "dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin"
 

@@ -4,6 +4,9 @@
 way it is the modem's own firmware behind a UART or a Plug and Play card, with no
 AT parser or synthetic modem between them. The 86Box side is written for 7.0 and
 is in the `courier-modem-v7` branch of the 86Box fork, not in this repository.
+The version prepared for 86Box itself has only the modem that 86Box runs: no *Run by*,
+and the modem is not offered while its ROM files are missing. What is said below of
+CourierEmu is about `courier-modem-v7`.
 (`tools/86box_serial_smoke/86box-v6/` has the earlier patches for 6.0; they have
 no lamps, sound or reconnection.)
 
@@ -42,13 +45,19 @@ them all from the dumps and update files here:
 | `courier720.bin` | 7.2.0, 2.2.7 | June 1997 | x2 |
 | `courier714.bin` | 7.1.4, 2.2.1 | February 1997 | x2 |
 | `courier654.bin` | 6.5.4, 1.3.3 | September 1996 | none |
+| `courier403_25.bin`, 25 MHz model | 7.4.16, 3.0.13, as changed by ID_SDL 4.03 | 2000 | V.90, x2 |
+| `courier7314_25.bin`, 25 MHz model | 7.3.14, 3.0.13 | March 1998 | V.90, x2 |
 | `tms320c5x.bin` | the ROM in the signal processor, for all of them | | |
+
+*Model* chooses which of these the list has; the version for 86Box itself has it, and
+`courier-modem-v7` does not. Not there yet: the I-modem, which is a different
+computer (80386EX, ISDN), and the V.92 models of the 3453 series, whose firmware is
+larger and whose signal processor and line circuit differ.
 
 The stored settings are kept when the version is changed. *Modem settings* has a few
 that older versions refuse: `&N38` before 7.3.14, and in 6.5.4 also `&U16`, S61 and S69.
 Not every value was tried. Left out are ID_SDL 3.02, which finds no dial tone with these settings until
-`AT&F1`, the other builds of ID_SDL 4, and those for boards with a 25 MHz processor,
-which courieremulib does not run.
+`AT&F1`, and the other builds of ID_SDL 4.
 
 If a file is missing or is not what it should be, the modem does not run, and 86Box's
 log says so. `tms320c5x.bin` starts with the bytes `80 79`; one that starts `79 80` has

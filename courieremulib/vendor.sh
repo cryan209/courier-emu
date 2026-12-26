@@ -1,8 +1,43 @@
 #!/bin/sh
 # Copy the library's sources, which are all 86Box needs, into 86Box:
 #   vendor.sh 86BOX/src/char/courier
+# The copies get 86Box's header, and say whose documents they refer to.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
-cp "$here"/include/courieremulib.h "$here"/src/*.cpp "$here"/src/*.hpp \
-   "$here"/../native/c5x_core.cpp "$here"/../native/c5x_core.h \
-   "$here"/../native/c5x_ops.ipp "$here"/../native/c5x_optable.ipp "$1"
+to=$1
+
+copy() { # FILE [TITLE]
+    out=$to/$(basename "$1")
+    {
+        [ -z "$2" ] || cat <<EOF
+/*
+ * 86Box    A hypervisor and IBM PC system emulator that specializes in
+ *          running old operating systems and software designed for IBM
+ *          PC systems and compatibles from 1981 through fairly recent
+ *          system designs based on the PCI bus.
+ *
+ *          This file is part of the 86Box distribution.
+ *
+ *          USRobotics Courier modem: $2.
+ *
+ * Authors: Cryan209
+ *
+ *          Copyright 2026 Cryan209.
+ */
+EOF
+        sed 's#docs/\([a-z0-9.-]*\.md\)#CourierEmu, docs/\1#' "$1"
+    } > "$out"
+}
+
+copy "$here/include/courieremulib.h"     "the interface of the library that runs it"
+copy "$here/src/courier.cpp"             "its board"
+copy "$here/src/dsp.hpp"                 "the signal processor's half of the board"
+copy "$here/src/eb186.hpp"               "the 80C186EB's own peripherals"
+copy "$here/src/eeprom.hpp"              "the settings EEPROM"
+copy "$here/src/factory_settings.hpp"    "the settings of a new modem"
+copy "$here/src/i186.hpp"                "the 80186's instructions"
+copy "$here/src/settings.cpp"            "its stored settings"
+copy "$here/src/telephone.hpp"           "the tones of a telephone exchange"
+for file in c5x_core.cpp c5x_core.h c5x_ops.ipp c5x_optable.ipp; do
+    copy "$here/../native/$file"
+done
