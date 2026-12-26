@@ -101,6 +101,14 @@ int main(int argc, char **argv) {
     check(has(got, "USRobotics Courier V.Everything"), "ATI3 names it", got);
     check(has(say(m, "ATX99"), "ERROR"), "a setting out of range is an error");
 
+    // The way a real Courier has it: the command, its CR, then the answer.
+    got = say(m, "ATS7?");
+    check(got.find("ATS7?\r\r\n") == 0, "commands are echoed", got);
+    say(m, "ATE0");
+    got = say(m, "ATS7?");
+    check(got.find("\r\n") == 0 && !has(got, "ATS7"), "but not after ATE0", got);
+    check(say(m, "ATE1").find("ATE1") != 0 && say(m, "AT").find("AT\r") == 0, "and are again after ATE1");
+
     say(m, "ATS7=45S11=77&W");
     const std::vector<uint8_t> saved(courier_settings(m), courier_settings(m) + COURIER_SETTINGS_SIZE);
     courier_reset(m);
