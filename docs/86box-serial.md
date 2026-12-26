@@ -312,8 +312,8 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   403 at 33600/V.34 with exact data.
 - V.90 and x2 with each version, 26 December 2026: `tools/86box_call_smoke/pcm_call.cpp`,
   which has the line of 86Box's board code between courieremulib and 86Box's v90modem.
-  Each kind of call was made four times with 10,000 bytes each way, exact in all but
-  6.5.4 with x2, and once more with 150,000 bytes for those at 56K:
+  Each kind of call was made four times with 10,000 bytes each way, exact in all,
+  and once more with 150,000 bytes for those at 56K and for 6.5.4 with x2:
 
   | Version | V.90, from the Courier | V.90, to it | x2, from the Courier |
   |---|---|---|---|
@@ -323,9 +323,10 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   | 7.3.14 | 44000-52000 | 44000-54666 | 46666 |
   | 7.2.1, 7.2.0 | 33600/V.34 | 33600/V.34 | 50666, see below |
   | 7.1.4 | 33600/V.34 | 33600/V.34 | 52000 |
-  | 6.5.4 | 33600/V.34 | 33600/V.34 | no carrier |
+  | 6.5.4 | 33600/V.34 | 33600/V.34 | 33600/V.34 |
 
-  - 6.5.4 has no x2, and v90modem set to x2 does not fall back. Set it to V.90 or V.34.
+  - 6.5.4 has no x2. v90modem set to x2 used to end the call; since 26 December
+    2026 it falls back to V.34, which takes 8 s longer than when set to V.90 or V.34.
   - *7.2.0 and 7.2.1 could lose a long x2 call,* from a fault in v90modem, put right on
     26 December 2026. After each change of rate they asked for a full retrain, which
     stops the data for some 10 s, and v90modem gives up at the third
