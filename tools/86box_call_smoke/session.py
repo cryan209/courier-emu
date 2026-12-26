@@ -25,7 +25,7 @@ SWITCHES = {0x001: "sw_quiet", 0x002: "sw_numeric", 0x004: "sw_noanswer", 0x008:
             0x020: "sw_escape", 0x040: "sw_dumb", 0x080: "sw_factory", 0x100: "sw_dtr", 0x200: "sw_carrier"}
 
 
-def start(args: argparse.Namespace, work: pathlib.Path, modem: Modem, number: str, firmware: str, switches: int) -> subprocess.Popen:
+def start(args: argparse.Namespace, work: pathlib.Path, modem: Modem, number: str, firmware: str, switches: int, russian: bool) -> subprocess.Popen:
     work.mkdir()
     turned = "".join(f"{name} = 1\n" for flag, name in SWITCHES.items() if (switches ^ 0x041) & flag)
     (work / "86box.cfg").write_text(f"""[General]
@@ -45,6 +45,7 @@ serial2_device = {modem.device}
 firmware = {firmware}
 number = {number}
 others = 1
+caller_id = {int(russian)}
 {turned}[Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
 fdd_01_fn = {work.parent / 'guest.img'}
@@ -94,7 +95,7 @@ def main() -> None:
 
     try:
         for (name, modem), number, version in zip(ends.items(), numbers.values(), firmware):
-            boxes.append(start(args, work / name, modem, number, version, switches.get(name, 0x041)))
+            boxes.append(start(args, work / name, modem, number, version, switches.get(name, 0x041), "russian 1" in script))
         for name, modem in ends.items():  # until the guest and the modem have started
             for _ in range(8):
                 modem.write(b"AT\r")
@@ -106,7 +107,7 @@ def main() -> None:
             else:
                 raise AssertionError(f"{name} does not answer")
         for line in script:
-            if not line or line[0] == "#" or line[1:10] == "switches ":
+            if not line or line[0] == "#" or line[1:10] == "switches " or line == "russian 1":
                 continue
             for old, new in numbers.items():
                 line = line.replace(old, new)

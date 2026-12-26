@@ -51,6 +51,14 @@ if(COURIER_ROM)
             add_test(NAME call-plain COMMAND courier_pair ${roms} 60 5000 - AT&M0 AT&M0)
             # Remote access, dial security and dialling back.
             file(GLOB sessions ${CMAKE_CURRENT_SOURCE_DIR}/tests/sessions/*.txt)
+            file(STRINGS ${COURIER_ROM} caller_id REGEX "NAME = ")
+            if(NOT caller_id) # these versions have no Caller ID
+                list(FILTER sessions EXCLUDE REGEX "callerid")
+            endif()
+            file(STRINGS ${COURIER_ROM} russian_id REGEX "CallerID: ")
+            if(NOT russian_id) # only ID_SDL has this
+                list(FILTER sessions EXCLUDE REGEX "russian-id")
+            endif()
             foreach(script ${sessions})
                 get_filename_component(name ${script} NAME_WE)
                 add_test(NAME session-${name} COMMAND courier_session ${COURIER_ROM} ${COURIER_DSP_ROM} ${script})

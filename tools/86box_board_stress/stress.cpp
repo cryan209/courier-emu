@@ -19,6 +19,7 @@
 #include <86box/char_courier.h>
 #include <86box/char_courier_board.h>
 #include <86box/modem/modem_softmodem.h>
+#include "../char/courier/courieremulib.h"
 
 using Clock = std::chrono::steady_clock;
 static std::string roms, nvrs;
@@ -50,7 +51,7 @@ struct Modem {
     {
         char name[32];
         std::snprintf(name, sizeof(name), "stress%d.nvr", port);
-        board = courier_board_open((std::string("roms/modem/courier/") + firmware).c_str(), name, 0, 0x101, &line);
+        board = courier_board_open((std::string("roms/modem/courier/") + firmware).c_str(), name, 0, COURIER_SWITCHES_DEFAULT | COURIER_SWITCH_DTR_OVERRIDE, &line);
         if (!board) { std::printf("no ROMs\n"); std::exit(2); }
         const uint8_t start[] = { 9, 3, 2, 8, 3, 0, 4, 1, 5, 0x80, 6, 0x25, 7, 0, 8, 0, 1, 3 };
         courier_board_send(board, start, sizeof(start));
@@ -212,7 +213,7 @@ int main(int argc, char **argv)
     if (how == "noise") {
         Modem a, b;
         courier_line_t la {}, lb {};
-        la.number = "100"; lb.number = "200";
+        la.number = "100"; lb.number = "200"; lb.russian = 1;
         lb.others = COURIER_OTHERS_NETWORK; lb.hosts = ""; lb.direct = 1;
         la.sip_server = pb.c_str(); la.sip_user = "a"; la.sip_password = "p"; la.sip_port = port;
         std::thread one(bad_caller, 1), two(bad_caller, 2), three(bad_server, port + 1, port, 3);
@@ -236,7 +237,7 @@ int main(int argc, char **argv)
     do {
         Modem a, b;
         courier_line_t la {}, lb {};
-        la.number = "100"; lb.number = "200";
+        la.number = "100"; lb.number = "200"; lb.russian = 1;
         std::string number = "200";
         if (how == "sip") {
             la.sip_server = pb.c_str(); la.sip_user = ""; la.sip_password = ""; la.sip_port = port;

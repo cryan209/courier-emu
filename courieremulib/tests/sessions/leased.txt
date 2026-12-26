@@ -1,0 +1,24 @@
+# A leased line as the manual sets it up, chapter 16. Option switch 5 makes A the
+# caller. They connect when switched on, and again after the line was dead.
+Aswitches 045
+leased
+A>AT&F1&B1&H1&S2&L1&W
+A<OK
+B>AT&F1&B1&H1&S2&L1&W
+B<OK
+=3
+power
+A<CONNECT
+B<CONNECT
+=3
+A>HELLO
+B<HELLO
+B>THERE
+A<THERE
+cut 20
+A<NO CARRIER
+A<CONNECT
+B<CONNECT
+=3
+A>AGAIN
+B<AGAIN

@@ -377,6 +377,32 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   - The 3453s have 8 and 9 on the same pins. Their switch 7 has not been found.
   Tested by `courier_test` for each switch on both boards, and by calls in the scripts `switches`,
   also in 86Box with 6.5.4 and 4.03 on both models, and `dtr`.
+- Leased line, 27 December 2026, in the library only: 86Box has no such line. Set up as chapter 16 of
+  the manual says (`leased`), 4.03 on both models, 6.5.4, 7.4.16 and 7.6.7 go off hook when switched
+  on, connect at V.34 in about 9 s, and after a dead line hang up and connect again by themselves,
+  about 26 s after they hung up. *Option switch 5 has to make one end the caller*: `S0=0` stored with
+  `&W` is 1 again after a power cycle, as on the real pair, and then both ends answer.
+- Caller ID, 27 December 2026. The firmware listens between the rings without switching anything,
+  so the line now reaches the AC01 on hook too. The 3453s set the Si3034's bit for that (register 5,
+  bit 3). 86Box's exchange sends date, time and number after the first ring, by GR-30.
+  - 6.5.4 to 7.3.14 and both 3453s show it as the manual does, with `#CID=1`, `2` and `4` and in
+    `ATI15`, down to 36 dB below the usual level. 7.4.16 and 7.6.7 have no `#CID`. 4.03 is ID_SDL,
+    which takes `#CID=1` but shows nothing; it has the Russian system instead.
+  - *Russian Caller ID* (`russian-id`): with `S0=2` and `+S64=1` 4.03 on both
+    models answers, asks with 500 Hz, shows `CallerID: 5550101:1` before `CONNECT`, and then connects.
+    The digit after the colon is the subscriber's category. Eleven numbers came through exactly.
+    Of two digits alike, the firmware wants the second *as one reads the number* sent as "repeat"
+    (1300+1700 Hz), although the number is sent backwards. No recording of a real exchange was
+    at hand to compare with. `+S62`, the number of requests, is 5 as delivered; 0 turns it off.
+    86Box has it as *Caller ID: Russian*, by the called modem's settings: two modems in one machine,
+    with and without *Low* processor use, two machines, and SIP. Numbers become seven digits, short
+    ones with twos in front, and the category is always 1. Without a number `ATI15` says `Unknown`.
+  - In 86Box with 6.5.4: two modems in one machine, two machines, and calls over SIP with a
+    number, a withheld one (`PRIVATE`) and a name for a number (`OUT OF AREA`).
+  - `S0` has to be 0 or at least 2: at 1 the modem answers before the number comes.
+- *The 3453C (2.3.33) takes no more commands after its first call has ended*, in the library, whichever
+  end hangs up. It echoes them, and keeps loading its signal processor (`5867c`, `59cd9`,
+  `66710`). The B/C does not do this. Not solved.
 - USRobotics' own updates, 27 December 2026. The 20 and 25 MHz models now have the Intel 28F400 they
   are built with, and the modem rewrites it. 86Box keeps the result in the machine's `nvr` folder as
   `courier_com1_courier403.bin` and the like, one for each modem and firmware choice, and leaves the

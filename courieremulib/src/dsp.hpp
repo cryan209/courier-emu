@@ -241,7 +241,9 @@ private:
         // the ones that register 16 selects. The AC01 has next to no delay.
         core_.set_hybrid_return(off_hook ? 26 : 256, !v92_ ? 0 : core_.codec_register(16) & 0x10 ? 3 : 24);
         if (v92_) in = int16_t(std::lround(std::clamp(in * SI_RECEIVE, -32768.0, 32767.0)));
-        const uint16_t word = uint16_t(off_hook ? in : int16_t(0));
+        // On hook the line is still heard, which is how Caller ID arrives. The
+        // Si3034 only does that when told to, by bit 3 of register 5.
+        const uint16_t word = uint16_t(off_hook || !v92_ || (core_.codec_register(5) & 0x08) ? in : int16_t(0));
         core_.queue_line_rx(&word, 1);
     }
     static void push(std::deque<int16_t> &q, int16_t v) {

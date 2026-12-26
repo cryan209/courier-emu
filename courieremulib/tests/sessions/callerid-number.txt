@@ -1,0 +1,18 @@
+# Caller ID without a name, which is how 86Box's exchange sends it.
+B>ATS0=0#CID=1
+B<OK
+A>ATDT5550102
+B<RING
+B<DATE = 
+B<TIME = 
+B<NMBR = 5550101
+B<RING
+B>ATA
+A<CONNECT
+B<CONNECT
+=4
+A>HELLO
+B<HELLO
+=2
+B>AT
+B!OK

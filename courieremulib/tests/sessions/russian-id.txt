@@ -1,0 +1,23 @@
+# Russian Caller ID, which only ID_SDL has, such as 4.03: the modem answers, asks and
+# then connects. The last digit is the caller's category.
+russian 1
+B>ATS0=2+S62=3+S64=1
+B<OK
+A>ATDT5550102
+B<RING
+B<5550101:1
+A<CONNECT
+B<CONNECT
+=4
+A>HELLO
+B<HELLO
+=1
+A.+++
+A<OK
+=1
+A>ATH
+B<NO CARRIER
+=2
+B>ATI15
+B<5550101:1
+B<OK

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # usage: run.sh <86Box source> <configured 86Box build> <ROM directory> [seconds]
-# Needs a clang whose sanitizers work; Homebrew's llvm by default, or CLANG=<its directory>.
+# The ROM directory is the one above "roms". Needs a clang whose sanitizers work; Homebrew's llvm by default, or CLANG=<its directory>.
 set -e
 src=$1 build=$2 roms=$3 time=${4:-50} here=${0:A:h}
 clang=${CLANG:-/opt/homebrew/opt/llvm/bin}
