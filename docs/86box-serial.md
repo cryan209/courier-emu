@@ -400,9 +400,14 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   - In 86Box with 6.5.4: two modems in one machine, two machines, and calls over SIP with a
     number, a withheld one (`PRIVATE`) and a name for a number (`OUT OF AREA`).
   - `S0` has to be 0 or at least 2: at 1 the modem answers before the number comes.
-- *The 3453C (2.3.33) takes no more commands after its first call has ended*, in the library, whichever
-  end hangs up. It echoes them, and keeps loading its signal processor (`5867c`, `59cd9`,
-  `66710`). The B/C does not do this. Not solved.
+- One call after another (`again` in the library's sessions): three, dialled from either end and
+  ended by DTR at each end and by `ATH`, with commands taken in between. All boards pass, 4.03 to
+  7.6.7 and both 3453s. The 3453C (2.3.33) used to take no commands after its first call, and kept
+  loading its signal processor. The model started that processor as soon as its reset pin rose,
+  but it takes 17 cycles more (SPRU056D 4.9). The 80186 pulses NMI about 30 cycles after the pin.
+  The handler of the last program ends in `rete`, which without saved registers clears ARP, and
+  that has to be before the mask ROM's loader sets it (`0f54`). After it, the loader wrote the
+  program through AR0, from address 0 up and over PMST. The B/C did this as well, and got away.
 - USRobotics' own updates, 27 December 2026. The 20 and 25 MHz models now have the Intel 28F400 they
   are built with, and the modem rewrites it. 86Box keeps the result in the machine's `nvr` folder as
   `courier_com1_courier403.bin` and the like, one for each modem and firmware choice, and leaves the

@@ -15,6 +15,7 @@
 namespace courier_board {
 
 constexpr uint32_t DSP_CLOCK = 40320000;
+constexpr uint64_t RESET_CYCLES = 17;
 constexpr uint32_t LINE_RATE = 8000;
 constexpr uint32_t CYCLES_PER_LINE_SAMPLE = DSP_CLOCK / LINE_RATE;
 
@@ -141,7 +142,10 @@ public:
     // Pins from the 80186's port 1, all active low.
     void pins(bool reset, bool nmi, bool int1) {
         if (reset && !reset_) restart();
-        if (!reset && reset_) origin_ = now_; // its clock counts from here
+        // It starts 17 cycles after the pin rises (SPRU056D 4.9). The 3453's
+        // 80186 pulses NMI about 30 cycles after it, and the handler returns with
+        // no saved registers: the ROM's loader must not have set ARP by then.
+        if (!reset && reset_) origin_ = now_ + RESET_CYCLES;
         reset_ = reset;
         if (!reset) {
             if (nmi && !nmi_) core_.nmi();
@@ -157,6 +161,7 @@ public:
         while (now_ < target) {
             const uint64_t stop = std::min(target, next_line_);
             if (reset_ || stopped_) now_ = stop;
+            else if (now_ < origin_) now_ = std::min(stop, origin_);
             else if (stop > now_) {
                 // Runs whole instructions, so it can end a little late.
                 try {

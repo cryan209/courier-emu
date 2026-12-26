@@ -1,0 +1,53 @@
+# One call after another, each ended another way, with commands taken in between.
+A>ATS0=0
+A<OK
+B>ATS0=1
+B<OK
+A>ATDT5550102
+A<CONNECT
+B<CONNECT
+=4
+A>FIRST
+B<FIRST
+Adtroff
+B<NO CARRIER
+=2
+Adtron
+=1
+A>AT
+A<OK
+B>AT
+B<OK
+A>ATDT5550102
+A<CONNECT
+B<CONNECT
+=4
+B>SECOND
+A<SECOND
+=1
+A.+++
+=2
+A>ATH
+B<NO CARRIER
+=2
+A>AT
+A<OK
+B>ATS0=0
+B<OK
+B>ATDT5550101
+A<RING
+A>ATA
+A<CONNECT
+B<CONNECT
+=4
+A>THIRD
+B<THIRD
+Bdtroff
+A<NO CARRIER
+=2
+Bdtron
+=1
+A>AT
+A<OK
+B>AT
+B<OK
