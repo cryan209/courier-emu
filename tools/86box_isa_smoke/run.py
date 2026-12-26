@@ -21,6 +21,10 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
+BESIDE = """serial_board = isa_serial_16550
+serial1_enabled = 1
+serial1_device = courier
+serial2_enabled = 1"""
 COMMANDS = b"AT\rATI3\rATI4\rATI7\r"
 # B, I and the serial identifier; COM3 undecoded, then a UART; A and two OKs;
 # COM3 released, COM4 a UART; M and two OKs; P.
@@ -76,6 +80,7 @@ def main() -> None:
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--timeout", type=float, default=60, help="seconds for each pass")
+    parser.add_argument("--beside", action="store_true", help="with a serial card and an external Courier as well")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--hold", type=float, default=0, help="seconds to stay up afterwards")
     args = parser.parse_args()
@@ -97,13 +102,15 @@ gfxcard = cga
 [Input devices]
 mouse_type = none
 [Ports (COM & LPT)]
-serial_board = courier_isa
+{BESIDE if args.beside else ''}
 lpt1_enabled = 1
 lpt1_device = file
 [File (LPT) #1]
 path = {guest_log}
 append = 1
 flush = 1
+[Other peripherals]
+courier_isa_enabled = 1
 [USRobotics Courier V.Everything Internal]
 model = 0009
 pnp_id = 0009

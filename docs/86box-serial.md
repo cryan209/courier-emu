@@ -15,12 +15,13 @@ telephone connections is in [86box-line-backends.md](86box-line-backends.md).
 
 ## Using it
 
-Under Settings > Ports > Serial ports, choose one or both of:
+In 86Box's settings, choose one or both of:
 
-- **External**: *USRobotics Courier V.Everything* on a COM port.
-- **Internal**: *USRobotics Courier V.Everything Internal* as the serial card.
-  The guest assigns its COM port. A machine without serial ports on its mainboard
-  then has no others, as there is one serial card.
+- **External**: *USRobotics Courier V.Everything* on a COM port, under Ports >
+  Serial ports.
+- **Internal**: *USRobotics Courier V.Everything internal modem* under Other
+  peripherals. It has a serial port of its own, beside those of the serial card,
+  and the guest assigns its COM port.
 
 ### Run by 86Box
 
