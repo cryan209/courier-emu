@@ -63,6 +63,20 @@ int main(int argc, char **argv) {
         courier_free(broken);
     }
 
+    // A program that has gone astray, into nothing but prefixes.
+    {
+        std::vector<uint8_t> astray = rom;
+        std::fill(astray.begin() + 0x10000, astray.begin() + 0x20000, 0x26);
+        const uint8_t jump[] = {0xea, 0x00, 0x00, 0x00, 0x90}; // to 9000:0000
+        std::copy(std::begin(jump), std::end(jump), astray.end() - 12);
+        courier_t *lost = courier_new(astray.data(), astray.size(), nullptr, 0, nullptr, COURIER_BOARD_INTERNAL);
+        if (lost) courier_run(lost, 100000);
+        courier_stats_t s{};
+        if (lost) courier_stats(lost, &s);
+        check(lost && s.faults > 0, "a firmware that fails does not hang the caller");
+        courier_free(lost);
+    }
+
     courier_t *m = courier_new(rom.data(), rom.size(), nullptr, 0, nullptr, COURIER_BOARD_INTERNAL);
     if (!m) { std::fprintf(stderr, "not a Courier ROM\n"); return 2; }
 
