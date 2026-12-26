@@ -349,6 +349,19 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   the address and undefined-behaviour sanitizers, and SIP calls under the thread
   sanitizer: nothing found.
 - `tools/86box_isa_smoke/run.py` without `--firmware`, as below.
+- `tools/86box_call_smoke/services.py CASE`, 26 December 2026: PPP without a login
+  and with PAP, CHAP and MS-CHAPv2, SLIP and CSLIP with and without one, wrong
+  passwords, and Telnet and plain TCP calls both ways. The script is the guest's
+  end of PPP, SLIP and TCP. All pass, after these faults in 86Box's shared modem
+  code were put right:
+  - When the far end closed the connection, the call ended at once and what the
+    guest had not received was lost, all of 21,000 bytes in the test. Now it ends
+    when that has crossed the line, or after 10 s in which the guest takes nothing.
+  - CSLIP, and PPP with header compression, sent the padding of short Ethernet
+    frames as if it were data, so every bare TCP acknowledgement was spoilt.
+  - *Telnet protocol* did not double a 255 from the guest, which the server then
+    took for a command, and showed the guest the servers' option messages.
+  - A SLIP frame of more than 64 KB stopped all later ones. Read, not tested.
 - Windows 95 finds the internal card as "Courier V.Everything INT PnP (V.90&x2)",
   sets it up and dials with it.
 
@@ -369,7 +382,7 @@ INT PnP* from the vendor's MDMIDSDL.INF, and a call between two 403 modems over
 the external cable carried PPP at 33600/V.34/LAPM.
 
 Not checked: Windows or Linux hosts (the modem's sources compile for Windows),
-SLIP, the Telnet protocol option, PPP with a user name, and Windows 3.1.
+and Windows 3.1.
 
 Notes for Windows 95: its DOS boxes do not map COM3, and its detector picks
 *Standard Modem* over an installed USR INF, so choose the model by hand. Work on
