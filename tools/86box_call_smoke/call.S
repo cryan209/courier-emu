@@ -9,6 +9,9 @@
 .ifndef OUTSIDE
 .set OUTSIDE, 0
 .endif
+.ifndef DIVISOR
+.set DIVISOR, 12
+.endif
 .global _start
 _start:
     cli
@@ -147,7 +150,7 @@ init_uart:                  # 9600 8N1, DTR and RTS
     movb $0x80,%al
     outb %al,%dx
     movw %bp,%dx
-    movb $12,%al
+    movb $DIVISOR,%al       # the modem connects no faster than its port
     outb %al,%dx
     incw %dx
     xorb %al,%al

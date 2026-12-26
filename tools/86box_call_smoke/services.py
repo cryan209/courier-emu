@@ -523,10 +523,10 @@ class TelnetServer:
         threading.Thread(target=self.run, daemon=True).start()
 
 
-def dial(modem: Modem, number: str) -> str:
+def dial(modem: Modem, number: str, options: str = "") -> str:
     time.sleep(8)  # the modem's own start
     for _ in range(4):
-        modem.write(b"AT&F1&K0S39=8\r")
+        modem.write(f"AT&F1&K0S39=8{options}\r".encode())
         try:
             modem.until(b"OK\r", wait=5)
             break

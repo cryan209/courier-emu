@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import os
 import pathlib
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -21,6 +22,12 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 COUNT = 2000
+DISK = """[Storage controllers]
+hdc_1 = ide_isa
+[Hard disks]
+hdd_01_fn = hd.img
+hdd_01_ide_channel = 0:0
+hdd_01_parameters = 63, 16, 130, 0, ide"""  # the CMOS file has it, and the BIOS waits for it
 OUTSIDE = {None: 0, "tone": 1, "busy": 1, "pulse": 2, "incoming": 3}  # as in call.S
 
 
@@ -28,24 +35,33 @@ def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> path
     parts = []
     for source in (HERE.parent / "86box_isa_smoke" / "boot.S", HERE / "call.S"):
         stem = work / source.stem
-        subprocess.run([args.clang, "-target", "i386-none-elf", f"-Wa,-defsym,OUTSIDE={outside}", "-c", str(source), "-o", f"{stem}.o"], check=True)
+        subprocess.run([args.clang, "-target", "i386-none-elf", f"-Wa,-defsym,OUTSIDE={outside}", f"-Wa,-defsym,DIVISOR={115200 // args.port_speed}", "-c", str(source), "-o", f"{stem}.o"], check=True)
         subprocess.run([args.objcopy, "-O", "binary", "-j", ".text", f"{stem}.o", f"{stem}.bin"], check=True)
         parts.append(pathlib.Path(f"{stem}.bin").read_bytes())
     assert len(parts[0]) <= 510 and len(parts[1]) <= 1024
     image = work / "call.img"
-    image.write_bytes((parts[0].ljust(510, b"\0") + b"\x55\xaa" + parts[1]).ljust(360 * 1024, b"\0"))
+    image.write_bytes((parts[0].ljust(510, b"\0") + b"\x55\xaa" + parts[1]).ljust((1440 if args.at else 360) * 1024, b"\0"))
     return image
 
 
 def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str, second: str = "") -> subprocess.Popen:
     """A machine with one Courier or two, and the lines of their configurations."""
+    if args.at:
+        (work / "nvr").mkdir()
+        shutil.copy(args.at, work / "nvr" / "325ax.nvr")
+        with (work / "hd.img").open("wb") as disk:
+            disk.truncate(63 * 16 * 130 * 512)
     (work / "86box.cfg").write_text(f"""[General]
 vid_renderer = qt_software
 [Machine]
-machine = ibmxt
-mem_size = 64
+{'''machine = 325ax
+cpu_family = cx486srx2
+cpu_speed = 50000000
+cpu_multi = 2
+mem_size = 8192''' if args.at else '''machine = ibmxt
+mem_size = 64'''}
 [Video]
-gfxcard = cga
+gfxcard = {'vga' if args.at else 'cga'}
 [Ports (COM & LPT)]
 serial_board = isa_serial_16550
 serial1_enabled = 1
@@ -66,16 +82,19 @@ firmware = {args.firmware}
 direct = {int(args.direct)}
 firmware = {args.firmware}
 {second}
+{DISK if args.at else ''}
 [Floppy and CD-ROM drives]
-fdd_01_type = 525_2dd
+fdd_01_type = {'35_2hd' if args.at else '525_2dd'}
 fdd_01_fn = {assemble(args, work, outside)}
 fdd_01_writeprot = 1
 """)
+    # The static Qt of a Windows build has no platform but its own.
+    environment = dict(os.environ) if os.name == "nt" else dict(os.environ, QT_QPA_PLATFORM="offscreen")
     with (work / "86box.stdout").open("wb") as out:
         return subprocess.Popen(
             [str(args.box.resolve()), "-N", "-W", "-P", str(work), "-O", str(work / "global.cfg"),
              "-R", str(args.roms.resolve()), "-L", str(work / "86box.log"), "-C", str(work / "86box.cfg")],
-            cwd=work, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), stdout=out, stderr=subprocess.STDOUT)
+            cwd=work, env=environment, stdout=out, stderr=subprocess.STDOUT)
 
 
 def heard(work: pathlib.Path, port: int) -> bytes:
@@ -95,10 +114,12 @@ def main() -> None:
     parser.add_argument("--direct", action="store_true", help="stop the modems once they have connected")
     parser.add_argument("--standard", choices=("v90", "x2", "v34"), default="v90")
     parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767")
+    parser.add_argument("--port-speed", type=int, default=9600, help="of the guest's ports; a modem connects no faster")
+    parser.add_argument("--at", type=pathlib.Path, help="a faster computer, which fast ports need: the CMOS file of a 325ax with 8 MB, a 1.44 MB drive and a hard disk of 130/16/63")
     parser.add_argument("--timeout", type=float, default=80)
     args = parser.parse_args()
 
-    work = pathlib.Path(tempfile.mkdtemp(prefix="courier-call.", dir="/tmp"))
+    work = pathlib.Path(tempfile.mkdtemp(prefix="courier-call.", dir="/tmp" if os.name == "posix" else None))
     print("evidence:", work, flush=True)
     caller = bytes((n + (n >> 8)) & 0xFF for n in range(COUNT))
     expected = (bytes(value ^ 0xFF for value in caller), caller)  # what COM1 and COM2 receive
