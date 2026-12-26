@@ -41,8 +41,9 @@ The captured **3453 B/C and C normal firmware and bootmodem now boot and answer
 AT commands**. The loader accepts split bootmodem transfers and private 1 MiB
 whole-flash images; `--power-on` executes the real reset loader and its CRC checks,
 `--firmware-mode` selects a direct entry, and the guest `ATZ!!` handlers switch modes. See [3453 flash boot](docs/3453-flash-boot.md) for commands,
-regression evidence and hardware-model limitations. This does not establish
-working V.92 negotiation.
+regression evidence and hardware-model limitations. That is the Python emulator,
+which gets no further than Bell 103 with them. [courieremulib](courieremulib/README.md)
+runs both at V.34, V.90 and V.92.
 
 Two unchanged B/C peers now exchange distinct **32-byte ASCII payloads exactly
 in both directions over native Bell-103 PCM**, after an explicit terminal typing

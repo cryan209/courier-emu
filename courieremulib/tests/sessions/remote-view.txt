@@ -1,0 +1,23 @@
+B>AT%P1=OMEGA
+B<OK
+B>AT%P0=VIEW
+B<OK
+B>ATS0=1S41=3
+B<OK
+A>ATDT5550102
+A<CONNECT
+=4
+A.~~~~
+A<Password
+=1
+A>VIEW
+A<query only
+=2
+A>ATI4
+A<S07=060
+A<OK
+=1
+A>ATS7=77
+=2
+A>ATI4
+A<S07=060

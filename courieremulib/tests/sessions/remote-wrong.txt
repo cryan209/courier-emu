@@ -1,0 +1,16 @@
+B>AT%P1=OMEGA
+B<OK
+B>ATS0=1S41=2
+B<OK
+A>ATDT5550102
+A<CONNECT
+=4
+A.~~~~
+A<Password
+=1
+A>NOPE
+A<Invalid
+=2
+A>NOPE2
+=8
+A!granted

@@ -52,8 +52,15 @@ them all from the dumps and update files here:
 
 *Model* chooses which of these the list has; the version for 86Box itself has it, and
 `courier-modem-v7` does not. Not there yet: the I-modem, which is a different
-computer (80386EX, ISDN), and the V.92 models of the 3453 series, whose firmware is
-larger and whose signal processor and line circuit differ.
+computer (80386EX, ISDN).
+
+The V.92 models, the 3453C with 2.3.33 and the 3453B/C with 2.2.09, are in the working
+copy of 86Box and in no pushed branch yet. They need `courier3453c.bin` or
+`courier3453bc.bin`, and `tms320c52.bin`, all of which `courieremulib/tools/flash_3453.py`
+makes under other names. Their settings are in a file of their own, `courier_com1_v92.nvr`,
+so changing to one and back loses nothing. *Other end* has V.92 for the call to the
+internet. `tools/86box_call_smoke/run.py --firmware v92_3453c --outside tone --standard v92`
+connects at 52000.
 
 The stored settings are kept when the version is changed. *Modem settings* has a few
 that older versions refuse: `&N38` before 7.3.14, and in 6.5.4 also `&U16`, S61 and S69.
@@ -310,7 +317,6 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   two modems, between two machines, with `--direct`, `--outside incoming` and `busy`,
   the speaker, the settings windows and SIP through Asterisk. Wine 10 needs a stand-in for `mscms.dll`, as it
   lacks a function that Qt 6.12 calls. The build for Windows on ARM was not run.
-  Nothing was run on Windows itself.
 - SIP calls from v90modem to the Courier through the exchange: 53333/V.90,
   33600/V.34 and 14400/V.32bis.
 - V.34 to and from v90modem, outside 86Box: 33600 at the first try, in mu-law and
@@ -320,6 +326,79 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
 - Each version of the firmware, 26 December 2026, on a Mac: `run.py --firmware`, between
   two external modems. Outside 86Box, each called itself and called and was called by
   403 at 33600/V.34 with exact data.
+- HST and V.FC, 27 December 2026, with 86Box's `version/next` at 4a42524d4: `run.py --setup`,
+  between two modems at 16800/HST and 28800/V.FC, in one machine and in two, with and
+  without `--direct`, 6.5.4 calling the 25 MHz model, HST at 4800, and an HST modem falling
+  back to V.32terbo. Outside 86Box, with exact data, each version of the firmware with itself,
+  six mixed pairs, HST at each speed from 4800 and V.FC at each from 14400 to 26400.
+  - *HST* needs `B1` at the answering end; the caller finds it by itself.
+  - *V.FC* is only used if V.32 and V.34 are off at one end: `S27=4S34=135S54=192S56=96S58=33`, or
+    `AT+SSF` in ID_SDL. With V.34 alone off the firmware takes V.32terbo.
+  - *V.FC at 9600 and 12000, and HST with `&M0`, do not connect*, in 6.5.4 or 4.03. `B1&M0` gives
+    2400 bps. This looks like the firmware's own rule; no real Courier was tried.
+- Remote access and dial security, 27 December 2026: `tools/86box_call_smoke/session.py` types
+  the scripts of `courieremulib/tests/sessions` at two modems in two machines. In 86Box:
+  a login and a changed setting, a password asked for and sent by itself, wrong passwords, and
+  dialling back to a stored and to a typed number. In the library all eleven scripts pass with
+  4.03 on both models and with 7.6.7.
+  - *Remote access* needs `AT%P1=word` and `S41` above 0 at the far end; `~~~~` with a pause
+    around it starts it. `%P0` is a password to look only, but 6.5.4 lets it change registers.
+  - *Dial security* is `S53=1`, or `S53=3` to ask callers for a password, with accounts as
+    `AT%A0=word,Y,Y,N,5550101`: in use, dial back, may give a new number, number. It dials back a
+    minute after hanging up, whatever `S7` is.
+  - *The password sent by itself* needs the same account, `AT%V=PW1` and `S53=1` at the caller.
+  - *6.5.4 cannot call a later version that has security on* unless its own `S53` is 1 or 3: it
+    hangs up with `XID Timeout`, at V.34 or V.32. Without security, or the other way round, the
+    same pairs connect. This looks like the firmware's own; no real Courier was tried.
+- Self tests and reports, 27 December 2026: six more scripts, `selftest`, `loopback*` and
+  `diagnostics`. All pass in 86Box with 4.03, and in the library with all ten versions.
+  - *`AT&T0` after `&T8` stopped versions 7.1 to 7.6 for good.* Their code for it (`a5ce8` in 4.03)
+    takes two words too many off the stack, and ends in the loop that flashes an error
+    on the lamps. Nothing feeds the watchdog there, bit `40` of port 0, so the board should reset
+    itself about 1.5 s later. That is now modelled. The firmware pulses it at least every
+    0.4 s in all ten versions and on the 3453s, at rest and in calls. The real 7.4.16 board
+    missed the first command after `&T0` and answered the next
+    (`artifacts/io-port-loopback-01`), which fits; a reset was not seen directly.
+    `ATZ`, or a time in `S18`, ends the test without this.
+  - *`&T6` and `&T7`* are refused with `ERROR` above 2400 bps, by the firmware. `&T7` counts one
+    error, after 4 s or 25 s alike.
+  - *`+++` hangs up* unless `S14=0`; only 4.03 starts with that.
+  - *The 3453s never hear themselves* in `&T1` or `&T8`, so those do not work there yet.
+- Option switches, 27 December 2026: each input pin was pulled low in turn and the firmware's own
+  report, `ATY15`, says which switch it is. On port 12h: 3 is bit `01`, 2 `02`, 5 `04`, 4 `08`,
+  7 `10`, 9 `20`, 8 `40`, 10 `80`; 6 is port 14h bit `04` and 1 is P2.6. The external modem has
+  7 and 10 the other way round. The same in all versions tried; 6.5.4 names 7 and 10 wrongly in
+  the report on the internal board. This was wrong and is put right:
+  - 8, which makes the modem obey `AT` commands, was taken for DTR. So a modem with DTR overridden
+    by switch 1 still took no commands without it.
+  - 7 and 10 did each other's work on the external modem.
+  - 6, 8 and 9 could not be set. 86Box now has them.
+  - *Switch 5 does nothing if 7 is on, on the internal board*: the firmware's own rule (`807bf`).
+  - The 3453s have 8 and 9 on the same pins. Their switch 7 has not been found.
+  Tested by `courier_test` for each switch on both boards, and by calls in the scripts `switches`,
+  also in 86Box with 6.5.4 and 4.03 on both models, and `dtr`.
+- USRobotics' own updates, 27 December 2026. The 20 and 25 MHz models now have the Intel 28F400 they
+  are built with, and the modem rewrites it. 86Box keeps the result in the machine's `nvr` folder as
+  `courier_com1_courier403.bin` and the like, one for each modem and firmware choice, and leaves the
+  ROM files alone. Delete it to go back.
+  - DOS, 57600 bit/s, external modem: `SDL0430.EXE` took 6.5.4 to 7.4.16 (V.90) and 4.03 to 7.4.16,
+    the April 1996 `SDL.EXE` took 4.03 to 6.5.0, and `SDL0430N.EXE` did the 25 MHz model. What the
+    first left is USRobotics' `.XMD`, but for the loader's checksum words and byte `7fffd`. `ATI7`
+    says so from DOS after 86Box is started again.
+  - The 20 MHz loader refuses a 25 MHz modem, in its own words.
+  - An update cut off six tenths of the way leaves `MODEM FIRMWARE IS CORRUPTED`, and
+    `SDL0430.EXE` puts that right.
+  - `AT~X!` and XMODEM: `courier_update`, eight updates among six ROMs. Going from 7.4.16 to
+    7.6.7 leaves exactly the 7.6.7 dump. The international `SV_49.XMD` is refused by our modem,
+    whose country is US/Canada.
+  - *The external modem's board number was 7 and is now 13.* The firmware calls both external, but
+    every update file is for 2, 9, 12 and 13 only.
+  - A real modem usually wants a power cycle after an update; this one does not. Straight after
+    `AT~X!`, with and without one, 6.5.4 to 7.4.16 and 4.03 to 6.5.4 both connect at 33600 with data
+    both ways (in the library). In 86Box a hard reset is the power cycle: right after the loader
+    reports success it keeps the new firmware, and in the middle of an update the old.
+  - The firmware takes no command in the first 10 ms or so after DTR goes on.
+  - Not tried: the internal modem, `FREELSD.EXE`, and Windows with USRobotics' `.INF` files.
 - V.90 and x2 with each version, 26 December 2026: `tools/86box_call_smoke/pcm_call.cpp`,
   which has the line of 86Box's board code between courieremulib and 86Box's v90modem.
   Each kind of call was made four times with 10,000 bytes each way, exact in all,
@@ -358,7 +437,16 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
 - Random and malformed SIP, RTP and machine-link messages, 6 million rounds under
   the address and undefined-behaviour sanitizers, and SIP calls under the thread
   sanitizer: nothing found.
-- `tools/86box_isa_smoke/run.py` without `--firmware`, as below.
+- `tools/86box_isa_smoke/run.py`: an 8088 guest isolates the internal card, runs `AT`,
+  `ATI3`, `ATI4` and `ATI7` on it across a move from COM3 to COM4, and does it again
+  after a hard reset. With `--beside` there is a serial card with an external Courier too.
+- On Windows 11, 27 December 2026, a build with Qt 6 and AUTOMATION=ON: the internal card
+  alone and with `--beside`; `services.py` with PPP (no login, CHAP, MS-CHAPv2 and a wrong
+  password), SLIP, CSLIP, Telnet both ways and `tcp-close`; and `sip_pause.py` with a
+  machine paused for 20 s and with `--slow`. All passed. The guest's COM2 is a named pipe there.
+- `tools/86box_board_stress/run.sh`, 27 December 2026: the modem's thread, exchange and
+  SIP line without 86Box, under the thread, address and undefined-behaviour sanitizers,
+  with a machine that stalls, calls cut off at any moment and malformed network input.
 - `tools/86box_call_smoke/services.py CASE`, 26 December 2026: PPP without a login
   and with PAP, CHAP and MS-CHAPv2, SLIP and CSLIP with and without one, wrong
   passwords, and Telnet and plain TCP calls both ways. The script is the guest's
@@ -377,9 +465,6 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
 
 Run by CourierEmu:
 
-- `tools/86box_isa_smoke/run.py`: an 8088 guest isolates the card, runs `AT`,
-  `ATI3`, `ATI4` and `ATI7` on it across a move from COM3 to COM4, with the modem
-  started after the PC, and does it again after a hard reset.
 - `tools/86box_serial_smoke/run_pnp.py`: a guest reads the firmware's 61-byte
   serial PnP identifier by sequencing DTR and RTS on COM1. No AT command is sent.
 - Windows 95 OSR2.5 found the card by itself, installed its own *Standard Modem*

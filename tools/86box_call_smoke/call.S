@@ -9,6 +9,7 @@
 .ifndef OUTSIDE
 .set OUTSIDE, 0
 .endif
+/* setup.txt and called.txt are what COM1 and COM2 are told first, without the AT. */
 .ifndef DIVISOR
 .set DIVISOR, 12
 .endif
@@ -163,11 +164,19 @@ init_uart:                  # 9600 8N1, DTR and RTS
     ret
 start: .word 0
 sent: .word 0,0
-hello: .asciz "AT\r"
+hello: .ascii "AT"
+    .incbin "called.txt"
+    .asciz "\r"
 .if OUTSIDE == 3
-dial: .asciz "AT\r"
+dial: .ascii "AT"
+    .incbin "setup.txt"
+    .asciz "\r"
 .elseif OUTSIDE == 2
-dial: .asciz "ATDP5550102\r"
+dial: .ascii "AT"
+    .incbin "setup.txt"
+    .asciz "DP5550102\r"
 .else
-dial: .asciz "ATDT5550102\r"
+dial: .ascii "AT"
+    .incbin "setup.txt"
+    .asciz "DT5550102\r"
 .endif

@@ -1,4 +1,4 @@
-// Where the 403 firmware keeps its profile in the settings EEPROM. Every place
+// Where the firmware keeps its profile in the settings. Every place
 // here was found by giving the command, saving with AT&W and seeing what moved.
 #include "courieremulib.h"
 
@@ -37,54 +37,120 @@ bool find(const char *name, Field &field) {
     return at >= 0;
 }
 
-// The last byte is the sum of all but itself and its neighbour.
-uint8_t checksum(const uint8_t *s) {
-    unsigned sum = 0;
-    for (int i = 0; i < 510; ++i) sum += s[i];
-    return uint8_t(sum);
+uint8_t sum(const uint8_t *s, size_t size) {
+    unsigned total = 0;
+    while (size) total += s[--size];
+    return uint8_t(total);
+}
+uint16_t crc(const uint8_t *s, size_t size) {
+    unsigned c = 0xffff;
+    for (size_t i = 0; i < size; ++i) {
+        c ^= s[i];
+        for (int bit = 0; bit < 8; ++bit) c = c >> 1 ^ (c & 1 ? 0x8408 : 0);
+    }
+    return uint16_t(c);
+}
+
+// The V.92 model's settings are four records, of which the firmware writes a new
+// one each time and erases the others when they are full. The last to be written
+// has the highest number. Whether it is right is its CRC, over all before it.
+constexpr size_t RECORD = 0x1000, SUM = 0xfa1, NUMBER = 0xffa, CRC = 0xffe;
+uint32_t number(const uint8_t *r) { return r[NUMBER] | r[NUMBER + 1] << 8 | uint32_t(r[NUMBER + 2] | r[NUMBER + 3] << 8) << 16; }
+void seal(uint8_t *r) {
+    r[SUM] = sum(r, SUM);
+    const uint16_t c = crc(r, CRC);
+    r[CRC] = uint8_t(c);
+    r[CRC + 1] = uint8_t(c >> 8);
+}
+
+// The profile of either model, from its first byte.
+struct Profile {
+    const uint8_t *at = nullptr, *record = nullptr;
+    int phones = 0;
+};
+Profile profile(const uint8_t *s, size_t size) {
+    if (size == COURIER_SETTINGS_SIZE) return {s, s, 0xfd};
+    const uint8_t *best = nullptr;
+    if (size == COURIER_V92_SETTINGS_SIZE)
+        for (const uint8_t *r = s; r < s + size; r += RECORD)
+            if (number(r) != 0xffffffff && crc(r, CRC) == (r[CRC] | r[CRC + 1] << 8) && (!best || number(r) > number(best))) best = r;
+    return best ? Profile{best + 0x1d, best, 0x3d8 - 0x1d} : Profile{};
+}
+// The last byte of an EEPROM is the sum of all but itself and its neighbour.
+void changed(uint8_t *s, size_t size, const Profile &p) {
+    if (size == COURIER_SETTINGS_SIZE) s[511] = sum(s, 510);
+    else seal(s + (p.record - s));
 }
 
 // Numbers are packed five bits to a character, and zero ends one.
 constexpr char CHARACTERS[] = " 0123456789@,!#*?/PRTW()-;";
-constexpr int phone_at(int slot) { return 0xfd + 24 * slot; }
+constexpr int PHONE = 24;
 
 } // namespace
 
 extern "C" {
 
-void courier_settings_factory(uint8_t *s) { std::memcpy(s, courier_board::FACTORY_SETTINGS, COURIER_SETTINGS_SIZE); }
-int courier_settings_valid(const uint8_t *s) { return s[511] == checksum(s); }
+size_t courier_settings_size(int model) { return model == COURIER_MODEL_V92 ? COURIER_V92_SETTINGS_SIZE : COURIER_SETTINGS_SIZE; }
 
-int courier_settings_get(const uint8_t *s, const char *name) {
-    if (!std::strcmp(name, "&T")) return s[0x08] & 0x20 ? 4 : 5;
-    Field f;
-    return find(name, f) ? s[f.at] >> f.shift & f.mask : -1;
+void courier_settings_factory(uint8_t *s, size_t size) {
+    using namespace courier_board;
+    if (size == COURIER_SETTINGS_SIZE) std::memcpy(s, FACTORY_SETTINGS, size);
+    if (size != COURIER_V92_SETTINGS_SIZE) return;
+    std::memset(s, 0xff, size);
+    std::memset(s, 0, SUM);
+    // The features that the maker sold it with: without these it has no V.90. A
+    // clear bit 0 says that byte 2 has them, 1Fh on the board that was read.
+    s[0] = 0xfe;
+    s[2] = 0x1f;
+    std::memcpy(s + 0x1d, FACTORY_PROFILE_V92, sizeof FACTORY_PROFILE_V92);
+    // What it also saves, of which E44h on are S71 to S73.
+    for (const auto &x : FACTORY_REST_V92) s[x.at] = x.value;
+    s[NUMBER] = 1;
+    s[NUMBER + 1] = s[NUMBER + 2] = s[NUMBER + 3] = 0;
+    seal(s);
 }
-int courier_settings_set(uint8_t *s, const char *name, int value) {
+int courier_settings_valid(const uint8_t *s, size_t size) {
+    const Profile p = profile(s, size);
+    return p.at && (size != COURIER_SETTINGS_SIZE || s[511] == sum(s, 510));
+}
+
+int courier_settings_get(const uint8_t *s, size_t size, const char *name) {
+    const Profile p = profile(s, size);
+    if (!p.at) return -1;
+    if (!std::strcmp(name, "&T")) return p.at[0x08] & 0x20 ? 4 : 5;
+    Field f;
+    return find(name, f) ? p.at[f.at] >> f.shift & f.mask : -1;
+}
+int courier_settings_set(uint8_t *s, size_t size, const char *name, int value) {
+    const Profile p = profile(s, size);
+    if (!p.at) return -1;
     Field f{"&T", 0x08, 5, 0x01, 1};
     if (!std::strcmp(name, "&T")) {
         if (value != 4 && value != 5) return -1;
         value = value == 4;
     } else if (!find(name, f)) return -1;
     if (value < 0 || value > f.most) return -1;
-    s[f.at] = uint8_t((s[f.at] & ~(f.mask << f.shift)) | value << f.shift);
-    s[511] = checksum(s);
+    uint8_t &byte = s[p.at - s + f.at];
+    byte = uint8_t((byte & ~(f.mask << f.shift)) | value << f.shift);
+    changed(s, size, p);
     return 0;
 }
 
-void courier_settings_get_phone(const uint8_t *s, int slot, char *number) {
+void courier_settings_get_phone(const uint8_t *s, size_t size, int slot, char *number) {
+    const Profile profiled = profile(s, size);
     int length = 0;
-    for (int bit = 0; slot >= 0 && slot < COURIER_PHONES && length < COURIER_PHONE_LENGTH; bit += 5) {
-        const uint8_t *p = s + phone_at(slot) + bit / 8;
+    for (int bit = 0; profiled.at && slot >= 0 && slot < COURIER_PHONES && length < COURIER_PHONE_LENGTH; bit += 5) {
+        const uint8_t *p = profiled.at + profiled.phones + PHONE * slot + bit / 8;
         const unsigned code = (p[0] << 8 | p[1]) >> (11 - bit % 8) & 31;
         if (!code) break;
         number[length++] = code < sizeof CHARACTERS - 1 ? CHARACTERS[code] : '?';
     }
     number[length] = 0;
 }
-int courier_settings_set_phone(uint8_t *s, int slot, const char *number) {
-    if (slot < 0 || slot >= COURIER_PHONES || std::strlen(number) > COURIER_PHONE_LENGTH) return -1;
-    uint8_t packed[24]{};
+int courier_settings_set_phone(uint8_t *s, size_t size, int slot, const char *number) {
+    const Profile p = profile(s, size);
+    if (!p.at || slot < 0 || slot >= COURIER_PHONES || std::strlen(number) > COURIER_PHONE_LENGTH) return -1;
+    uint8_t packed[PHONE]{};
     for (int bit = 0; *number; ++number, bit += 5) {
         const char *c = std::strchr(CHARACTERS + 1, *number);
         if (!c || *c == '?') return -1;
@@ -92,8 +158,8 @@ int courier_settings_set_phone(uint8_t *s, int slot, const char *number) {
         packed[bit / 8] |= uint8_t(code >> 8);
         packed[bit / 8 + 1] |= uint8_t(code);
     }
-    std::memcpy(s + phone_at(slot), packed, sizeof packed);
-    s[511] = checksum(s);
+    std::memcpy(s + (p.at - s) + p.phones + PHONE * slot, packed, sizeof packed);
+    changed(s, size, p);
     return 0;
 }
 }

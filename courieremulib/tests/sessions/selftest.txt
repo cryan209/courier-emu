@@ -1,0 +1,13 @@
+A>AT&T8
+A<OK
+=5
+A>AT&T0
+A<000
+=4
+A>AT
+A<OK
+A>ATS18=3&T8
+A<000
+=4
+A>AT
+A<OK

@@ -1,0 +1,29 @@
+B>AT&D0S0=1
+B<OK
+A>ATS14=0
+A<OK
+A>ATDT5550102
+A<CONNECT
+B<CONNECT
+=3
+A>HELLO
+B<HELLO
+=2
+A.+++
+A<OK
+=1
+A>ATI11
+A<3429/3429
+A<OK
+=2
+A>ATH
+A<OK
+=4
+A>ATI6
+A<Chars sent                    9
+A<LAPM
+A<Reason is
+A<OK
+B>ATI6
+B<Received                9
+B<OK

@@ -31,10 +31,12 @@ EOF
 
 copy "$here/include/courieremulib.h"     "the interface of the library that runs it"
 copy "$here/src/courier.cpp"             "its board"
+copy "$here/src/boot_block_flash.hpp"    "the 20 and 25 MHz models' flash"
 copy "$here/src/dsp.hpp"                 "the signal processor's half of the board"
 copy "$here/src/eb186.hpp"               "the 80C186EB's own peripherals"
 copy "$here/src/eeprom.hpp"              "the settings EEPROM"
 copy "$here/src/factory_settings.hpp"    "the settings of a new modem"
+copy "$here/src/flash.hpp"               "the V.92 model's flash"
 copy "$here/src/i186.hpp"                "the 80186's instructions"
 copy "$here/src/settings.cpp"            "its stored settings"
 copy "$here/src/telephone.hpp"           "the tones of a telephone exchange"

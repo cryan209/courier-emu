@@ -33,9 +33,11 @@ OUTSIDE = {None: 0, "tone": 1, "busy": 1, "pulse": 2, "incoming": 3}  # as in ca
 
 def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> pathlib.Path:
     parts = []
+    (work / "setup.txt").write_text(args.setup)
+    (work / "called.txt").write_text(args.called_setup if args.called_setup is not None else args.setup)
     for source in (HERE.parent / "86box_isa_smoke" / "boot.S", HERE / "call.S"):
         stem = work / source.stem
-        subprocess.run([args.clang, "-target", "i386-none-elf", f"-Wa,-defsym,OUTSIDE={outside}", f"-Wa,-defsym,DIVISOR={115200 // args.port_speed}", "-c", str(source), "-o", f"{stem}.o"], check=True)
+        subprocess.run([args.clang, "-target", "i386-none-elf", f"-Wa,-defsym,OUTSIDE={outside}", f"-Wa,-defsym,DIVISOR={115200 // args.port_speed}", f"-Wa,-I{work}", "-c", str(source), "-o", f"{stem}.o"], check=True)
         subprocess.run([args.objcopy, "-O", "binary", "-j", ".text", f"{stem}.o", f"{stem}.bin"], check=True)
         parts.append(pathlib.Path(f"{stem}.bin").read_bytes())
     assert len(parts[0]) <= 510 and len(parts[1]) <= 1024
@@ -80,7 +82,7 @@ firmware = {args.firmware}
 {first}
 [USRobotics Courier V.Everything #2]
 direct = {int(args.direct)}
-firmware = {args.firmware}
+firmware = {args.called_firmware or args.firmware}
 {second}
 {DISK if args.at else ''}
 [Floppy and CD-ROM drives]
@@ -112,8 +114,12 @@ def main() -> None:
     parser.add_argument("--outside", choices=[name for name in OUTSIDE if name])
     parser.add_argument("--machines", action="store_true", help="call from one machine to another")
     parser.add_argument("--direct", action="store_true", help="stop the modems once they have connected")
-    parser.add_argument("--standard", choices=("v90", "x2", "v34"), default="v90")
-    parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767")
+    parser.add_argument("--standard", choices=("v92", "v90", "x2", "v34"), default="v90")
+    parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767 or v92_3453c")
+    parser.add_argument("--called-firmware", help="the second modem's, if it has another")
+    parser.add_argument("--setup", default="", help="commands for the modems before the call, without AT, such as B1 for HST")
+    parser.add_argument("--called-setup", help="the second modem's, if it has others")
+    parser.add_argument("--connect", default="", help="what CONNECT has to say, such as 16800/ARQ/HST")
     parser.add_argument("--port-speed", type=int, default=9600, help="of the guest's ports; a modem connects no faster")
     parser.add_argument("--at", type=pathlib.Path, help="a faster computer, which fast ports need: the CMOS file of a 325ax with 8 MB, a 1.44 MB drive and a hard disk of 130/16/63")
     parser.add_argument("--timeout", type=float, default=80)
@@ -134,7 +140,7 @@ def main() -> None:
         elif args.outside != "busy":
             (work / "phonebook.txt").write_text(f"5550102 127.0.0.1:{number}\n")
         options = f"""line = 2
-modem_standard = {dict(v34=6, x2=8, v90=9)[args.standard]}
+modem_standard = {dict(v34=6, x2=8, v90=9, v92=10)[args.standard]}
 phonebook_file = {work / 'phonebook.txt'}
 listen_port = {number if args.outside == 'incoming' else 0}
 """
@@ -181,6 +187,7 @@ listen_port = {number if args.outside == 'incoming' else 0}
         assert b"BUSY" in said[0], "the line was not busy"
     else:
         assert all(want in got for want, got in zip(expected, said)), "the data did not arrive intact"
+        assert all(b"CONNECT " + args.connect.encode() in said[port] for port in ports), f"not connected as {args.connect}"
         assert all(said[port].index(b"CONNECT") < said[port].index(expected[port]) for port in ports), "data came before CONNECT"
     print(f"PASS in {time.monotonic() - started:.0f} s")
 

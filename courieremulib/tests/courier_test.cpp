@@ -1,4 +1,5 @@
-// Boots a Courier 403 ROM and talks to it.   courier_test ROM
+// Boots a Courier ROM and talks to it.   courier_test ROM [DSP_ROM]
+// Without the DSP's ROM it is quicker. The V.92 model has to have it.
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -18,7 +19,7 @@ static void check(bool ok, const std::string &what, const std::string &got = "")
 static std::string listen(courier_t *m, int ms) {
     std::string text;
     uint8_t b[256];
-    for (int quiet = 0; quiet < ms; ++quiet) {
+    for (int quiet = 0, all = 0; quiet < ms && all < 20000; ++quiet, ++all) {
         courier_run(m, 1000);
         for (size_t n; (n = courier_read(m, b, sizeof b)); quiet = 0)
             for (size_t i = 0; i < n; ++i) text += char(b[i] & 0x7f);
@@ -33,14 +34,22 @@ static std::string say(courier_t *m, const std::string &command) {
 static bool has(const std::string &text, const char *part) { return text.find(part) != std::string::npos; }
 
 int main(int argc, char **argv) {
-    if (argc != 2) { std::fprintf(stderr, "usage: courier_test ROM\n"); return 2; }
-    std::ifstream file(argv[1], std::ios::binary);
-    const std::vector<uint8_t> rom{std::istreambuf_iterator<char>(file), {}};
+    if (argc < 2 || argc > 3) { std::fprintf(stderr, "usage: courier_test ROM [DSP_ROM]\n"); return 2; }
+    const auto load = [](const char *path) {
+        std::ifstream file(path, std::ios::binary);
+        return std::vector<uint8_t>{std::istreambuf_iterator<char>(file), {}};
+    };
+    const std::vector<uint8_t> rom = load(argv[1]), good = argc > 2 ? load(argv[2]) : std::vector<uint8_t>();
+    const uint8_t *given = good.empty() ? nullptr : good.data();
+
+    const int model = courier_rom_model(rom.data(), rom.size());
+    const bool v92 = model == COURIER_MODEL_V92;
+    const size_t size = courier_settings_size(model); // of the settings
 
     check(!courier_new(nullptr, 0, nullptr, 0, nullptr, COURIER_BOARD_INTERNAL), "no ROM is refused");
-    const std::vector<uint8_t> blank(COURIER_ROM_SIZE, 0xff);
+    const std::vector<uint8_t> blank(rom.size(), 0xff);
     check(!courier_new(blank.data(), blank.size(), nullptr, 0, nullptr, COURIER_BOARD_INTERNAL), "a blank ROM is refused");
-    std::vector<uint8_t> dsp(COURIER_DSP_ROM_SIZE, 0);
+    std::vector<uint8_t> dsp(v92 ? COURIER_V92_DSP_ROM_SIZE : COURIER_DSP_ROM_SIZE, 0);
     check(!courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, COURIER_BOARD_INTERNAL), "a blank DSP ROM is refused");
 
     // One that branches to an opcode that does not exist, in a delay slot and
@@ -55,7 +64,8 @@ int main(int argc, char **argv) {
         courier_stats_t s;
         courier_stats(broken, &s);
         const uint64_t before = s.dsp_faults;
-        check(before > 0 && has(say(broken, "AT"), "OK"), "a DSP that fails leaves the modem running");
+        // The V.92 firmware goes no further than its test of the DSP.
+        check(before > 0 && (v92 || has(say(broken, "AT"), "OK")), "a DSP that fails leaves the modem running");
         courier_reset(broken);
         listen(broken, 6000);
         courier_stats(broken, &s);
@@ -69,7 +79,7 @@ int main(int argc, char **argv) {
         std::fill(astray.begin() + 0x10000, astray.begin() + 0x20000, 0x26);
         const uint8_t jump[] = {0xea, 0x00, 0x00, 0x00, 0x90}; // to 9000:0000
         std::copy(std::begin(jump), std::end(jump), astray.end() - 12);
-        courier_t *lost = courier_new(astray.data(), astray.size(), nullptr, 0, nullptr, COURIER_BOARD_INTERNAL);
+        courier_t *lost = courier_new(astray.data(), astray.size(), given, good.size(), nullptr, COURIER_BOARD_INTERNAL);
         if (lost) courier_run(lost, 100000);
         courier_stats_t s{};
         if (lost) courier_stats(lost, &s);
@@ -77,7 +87,7 @@ int main(int argc, char **argv) {
         courier_free(lost);
     }
 
-    courier_t *m = courier_new(rom.data(), rom.size(), nullptr, 0, nullptr, COURIER_BOARD_INTERNAL);
+    courier_t *m = courier_new(rom.data(), rom.size(), given, good.size(), nullptr, COURIER_BOARD_INTERNAL);
     if (!m) { std::fprintf(stderr, "not a Courier ROM\n"); return 2; }
 
     courier_set_line(m, 115200, 8, 'N', 1);
@@ -110,14 +120,14 @@ int main(int argc, char **argv) {
     check(say(m, "ATE1").find("ATE1") != 0 && say(m, "AT").find("AT\r") == 0, "and are again after ATE1");
 
     say(m, "ATS7=45S11=77&W");
-    const std::vector<uint8_t> saved(courier_settings(m), courier_settings(m) + COURIER_SETTINGS_SIZE);
+    const std::vector<uint8_t> saved(courier_settings(m), courier_settings(m) + size);
     courier_reset(m);
     listen(m, 6000);
     got = say(m, "ATS7?S11?");
     check(has(got, "045") && has(got, "077"), "&W survives a hardware reset", got);
     courier_free(m);
 
-    m = courier_new(rom.data(), rom.size(), nullptr, 0, saved.data(), COURIER_BOARD_INTERNAL);
+    m = courier_new(rom.data(), rom.size(), given, good.size(), saved.data(), COURIER_BOARD_INTERNAL);
     courier_set_line(m, 57600, 8, 'N', 1);
     courier_set_signals(m, COURIER_DTR | COURIER_RTS);
     listen(m, 6000);
@@ -135,25 +145,26 @@ int main(int argc, char **argv) {
         {"S21", 11, "S21=011"}, {"S29", 22, "S29=022"}, {"S31", 9, "S31=009"}, {"S44", 16, "S44=016"}, {"S51", 1, "S51=001"},
         {"S53", 2, "S53=002"}, {"S61", 3, "S61=003"}, {"S69", 1, "S69=001"}};
     const char number[] = "T9,W(03)555-1234;*#@!/PR";
-    uint8_t image[COURIER_SETTINGS_SIZE];
-    courier_settings_factory(image);
-    check(courier_settings_valid(image), "the factory settings are valid");
+    std::vector<uint8_t> settings(size);
+    uint8_t *image = settings.data();
+    courier_settings_factory(image, size);
+    check(courier_settings_valid(image, size), "the factory settings are valid");
     for (const auto &x : SETTINGS) {
-        courier_settings_set(image, x.name, x.value);
+        courier_settings_set(image, size, x.name, x.value);
         std::string command = std::string("AT") + x.name;
         say(m, command + (x.name[0] == 'S' ? "=" : "") + std::to_string(x.value) + "&W");
-        check(courier_settings_get(courier_settings(m), x.name) == x.value, command + " is where we look for it");
+        check(courier_settings_get(courier_settings(m), size, x.name) == x.value, command + " is where we look for it");
     }
-    check(courier_settings_set(image, "S1", 1) < 0 && courier_settings_set(image, "X", 8) < 0, "what cannot be stored is refused");
+    check(courier_settings_set(image, size, "S1", 1) < 0 && courier_settings_set(image, size, "X", 8) < 0, "what cannot be stored is refused");
     say(m, std::string("AT&Z5=") + number);
     char stored[COURIER_PHONE_LENGTH + 1];
-    courier_settings_get_phone(courier_settings(m), 5, stored);
+    courier_settings_get_phone(courier_settings(m), size, 5, stored);
     check(!std::strcmp(stored, number), "a telephone number the firmware stored", stored);
-    check(!courier_settings_set_phone(image, 0, number) && !courier_settings_set_phone(image, 5, "123456789012345678901234567890123456"), "storing two");
-    check(courier_settings_set_phone(image, 1, "12x") < 0, "a letter that is not dialled is refused");
+    check(!courier_settings_set_phone(image, size, 0, number) && !courier_settings_set_phone(image, size, 5, "123456789012345678901234567890123456"), "storing two");
+    check(courier_settings_set_phone(image, size, 1, "12x") < 0, "a letter that is not dialled is refused");
     courier_free(m);
-    m = courier_new(rom.data(), rom.size(), nullptr, 0, image, COURIER_BOARD_INTERNAL);
-    courier_set_switches(m, COURIER_SWITCH_RESULT_CODES | COURIER_SWITCH_NO_ECHO | COURIER_SWITCH_DTR_OVERRIDE);
+    m = courier_new(rom.data(), rom.size(), given, good.size(), image, COURIER_BOARD_INTERNAL);
+    courier_set_switches(m, COURIER_SWITCHES_DEFAULT | COURIER_SWITCH_NO_ECHO | COURIER_SWITCH_DTR_OVERRIDE);
     courier_reset(m);
     courier_set_line(m, 57600, 8, 'N', 1);
     courier_set_signals(m, COURIER_DTR | COURIER_RTS);
@@ -168,6 +179,47 @@ int main(int argc, char **argv) {
     courier_stats(m, &stats);
     check(stats.faults == 0, "no processor faults");
     courier_free(m);
+    // Each option switch on both boards, turned over from the default.
+    struct Switch { unsigned mask; const char *ask, *normal, *turned; };
+    static const Switch TURNED[] = {
+        {COURIER_SWITCH_DTR_OVERRIDE, "ATI4", "&D2", "&D0"}, {COURIER_SWITCH_NUMERIC, "ATI4", "V1", "V0"},
+        {COURIER_SWITCH_RESULT_CODES, "ATI4", "Q0", "Q1"}, {COURIER_SWITCH_NO_ECHO, "ATI4", "E1", "E0"},
+        {COURIER_SWITCH_NO_AUTO_ANSWER, "ATI4", "S00=001", "S00=000"}, {COURIER_SWITCH_CARRIER_OVERRIDE, "ATI4", "&C1", "&C0"},
+        {COURIER_SWITCH_QUIET_ANSWER, "ATI4", "Q0", "Q2"}, {COURIER_SWITCH_ESCAPE, "ATS14?", "", "000"},
+        {COURIER_SWITCH_FACTORY, "ATI4", "X7", "X1"}, {COURIER_SWITCH_COMMANDS, "ATI4", "V1", ""}};
+    for (int board : {COURIER_BOARD_INTERNAL, COURIER_BOARD_EXTERNAL}) {
+        const std::string where = board == COURIER_BOARD_INTERNAL ? " (internal)" : " (external)";
+        const auto start = [&](unsigned switches, unsigned signals) {
+            courier_t *n = courier_new(rom.data(), rom.size(), given, good.size(), nullptr, board);
+            courier_set_switches(n, switches);
+            courier_set_line(n, 9600, 8, 'N', 1);
+            courier_set_signals(n, signals);
+            listen(n, 6000);
+            return n;
+        };
+        m = start(COURIER_SWITCHES_DEFAULT, COURIER_DTR | COURIER_RTS);
+        const std::string normal = say(m, "ATI4");
+        check(!(courier_status(m) & COURIER_DCD), "no carrier" + where);
+        courier_set_signals(m, COURIER_RTS);
+        listen(m, 1000);
+        check(!has(say(m, "ATI4"), "V1"), "without DTR it takes no commands" + where);
+        courier_free(m);
+        for (const Switch &x : TURNED) {
+            if (v92 && x.mask == COURIER_SWITCH_QUIET_ANSWER) continue; // its pin has not been found
+            m = start(COURIER_SWITCHES_DEFAULT ^ x.mask, COURIER_DTR | COURIER_RTS);
+            got = say(m, x.ask);
+            char what[64];
+            std::snprintf(what, sizeof what, "switch %03x", x.mask);
+            check(has(normal, x.normal) && (*x.turned ? has(got, x.turned) : !has(got, x.normal)), what + where, got);
+            if (x.mask == COURIER_SWITCH_CARRIER_OVERRIDE) check(courier_status(m) & COURIER_DCD, "and carrier detect is on" + where);
+            if (x.mask == COURIER_SWITCH_DTR_OVERRIDE) {
+                courier_set_signals(m, COURIER_RTS);
+                listen(m, 1000);
+                check(has(say(m, "ATI4"), "V1"), "and it takes commands without DTR" + where);
+            }
+            courier_free(m);
+        }
+    }
     std::printf("%d failed\n", failures);
     return failures != 0;
 }

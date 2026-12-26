@@ -1,0 +1,16 @@
+B>AT%A1=BETA,Y,N,N,
+=1
+B>ATS53=3S0=1S41=2
+B<OK
+A>ATDT5550102
+A<Password
+=1
+A>NOPE
+A<Invalid
+=2
+A>NOPE2
+A<Invalid
+=2
+A>NOPE3
+A<NO CARRIER
+Bonhook

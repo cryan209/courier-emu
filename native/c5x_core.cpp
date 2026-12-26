@@ -298,6 +298,7 @@ static constexpr uint64_t ASIC_CODEC_BASE_DIVISOR = 14;
 
 void C5xCore::set_hybrid_return(uint32_t return_scale, uint32_t delay)
 {
+    if (delay != m_hybrid_delay) m_hybrid_line.clear();
     m_hybrid_return = return_scale;
     m_hybrid_delay = delay;
     if (!return_scale) m_hybrid_line.clear();

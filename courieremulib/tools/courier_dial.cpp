@@ -30,7 +30,7 @@ int main(int argc, char **argv) {
     if (argc < 7) { std::fprintf(stderr, "usage: courier_dial ROM DSP_ROM SETTINGS|- COMMAND SECONDS OUTPUT [busy|ring|incoming]\n"); return 2; }
     const auto rom = load(argv[1]), dsp = load(argv[2]), settings = load(argv[3]);
     courier_t *m = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(),
-                               settings.size() == COURIER_SETTINGS_SIZE ? settings.data() : nullptr, COURIER_BOARD_INTERNAL);
+                               settings.size() == courier_settings_size(courier_rom_model(rom.data(), rom.size())) ? settings.data() : nullptr, COURIER_BOARD_INTERNAL);
     if (!m) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
     const std::string mode = argc > 7 ? argv[7] : "busy";
     Exchange exchange;

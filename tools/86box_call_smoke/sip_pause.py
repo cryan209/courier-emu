@@ -10,6 +10,7 @@ With --slow the machine is instead stopped for half of the time, in short turns.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import pathlib
@@ -27,6 +28,11 @@ from services import HERE, Modem, dial
 def udp_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as spare:
         spare.bind(("127.0.0.1", 0))
+        return spare.getsockname()[1]
+
+
+def tcp_port() -> int:
+    with socket.create_server(("127.0.0.1", 0)) as spare:
         return spare.getsockname()[1]
 
 
@@ -48,9 +54,15 @@ class Adapter:
             for work in (self.signals, self.listen, self.play):
                 threading.Thread(target=work, args=(side,), daemon=True).start()
 
+    @staticmethod
+    def receive(each: socket.socket) -> bytes:
+        while True:
+            with contextlib.suppress(ConnectionResetError):  # Windows, of something sent to a closed port
+                return each.recv(65536)
+
     def signals(self, side: int) -> None:
         while True:
-            data = self.sip[side].recv(65536)
+            data = self.receive(self.sip[side])
             head, _, body = data.partition(b"\r\n\r\n")
             if found := re.search(rb"m=audio (\d+)", body):
                 self.media[side] = int(found[1])
@@ -60,7 +72,7 @@ class Adapter:
 
     def listen(self, side: int) -> None:
         while True:
-            data = self.rtp[side].recv(2048)
+            data = self.receive(self.rtp[side])
             self.queue[side].append(data[12:])
 
     def play(self, side: int) -> None:
@@ -86,7 +98,8 @@ class Machine:
     def __init__(self, args: argparse.Namespace, work: pathlib.Path, image: pathlib.Path, own: int, other: int) -> None:
         work.mkdir()
         self.modem = Modem()
-        self.control = work / "control"
+        self.work = work
+        self.port = tcp_port()  # for commands, on Windows
         self.client = None
         (work / "86box.cfg").write_text(f"""[General]
 vid_renderer = qt_software
@@ -100,10 +113,8 @@ serial_board = isa_serial_16550
 serial1_enabled = 1
 serial1_device = courier
 serial2_enabled = 1
-serial2_device = serial_passthrough
-[Serial Passthrough (COM) #2]
-path = {self.modem.path}
-[USRobotics Courier V.Everything #1]
+serial2_device = {self.modem.device}
+{self.modem.config}[USRobotics Courier V.Everything #1]
 line = 3
 sip_server = 127.0.0.1:{other}
 sip_port = {own}
@@ -116,15 +127,21 @@ fdd_01_writeprot = 1
             self.box = subprocess.Popen(
                 [str(args.box.resolve()), "-N", "-W", "-P", str(work), "-O", str(work / "global.cfg"),
                  "-R", str(args.roms.resolve()), "-L", str(work / "86box.log"),
-                 "--automation", f"unix:{self.control}", "-C", str(work / "86box.cfg")],
+                 "--automation", f"unix:{work / 'control'}" if os.name == "posix" else f"tcp:{self.port}", "-C", str(work / "86box.cfg")],
                 cwd=work, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), stdout=out, stderr=subprocess.STDOUT)
+        self.modem.opened(self.box)
 
     def tell(self, command: str) -> dict:
         if not self.client:
-            self.client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            if os.name == "posix":
+                self.client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.client.connect(str(self.work / "control"))
+            else:
+                self.client = socket.create_connection(("127.0.0.1", self.port))
             self.client.settimeout(20)
-            self.client.connect(str(self.control))
             self.answers = self.client.makefile()
+            if os.name != "posix":
+                self.tell("auth " + (self.work / "automation.token").read_text().strip())
         self.client.sendall(command.encode() + b"\n")
         answer = json.loads(self.answers.readline())
         assert answer["ok"], answer
@@ -143,7 +160,7 @@ def main() -> None:
     parser.add_argument("--no-rts", action="store_true", help="have this end's modem ignore RTS")
     parser.add_argument("--running", action="store_true", help="do not pause it after all")
     args = parser.parse_args()
-    work = pathlib.Path(tempfile.mkdtemp(prefix="courier-pause.", dir="/tmp"))
+    work = pathlib.Path(tempfile.mkdtemp(prefix="courier-pause.", dir="/tmp" if os.name == "posix" else None))
     print("evidence:", work, flush=True)
     parts = []
     for source in (HERE.parent / "86box_isa_smoke" / "boot.S", HERE / "bridge.S"):

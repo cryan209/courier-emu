@@ -17,11 +17,15 @@ typedef struct courier_modem courier_t;
 
 #define COURIER_ROM_SIZE      0x80000u
 #define COURIER_DSP_ROM_SIZE  0x4000u
+#define COURIER_V92_ROM_SIZE     0x100000u /* the whole flash */
+#define COURIER_V92_DSP_ROM_SIZE 0x2000u
 #define COURIER_SETTINGS_SIZE 512u
+#define COURIER_V92_SETTINGS_SIZE 0x4000u /* a part of that flash */
 
-/* The four-bit board strap. */
+/* The four-bit board strap. The firmware calls 7 and 11 external too, but
+ * USRobotics' updates are only for 2, 9, 12 and 13. */
 #define COURIER_BOARD_INTERNAL 2
-#define COURIER_BOARD_EXTERNAL 7
+#define COURIER_BOARD_EXTERNAL 13
 
 /* Signals from the computer. */
 #define COURIER_DTR 0x01
@@ -37,10 +41,11 @@ typedef struct courier_modem courier_t;
 #define COURIER_LAMP_SYN 0x20
 #define COURIER_LAMP_ARQ 0x40
 
-/* `rom` is the whole 512 KiB flash; `settings` the 512-byte EEPROM, or NULL
- * for a new modem's. `dsp_rom` is the 16 KiB ROM inside the signal processor,
+/* `rom` is the whole flash and `settings` the settings EEPROM, or NULL for a new
+ * modem's. In a V.92 modem they are a part of the flash; there, NULL keeps the
+ * ones in `rom` if it has any. `dsp_rom` is the ROM inside the signal processor,
  * low byte first; without it, NULL, the modem answers commands but cannot use
- * the line. All are copied. NULL if the ROM is not a Courier's,
+ * the line, and a V.92 modem does not start, so it is refused. All are copied. NULL if the ROM is not a Courier's,
  * or the other is not one of these, as when its bytes are the wrong way round. */
 courier_t *courier_new(const uint8_t *rom, size_t rom_size,
                        const uint8_t *dsp_rom, size_t dsp_rom_size,
@@ -50,6 +55,8 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
 /* A faster 80186. Its codec is a TLC320AC03, which is run as the 20 MHz model's
  * AC01: V.90 connects some 4000 to 6000 bit/s lower than on that model. */
 #define COURIER_MODEL_25MHZ 1
+/* The 3453 boards, with V.92. */
+#define COURIER_MODEL_V92   2
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 void       courier_free(courier_t *modem);
 void       courier_reset(courier_t *modem);
@@ -61,9 +68,12 @@ void       courier_reset(courier_t *modem);
 #define COURIER_SWITCH_NO_AUTO_ANSWER 0x04 /* ATS0=0, whatever is stored */
 #define COURIER_SWITCH_NO_ECHO        0x08 /* ATE0 */
 #define COURIER_SWITCH_QUIET_ANSWER   0x10 /* ATQ2 */
+#define COURIER_SWITCH_ESCAPE         0x20 /* ATS14=0: +++ does not hang up */
+#define COURIER_SWITCH_COMMANDS       0x40 /* obeys AT commands; takes none when open */
 #define COURIER_SWITCH_DTR_OVERRIDE   0x100 /* AT&D0 */
 #define COURIER_SWITCH_FACTORY        0x80 /* start from AT&F0, not what is stored */
-#define COURIER_SWITCHES_DEFAULT      COURIER_SWITCH_RESULT_CODES
+#define COURIER_SWITCH_CARRIER_OVERRIDE 0x200 /* AT&C0 */
+#define COURIER_SWITCHES_DEFAULT      (COURIER_SWITCH_RESULT_CODES | COURIER_SWITCH_COMMANDS)
 void courier_set_switches(courier_t *modem, unsigned switches);
 
 /* Let this much of the modem's time pass. */
@@ -96,24 +106,34 @@ void   courier_set_ring(courier_t *modem, int ringing);
 
 unsigned courier_lamps(const courier_t *modem);
 
-/* The settings EEPROM as it is now; the host decides when to save it. */
+/* The settings as they are now, of the size below; the host decides when to save
+ * them. */
 const uint8_t *courier_settings(const courier_t *modem);
 
-/* Reading and changing a settings image without running the modem. `name` is an
+size_t courier_settings_size(int model);
+
+/* The flash as it is now, of the size given to courier_new(). The modem rewrites
+ * it when it is sent new firmware. `changes`, if not NULL, gets a number that
+ * goes up when it does, but not for the settings. Save it only when that has
+ * been still for a few seconds: until then the firmware is not all there. */
+const uint8_t *courier_rom(const courier_t *modem, uint64_t *changes);
+
+/* Reading and changing a settings image without running the modem. `size` says
+ * which model it is for, and nothing is done if it is of none. `name` is an
  * AT command that AT&W saves: B F L M X &A &B &G &H &I &K &L &M &N &P &R &S &T
  * &U &Y (&T is 4 or 5), an S register as S0, or P for pulse dialling, 0 or 1.
  * They return -1 for a name that is not stored or a value that does not fit.
  * E, Q, V and &D are not stored: the option switches set them. */
-void courier_settings_factory(uint8_t *settings);
-int  courier_settings_valid(const uint8_t *settings);
-int  courier_settings_get(const uint8_t *settings, const char *name);
-int  courier_settings_set(uint8_t *settings, const char *name, int value);
+void courier_settings_factory(uint8_t *settings, size_t size);
+int  courier_settings_valid(const uint8_t *settings, size_t size);
+int  courier_settings_get(const uint8_t *settings, size_t size, const char *name);
+int  courier_settings_set(uint8_t *settings, size_t size, const char *name, int value);
 /* The stored telephone numbers, AT&Z0 to AT&Z5: digits and * # , ; ! @ - ( ) /
  * P R T W. Setting fails, with -1, on anything else or if it is too long. */
 #define COURIER_PHONES       6
 #define COURIER_PHONE_LENGTH 36
-void courier_settings_get_phone(const uint8_t *settings, int slot, char number[COURIER_PHONE_LENGTH + 1]);
-int  courier_settings_set_phone(uint8_t *settings, int slot, const char *number);
+void courier_settings_get_phone(const uint8_t *settings, size_t size, int slot, char number[COURIER_PHONE_LENGTH + 1]);
+int  courier_settings_set_phone(uint8_t *settings, size_t size, int slot, const char *number);
 
 /* For tests and debugging. */
 typedef struct {

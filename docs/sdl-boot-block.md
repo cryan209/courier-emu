@@ -219,12 +219,10 @@ checksums and coverage, by replaying a generated stream through a model of
 `fc00:0b65`; the erase set and the protected blocks; the knock constant against
 the boot block.
 
-Not verified: everything on the wire. The autobaud, the knock exchange, the
-three-rate identify handshake and the erase and result timings are transcribed
-from the disassembly and have never been run against hardware or an emulated
-loader. Running the boot block under the `recovery.py` style harness and driving
-`Session` against it is the next step, and would close that gap without touching
-the modem.
+Verified in emulation, 27 December 2026: USRobotics' own `SDL0430.EXE` and `SDL.EXE` complete the
+knock, the handshake, the erase and the download against this loader in 86Box, and so does `AT~X!`
+([86box-serial.md](86box-serial.md)). `courier_emu/sdl_download.py` itself has not been run against
+it, and nothing here has been run on hardware.
 
 Tests:
 

@@ -19,7 +19,7 @@ static std::vector<uint8_t> load(const char *path) {
 int main(int argc, char **argv) {
     if (argc < 6) { std::fprintf(stderr, "usage: courier_at ROM DSP_ROM|- SETTINGS|- BAUD COMMAND...\n"); return 2; }
     const auto rom = load(argv[1]), dsp = load(argv[2]), settings = load(argv[3]);
-    courier_t *m = courier_new(rom.data(), rom.size(), dsp.empty() ? nullptr : dsp.data(), dsp.size(), settings.size() == COURIER_SETTINGS_SIZE ? settings.data() : nullptr,
+    courier_t *m = courier_new(rom.data(), rom.size(), dsp.empty() ? nullptr : dsp.data(), dsp.size(), settings.size() == courier_settings_size(courier_rom_model(rom.data(), rom.size())) ? settings.data() : nullptr,
                                COURIER_BOARD_INTERNAL);
     if (!m) { std::fprintf(stderr, "not a Courier ROM\n"); return 2; }
     const auto began = std::chrono::steady_clock::now();

@@ -1,6 +1,6 @@
 // Two Couriers and a telephone network: one dials, the other answers, and once
 // they connect each sends the other a block of data.
-//   courier_pair ROM[,ANSWERER_ROM] DSP_ROM SETTINGS|- SECONDS BYTES RECORDING|- [CALLER_INIT [ANSWERER_INIT [LOSS_DB]]]
+//   courier_pair ROM[,ANSWERER_ROM] DSP_ROM[,ANSWERER_DSP_ROM] SETTINGS|- SECONDS BYTES RECORDING|- [CALLER_INIT [ANSWERER_INIT [LOSS_DB]]]
 // The recording is what the caller's speaker plays.
 #include <chrono>
 #include <cmath>
@@ -52,17 +52,20 @@ struct End {
 
 int main(int argc, char **argv) {
     if (argc < 7) { std::fprintf(stderr, "usage: courier_pair ROM[,ANSWERER_ROM] DSP_ROM SETTINGS|- SECONDS BYTES RECORDING|- [CALLER_INIT [ANSWERER_INIT [LOSS_DB]]]\n"); return 2; }
-    const std::string roms = argv[1];
-    const size_t comma = roms.find(',');
-    const auto first = load(roms.substr(0, comma).c_str()), second = comma == std::string::npos ? first : load(roms.substr(comma + 1).c_str());
-    const auto dsp = load(argv[2]), settings = load(argv[3]);
+    const auto one_or_two = [](const std::string &names) {
+        const size_t comma = names.find(',');
+        const auto first = load(names.substr(0, comma).c_str());
+        return std::pair(first, comma == std::string::npos ? first : load(names.substr(comma + 1).c_str()));
+    };
+    const auto roms = one_or_two(argv[1]), dsps = one_or_two(argv[2]);
+    const auto settings = load(argv[3]);
     End a, b;
     a.name = "caller  ";
     b.name = "answerer";
     for (End *e : {&a, &b}) {
-        const auto &rom = e == &a ? first : second;
+        const auto &rom = e == &a ? roms.first : roms.second, &dsp = e == &a ? dsps.first : dsps.second;
         e->modem = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(),
-                               settings.size() == COURIER_SETTINGS_SIZE ? settings.data() : nullptr, COURIER_BOARD_INTERNAL);
+                               settings.size() == courier_settings_size(courier_rom_model(rom.data(), rom.size())) ? settings.data() : nullptr, COURIER_BOARD_INTERNAL);
         if (!e->modem) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
         courier_set_line(e->modem, 115200, 8, 'N', 1);
         courier_set_signals(e->modem, COURIER_DTR | COURIER_RTS);

@@ -1,0 +1,28 @@
+# A: no echo, carrier override, +++ returns to commands. B: does not answer by itself.
+Aswitches 269
+Bswitches 045
+A>ATY15
+A<#4   ON
+A<#6   ON
+A<#9   ON
+A<OK
+B>ATY15
+B<#5   ON
+B<OK
+A>ATDT5550102
+=12
+B>ATA
+A<CONNECT
+B<CONNECT
+=3
+A>HELLO
+B<HELLO
+=3
+A.+++
+A<OK
+=1
+A>ATO
+A<CONNECT
+=2
+A>THERE
+B<THERE

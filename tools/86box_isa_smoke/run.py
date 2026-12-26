@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 """Drive the internal Courier from a guest in 86Box 7.0, across a hard reset.
 
-Without --firmware 86Box runs the modem itself, and needs its ROMs.
-
 The guest isolates the ISA PnP card, runs AT commands on it at COM3, moves it
-to COM4 and runs more. With CourierEmu 86Box is started before the modem, and is hard reset
-once the first pass is done, so the run also covers a modem that is late and a
-computer that is reset under it. 86Box needs to be built with AUTOMATION=ON.
+to COM4 and runs more. Then 86Box is hard reset, and it does so again. 86Box
+needs the modem's ROMs, and to be built with AUTOMATION=ON.
 """
 from __future__ import annotations
 
@@ -20,7 +17,6 @@ import tempfile
 import time
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
 BESIDE = """serial_board = isa_serial_16550
 serial1_enabled = 1
 serial1_device = courier
@@ -53,12 +49,21 @@ def assemble(args: argparse.Namespace, work: pathlib.Path) -> pathlib.Path:
     return image
 
 
-def automation(path: pathlib.Path, command: str) -> dict:
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+def automation(work: pathlib.Path, port: int, command: str) -> dict:
+    if os.name == "posix":
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        client.connect(str(work / "control"))
+        lines = [command]
+    else:
+        client = socket.create_connection(("127.0.0.1", port))
+        lines = ["auth " + (work / "automation.token").read_text().strip(), command]
+    with client:
         client.settimeout(20)
-        client.connect(str(path))
-        client.sendall(command.encode() + b"\n")
-        return json.loads(client.makefile().readline())
+        answers = client.makefile()
+        for line in lines:
+            client.sendall(line.encode() + b"\n")
+            answer = json.loads(answers.readline())
+        return answer
 
 
 def wait_for(what: str, ready, processes, seconds: float) -> None:
@@ -76,7 +81,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--box", required=True, type=pathlib.Path)
     parser.add_argument("--roms", required=True, type=pathlib.Path)
-    parser.add_argument("--firmware", type=pathlib.Path)
     parser.add_argument("--clang", default="clang")
     parser.add_argument("--objcopy", default="llvm-objcopy")
     parser.add_argument("--timeout", type=float, default=60, help="seconds for each pass")
@@ -85,7 +89,7 @@ def main() -> None:
     parser.add_argument("--hold", type=float, default=0, help="seconds to stay up afterwards")
     args = parser.parse_args()
 
-    work = pathlib.Path(tempfile.mkdtemp(prefix="courier-isa.", dir="/tmp"))
+    work = pathlib.Path(tempfile.mkdtemp(prefix="courier-isa.", dir="/tmp" if os.name == "posix" else None))
     print("evidence:", work, flush=True)
     image = assemble(args, work)
     with socket.socket() as probe:
@@ -112,10 +116,7 @@ flush = 1
 [Other peripherals]
 courier_isa_enabled = 1
 [USRobotics Courier V.Everything Internal]
-model = 0009
 pnp_id = 0009
-link = {int(args.firmware is not None)}
-port = {port}
 [Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
 fdd_01_fn = {image}
@@ -135,17 +136,10 @@ fdd_02_type = none
             processes["86Box"] = subprocess.Popen(
                 [str(args.box.resolve()), "-N", "-W", "-P", str(work), "-O", str(work / "global.cfg"),
                  "-R", str(args.roms.resolve()), "-L", str(work / "86box.log"),
-                 "--automation", f"unix:{work / 'control'}", "-C", str(work / "86box.cfg")],
+                 "--automation", f"unix:{work / 'control'}" if os.name == "posix" else f"tcp:{port}", "-C", str(work / "86box.cfg")],
                 cwd=work, env=environment, stdout=out, stderr=subprocess.STDOUT)
         # The guest has found the card and is talking to nobody yet.
         wait_for("the guest to activate the card", lambda: b"A" in logged(), processes, args.timeout)
-        if args.firmware:
-            with (work / "courier.json").open("wb") as out, (work / "courier.stderr").open("wb") as err:
-                processes["modem"] = subprocess.Popen(
-                    [str(ROOT / "courier"), "run", str(args.firmware.resolve()), "--serial-socket",
-                     f"127.0.0.1:{port}", "--dte-framing", "8N1", "--summary", "--nvram-fixture", "idsdl403",
-                     "--board-id", "2", "--dip-preset", "default", "--tick-ms", "5"],
-                    cwd=work, env=dict(os.environ, COURIER_EMU_SYNC="0"), stdout=out, stderr=err)
 
         def finished(start: int) -> bool:
             record = logged()[start:]
@@ -155,7 +149,7 @@ fdd_02_type = none
         for attempt in ("first start", "after a hard reset"):
             if attempt != "first start":
                 start = len(logged())
-                assert automation(work / "control", "reset hard")["ok"]
+                assert automation(work, port, "reset hard")["ok"]
             wait_for(attempt, lambda: finished(start), processes, args.timeout)
             record = logged()[start:]
             print(f"guest, {attempt}:", record.hex(" "), flush=True)
@@ -163,19 +157,9 @@ fdd_02_type = none
         time.sleep(args.hold)
     finally:
         for process in reversed(processes.values()):
-            process.terminate()
-            try:
-                process.wait(15)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+            process.kill()  # it does not act on SIGTERM
+            process.wait()
     assert isolation_checksum(PASS[2:10]) == PASS[10]
-    if args.firmware:
-        report = json.loads((work / "courier.json").read_text())
-        console = report["console"]
-        print({key: console[key] for key in ("connections", "received", "sent", "dropped", "lamps", "baud")})
-        assert report["error"] is None and console["dropped"] == 0
-        assert console["connections"] == 2
     print("PASS")
 
 

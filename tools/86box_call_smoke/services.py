@@ -8,10 +8,10 @@ IP is tested with a ping and, through 86Box's NAT, UDP and TCP to servers here.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import os
 import pathlib
-import pty
 import select
 import socket
 import struct
@@ -19,7 +19,13 @@ import subprocess
 import tempfile
 import threading
 import time
-import tty
+
+if os.name == "posix":
+    import pty
+    import tty
+else:
+    import _winapi
+    import msvcrt
 
 HERE = pathlib.Path(__file__).resolve().parent
 GATEWAY, HOST = bytes((10, 0, 2, 2)), bytes((10, 0, 2, 15))
@@ -36,10 +42,15 @@ CASES = {  # connection type, or Telnet; and who the caller says it is
 
 
 class Modem:
+    """The other end of the guest's COM2."""
+
+    device = "serial_passthrough"
+
     def __init__(self) -> None:
         self.master, self.slave = pty.openpty()
         tty.setraw(self.slave)
         self.path = os.ttyname(self.slave)
+        self.config = f"[Serial Passthrough (COM) #2]\npath = {self.path}\n"
         self.buffer = b""
 
     def write(self, data: bytes) -> None:
@@ -53,6 +64,9 @@ class Modem:
             return True
         return False
 
+    def opened(self, box: subprocess.Popen) -> None:
+        """Once 86Box is there."""
+
     def until(self, *wanted: bytes, wait: float = 20) -> bytes:
         end = time.monotonic() + wait
         while not any(w in self.buffer for w in wanted):
@@ -65,6 +79,37 @@ class Modem:
 
     def carrier_lost(self, wait: float = 30) -> None:
         self.until(b"NO CARRIER", wait=wait)
+
+
+if os.name != "posix":
+    class Modem(Modem):  # noqa: F811, the same over a named pipe
+        device = "pipe"
+
+        def __init__(self) -> None:
+            self.path = rf"\\.\pipe\courier-{os.getpid()}-{id(self)}"
+            self.config = f"[Named Pipe (COM) #2]\npath = {self.path}\nmode = 1\n"
+            self.buffer = b""
+
+        def opened(self, box: subprocess.Popen) -> None:
+            for _ in range(300):
+                try:
+                    self.master = os.open(self.path, os.O_RDWR | os.O_BINARY)
+                    return
+                except OSError:
+                    assert box.poll() is None, "86Box ended"
+                    time.sleep(0.1)
+            raise AssertionError("86Box made no pipe")
+
+        def fill(self, wait: float) -> bool:
+            """A read that waits would keep the writes waiting as well."""
+            end = time.monotonic() + wait
+            while True:
+                if _winapi.PeekNamedPipe(msvcrt.get_osfhandle(self.master), 0)[0]:
+                    self.buffer += os.read(self.master, 4096)
+                    return True
+                if time.monotonic() >= end:
+                    return False
+                time.sleep(0.005)
 
 
 # IP
@@ -466,8 +511,9 @@ def echo_servers() -> int:
     def stream() -> None:
         while True:
             peer = tcp.accept()[0]
-            while data := peer.recv(4096):
-                peer.sendall(data)
+            with contextlib.suppress(ConnectionResetError):  # by 86Box, as it is ended
+                while data := peer.recv(4096):
+                    peer.sendall(data)
             peer.close()
 
     for server in (datagrams, stream):
@@ -520,7 +566,11 @@ class TelnetServer:
                     state = "data"
 
     def start(self) -> None:
-        threading.Thread(target=self.run, daemon=True).start()
+        def run() -> None:
+            with contextlib.suppress(ConnectionResetError):  # by 86Box, as it is ended
+                self.run()
+
+        threading.Thread(target=run, daemon=True).start()
 
 
 def dial(modem: Modem, number: str, options: str = "") -> str:
@@ -597,7 +647,7 @@ def main() -> None:
     parser.add_argument("--direct", action="store_true", help="stop the modems once they have connected")
     parser.add_argument("case", choices=CASES)
     args = parser.parse_args()
-    work = pathlib.Path(tempfile.mkdtemp(prefix=f"courier-{args.case}.", dir="/tmp"))
+    work = pathlib.Path(tempfile.mkdtemp(prefix=f"courier-{args.case}.", dir="/tmp" if os.name == "posix" else None))
     parts = []
     for source in (HERE.parent / "86box_isa_smoke" / "boot.S", HERE / "bridge.S"):
         stem = work / source.stem
@@ -634,10 +684,8 @@ serial_board = isa_serial_16550
 serial1_enabled = 1
 serial1_device = courier
 serial2_enabled = 1
-serial2_device = serial_passthrough
-[Serial Passthrough (COM) #2]
-path = {modem.path}
-[USRobotics Courier V.Everything #1]
+serial2_device = {modem.device}
+{modem.config}[USRobotics Courier V.Everything #1]
 direct = {int(args.direct)}
 line = 2
 modem_standard = 6
@@ -656,6 +704,7 @@ fdd_01_writeprot = 1
             cwd=work, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"), stdout=out, stderr=subprocess.STDOUT)
     started = time.monotonic()
     try:
+        modem.opened(box)
         result = check(args.case, modem, port, server)
         print(f"PASS {args.case} in {time.monotonic() - started:.0f} s: {result}")
     except AssertionError as error:

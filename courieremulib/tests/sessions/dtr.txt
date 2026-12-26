@@ -1,0 +1,19 @@
+# Dropping DTR hangs up, unless switch 1 overrides it.
+Bswitches 141
+B>ATS0=1
+B<OK
+A>ATDT5550102
+A<CONNECT
+B<CONNECT
+=3
+Bdtroff
+=5
+A>HELLO
+B<HELLO
+Adtroff
+B<NO CARRIER
+Aonhook
+Adtron
+=2
+A>AT
+A<OK
