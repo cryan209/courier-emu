@@ -418,8 +418,13 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     refuses `%P` (remote access) and `ATY15`, and it saves `S42` and `S43` as 0. Now `c2 00 1f 07 1e`,
     which leaves the country out.
   - The 3453s have 80 accounts, so `ATI10` stops at each page for a key.
-  - *Not solved: a leased line between two B/Cs (2.2.09)*, or a B/C and a C, fails its first training
-    after V.34's phase 2. Two B/Cs got through on the third try, after about 180 s, and at `&M0` in 17 s.
+  - *Not solved: a leased line with a B/C (2.2.09) at either end.* Two Cs pass `leased` at the first try.
+    Two B/Cs always fail their first training after V.34's phase 2: the answerer, which has to
+    send first in phase 3, stays silent, and the caller starts by itself 0.3 s later. In 60 s a later
+    try got through in 0 of 6 runs with no delay on the wires, and in 3 of 6 with 5 ms and with 30 ms.
+    A B/C and a C did not connect in 60 s in any of 6. The level is not it (half of it, or `S39=10` or
+    `13`, only got a later try through), nor are x2, V.90 and V.92 (`S58=97` still fails the first).
+    Dialled calls between the same two always work.
   - *V.34 calls from a 3453C to v90modem* failed at most line delays, at 9600 to 33600: no error control and
     damaged data. V.34 has a modem send ones for a whole data frame before its data (B1, 10.1.3.1). The
     3453's DSP sends 69, and then its transmit ring, which the 80186 may not have filled yet: whether
@@ -484,8 +489,8 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     countries of 4.03 then dial and connect to an American one without `AT&F1`.
   - *4.03 as New Zealand often says `BUSY` to another 4.03* that answers: the second asks for the caller's
     number with 500 Hz, the Russian way, and the first takes that for busy. With those requests taken
-    out, or 6.5.4, 7.3.14, 7.4.16 or 7.6.7 at either end, it connects. `+S62=0` at the called one
-    stops them. The UK, with the same ringing, is not affected.
+    out, or 6.5.4, 7.3.14, 7.4.16 or 7.6.7 at either end, it connects. With `+S62=0` at the called one
+    it connected in the three cases that said `BUSY` without. The UK, with the same ringing, is not affected.
   - *The level has to go with the country too.* Byte 48 of the table makes the signal louder by that many dB,
     7 for most countries of a 3453 and up to 15 on 4.03, and `S39`, byte 49, takes it back. With the
     American `S39=0` a 3453C set to any country with such a boost did not connect when it answered.
