@@ -486,8 +486,11 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     number with 500 Hz, the Russian way, and the first takes that for busy. With those requests taken
     out, or 6.5.4, 7.3.14, 7.4.16 or 7.6.7 at either end, it connects. `+S62=0` at the called one
     stops them. The UK, with the same ringing, is not affected.
-  - *Open*: a 3453C set to the UK or New Zealand does not connect when it answers. Its signal is
-    some 6 dB stronger than as US/Canada. As the caller it does connect.
+  - *The level has to go with the country too.* Byte 48 of the table makes the signal louder by that many dB,
+    7 for most countries of a 3453 and up to 15 on 4.03, and `S39`, byte 49, takes it back. With the
+    American `S39=0` a 3453C set to any country with such a boost did not connect when it answered.
+    With its own `S39` all 28 answer at 33600, and all 25 of 4.03. The function stores it as well;
+    where the table has 0 it is the factory's, 8 on the older boards, as `S39=0` is too loud there.
   - That found a fault in the library: as the UK the hook relay's latch reads `FFh`, which was taken
     for one not written yet, so the modem never was off hook.
   - In 86Box, `run.py --settings FILE`: 4.03 as Italy and the UK, the 3453C as Italy, and 7.3.14 with

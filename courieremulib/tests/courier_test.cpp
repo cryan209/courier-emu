@@ -218,6 +218,8 @@ int main(int argc, char **argv) {
         listen(m, 1500);
         for (const char *x : {"S6", "S7", "S8", "S11"})
             check(courier_settings_get(image, size, x) == courier_settings_get(courier_settings(m), size, x), std::string("the ") + x + " of this country");
+        const int level = courier_settings_get(courier_settings(m), size, "S39");
+        check(courier_settings_get(image, size, "S39") == level || !level, "its level", std::to_string(level));
         courier_free(m);
     }
     check(courier_settings_set_country(image, size, rom.data(), rom.size(), 0xff) < 0, "and one that it does not have is refused");
