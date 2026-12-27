@@ -204,7 +204,7 @@ int main(int argc, char **argv) {
     check(courier_rom_country(rom.data(), rom.size(), 0, country) == 0 && std::string(country) == "US/Canada", "the first country", country);
     for (int i = 0; !courier_rom_country(rom.data(), rom.size(), i, country); ++i) {
         courier_settings_factory(image, size);
-        courier_settings_set(image, size, "COUNTRY", i);
+        check(courier_settings_set_country(image, size, rom.data(), rom.size(), i) == 0, "a country it has");
         m = courier_new(rom.data(), rom.size(), given, good.size(), image, COURIER_BOARD_EXTERNAL);
         courier_set_line(m, 57600, 8, 'N', 1);
         courier_set_signals(m, COURIER_DTR | COURIER_RTS);
@@ -213,8 +213,14 @@ int main(int argc, char **argv) {
         check(has(got, country), std::string("the firmware as ") + country, got);
         got = say(m, "ATDT1"); // not ATH1, which Germany and some others do not allow
         check(courier_off_hook(m), "and off hook there", got);
+        say(m, "\r");
+        say(m, "AT&F1&W"); // its own opinion of them
+        listen(m, 1500);
+        for (const char *x : {"S6", "S7", "S8", "S11"})
+            check(courier_settings_get(image, size, x) == courier_settings_get(courier_settings(m), size, x), std::string("the ") + x + " of this country");
         courier_free(m);
     }
+    check(courier_settings_set_country(image, size, rom.data(), rom.size(), 0xff) < 0, "and one that it does not have is refused");
     // Each option switch on both boards, turned over from the default.
     struct Switch { unsigned mask; const char *ask, *normal, *turned; };
     static const Switch TURNED[] = {

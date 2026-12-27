@@ -478,6 +478,16 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   - 4.03 names itself *Russia (ex. US/Canada)*. Set as US/Canada and seven others it dials, hears
     `BUSY` and `RINGING` and its bell on a Russian line, which is what 86Box gives it with
     *Caller ID: Russian*.
+  - The country alone leaves the American S registers stored. Germany, 4.03, then says `NO DIAL TONE`: it
+    needs `S6=3`, not 2. `courier_settings_set_country()` therefore also stores `S6`, `S7`, `S8` and `S11`
+    from the table, checked against what `AT&F1&W` stores for each country of six versions. All 25
+    countries of 4.03 then dial and connect to an American one without `AT&F1`.
+  - *4.03 as New Zealand often says `BUSY` to another 4.03* that answers: the second asks for the caller's
+    number with 500 Hz, the Russian way, and the first takes that for busy. With those requests taken
+    out, or 6.5.4, 7.3.14, 7.4.16 or 7.6.7 at either end, it connects. `+S62=0` at the called one
+    stops them. The UK, with the same ringing, is not affected.
+  - *Open*: a 3453C set to the UK or New Zealand does not connect when it answers. Its signal is
+    some 6 dB stronger than as US/Canada. As the caller it does connect.
   - That found a fault in the library: as the UK the hook relay's latch reads `FFh`, which was taken
     for one not written yet, so the modem never was off hook.
   - In 86Box, `run.py --settings FILE`: 4.03 as Italy and the UK, the 3453C as Italy, and 7.3.14 with

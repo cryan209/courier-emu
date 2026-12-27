@@ -141,6 +141,10 @@ void courier_settings_factory(uint8_t *settings, size_t size);
 int  courier_settings_valid(const uint8_t *settings, size_t size);
 int  courier_settings_get(const uint8_t *settings, size_t size, const char *name);
 int  courier_settings_set(uint8_t *settings, size_t size, const char *name, int value);
+/* COUNTRY, with the times for dialling that this firmware has for it, S6, S7, S8
+ * and S11: as Germany it does not find the dial tone in those of US/Canada.
+ * AT&F1 loads what else is different. -1 if it does not have that country. */
+int  courier_settings_set_country(uint8_t *settings, size_t size, const uint8_t *rom, size_t rom_size, int country);
 /* The stored telephone numbers, AT&Z0 to AT&Z5: digits and * # , ; ! @ - ( ) /
  * P R T W. Setting fails, with -1, on anything else or if it is too long. */
 #define COURIER_PHONES       6

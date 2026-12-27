@@ -354,22 +354,33 @@ struct courier_modem {
 
 extern "C" {
 
-// Its table has a name in 16 bytes, filled up with ! and spaces, and what goes with
-// it. In versions before 7.4.16 an entry is 110 bytes.
-int courier_rom_country(const uint8_t *rom, size_t size, int country, char *name) {
+// Its table has a name in 16 bytes, filled up with ! and spaces, and what goes with it. In
+// versions before 7.4.16 an entry is 110 bytes. NULL if there is no such country.
+static const uint8_t *country_entry(const uint8_t *rom, size_t size, int country) {
     static const char first[] = "US/Canada!";
     const int model = courier_rom_model(rom, size);
     const size_t entry = model == COURIER_MODEL_V92 ? 128 : 121;
-    if (model < 0 || country < 0 || country > 0xff) return -1;
+    if (model < 0 || country < 0 || country > 0xff) return nullptr;
     const uint8_t *at = std::search(rom, rom + size, first, first + sizeof first - 1);
-    if (size_t(rom + size - at) < entry * size_t(country + 1)) return -1;
-    if (country && at[entry] != 'J' && at[entry] != 'U') return -1; // Japan or UK is the second
+    if (size_t(rom + size - at) < entry * size_t(country + 1)) return nullptr;
+    if (country && at[entry] != 'J' && at[entry] != 'U') return nullptr; // Japan or UK is the second
     at += entry * size_t(country);
     int length = 0;
     while (length < COURIER_COUNTRY_LENGTH && at[length] >= ' ' && at[length] < 0x7f && at[length] != '!') ++length;
-    if (length < 2 || length == COURIER_COUNTRY_LENGTH || at[length] != '!') return -1;
-    std::memcpy(name, at, size_t(length));
-    name[length] = 0;
+    return length >= 2 && length < COURIER_COUNTRY_LENGTH && at[length] == '!' ? at : nullptr;
+}
+int courier_rom_country(const uint8_t *rom, size_t size, int country, char *name) {
+    const uint8_t *at = country_entry(rom, size, country);
+    if (!at) return -1;
+    while (*at != '!') *name++ = char(*at++);
+    *name = 0;
+    return 0;
+}
+int courier_settings_set_country(uint8_t *settings, size_t size, const uint8_t *rom, size_t rom_size, int country) {
+    static const struct { const char *name; int at; } TIMES[] = {{"S6", 23}, {"S7", 26}, {"S8", 30}, {"S11", 37}};
+    const uint8_t *entry = country_entry(rom, rom_size, country);
+    if (!entry || courier_settings_set(settings, size, "COUNTRY", country) < 0) return -1;
+    for (const auto &x : TIMES) courier_settings_set(settings, size, x.name, entry[x.at]);
     return 0;
 }
 
