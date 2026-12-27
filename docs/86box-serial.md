@@ -363,7 +363,9 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   - *`&T6` and `&T7`* are refused with `ERROR` above 2400 bps, by the firmware. `&T7` counts one
     error, after 4 s or 25 s alike.
   - *`+++` hangs up* unless `S14=0`; only 4.03 starts with that.
-  - *The 3453s never hear themselves* in `&T1` or `&T8`, so those do not work there yet.
+  - *The 3453s did not hear themselves* in `&T1` and `&T8`. Their firmware powers the line side of the
+    Si3034 down for these, and then the chip sends SDI back on SDO, 0.9 dB down (its data sheet, 5.26).
+    That is now modelled.
 - Option switches, 27 December 2026: each input pin was pulled low in turn and the firmware's own
   report, `ATY15`, says which switch it is. On port 12h: 3 is bit `01`, 2 `02`, 5 `04`, 4 `08`,
   7 `10`, 9 `20`, 8 `40`, 10 `80`; 6 is port 14h bit `04` and 1 is P2.6. The external modem has
@@ -408,6 +410,21 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   The handler of the last program ends in `rete`, which without saved registers clears ARP, and
   that has to be before the mask ROM's loader sets it (`0f54`). After it, the loader wrote the
   program through AR0, from address 0 up and over PMST. The B/C did this as well, and got away.
+- All of the library's scripts on both 3453s, 27 December 2026. They run in the test suite there too, 27
+  tests for the C and 26 for the B/C. What was wrong:
+  - *The factory options.* The settings begin with a byte that says which of the next four are given:
+    features, country, and two more. We gave the first only. The 3453C that was read has `c0 08 1f 07 1e`.
+    Without bit 2 of the last (RAM `0a33`), which the C's firmware tests in some hundred places, it
+    refuses `%P` (remote access) and `ATY15`, and it saves `S42` and `S43` as 0. Now `c2 00 1f 07 1e`,
+    which leaves the country out.
+  - The 3453s have 80 accounts, so `ATI10` stops at each page for a key.
+  - *Not solved: a leased line between two B/Cs (2.2.09)*, or a B/C and a C, fails its first training
+    after V.34's phase 2. Two B/Cs got through on the third try, after about 180 s, and at `&M0` in 17 s.
+  - *Not solved: a V.34 call below 33600 from a 3453C to v90modem* has no error control and its data is damaged
+    (`run.py --outside tone --firmware v92_3453c --standard v34`, at any port speed below 38400, or
+    with `--port-speed 38400 --setup '&N14'`). It was so before these changes. V.34 at 33600, V.90 and
+    V.92 pass with `--port-speed 38400`; `--standard x2` connects at V.34. The 403 passes at 9600, and so
+    do two 3453s with each other.
 - USRobotics' own updates, 27 December 2026. The 20 and 25 MHz models now have the Intel 28F400 they
   are built with, and the modem rewrites it. 86Box keeps the result in the machine's `nvr` folder as
   `courier_com1_courier403.bin` and the like, one for each modem and firmware choice, and leaves the

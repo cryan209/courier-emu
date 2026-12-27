@@ -98,10 +98,14 @@ void courier_settings_factory(uint8_t *s, size_t size) {
     if (size != COURIER_V92_SETTINGS_SIZE) return;
     std::memset(s, 0xff, size);
     std::memset(s, 0, SUM);
-    // The features that the maker sold it with: without these it has no V.90. A
-    // clear bit 0 says that byte 2 has them, 1Fh on the board that was read.
-    s[0] = 0xfe;
+    // The features that the maker sold it with, as on the board that was read. A
+    // clear bit in byte 0 says which of the four bytes after it are given; that
+    // board has them all, but the country, byte 1, is left at the firmware's own.
+    // Byte 2 has V.90; bit 2 of byte 4, among other things, remote access and ATY15.
+    s[0] = 0xc2;
     s[2] = 0x1f;
+    s[3] = 0x07;
+    s[4] = 0x1e;
     std::memcpy(s + 0x1d, FACTORY_PROFILE_V92, sizeof FACTORY_PROFILE_V92);
     // What it also saves, of which E44h on are S71 to S73.
     for (const auto &x : FACTORY_REST_V92) s[x.at] = x.value;

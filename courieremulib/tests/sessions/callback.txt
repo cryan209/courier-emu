@@ -9,7 +9,9 @@ A<Password
 =1
 A>ALPHA
 Bonhook
+# It waits a minute, whatever its settings, before it dials.
 Boffhook
+=20
 A<RING
 A<CONNECT
 B<CONNECT

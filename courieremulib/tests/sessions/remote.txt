@@ -7,7 +7,7 @@ B<OK
 A>ATDT5550102
 A<CONNECT
 B<CONNECT
-=4
+=5
 A.~~~~
 A<Password
 =1

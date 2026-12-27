@@ -12,7 +12,9 @@ A<New Phone Number
 =1
 A>5550101
 Bonhook
+# It waits a minute, whatever its settings, before it dials.
 Boffhook
+=20
 A<RING
 A<CONNECT
 B<CONNECT

@@ -45,24 +45,28 @@ if(COURIER_ROM)
         set_tests_properties(answer PROPERTIES PASS_REGULAR_EXPRESSION "RING.*RING.*off hook")
         # These pass only if every byte arrives, both ways.
         add_test(NAME call COMMAND courier_pair ${roms} 60 5000 -)
+        # Remote access, dial security and dialling back.
+        file(GLOB sessions ${CMAKE_CURRENT_SOURCE_DIR}/tests/sessions/*.txt)
+        file(STRINGS ${COURIER_ROM} caller_id REGEX "NAME = ")
+        if(NOT caller_id) # these versions have no Caller ID
+            list(FILTER sessions EXCLUDE REGEX "callerid")
+        endif()
+        file(STRINGS ${COURIER_ROM} russian_id REGEX "CallerID: ")
+        if(NOT russian_id) # only ID_SDL has this
+            list(FILTER sessions EXCLUDE REGEX "russian-id")
+        endif()
+        file(STRINGS ${COURIER_ROM} old_v92 REGEX "2\\.2\\.09")
+        if(rom_size GREATER 524288 AND old_v92) # it needs three tries to train on a leased line
+            list(FILTER sessions EXCLUDE REGEX "leased")
+        endif()
+        foreach(script ${sessions})
+            get_filename_component(name ${script} NAME_WE)
+            add_test(NAME session-${name} COMMAND courier_session ${COURIER_ROM} ${COURIER_DSP_ROM} ${script})
+        endforeach()
         # A 3453 has no fax, and without error control it answers with some bytes of its own.
         if(rom_size EQUAL 524288)
             add_test(NAME update COMMAND courier_update ${COURIER_ROM} - 57600 ${COURIER_ROM})
             add_test(NAME call-plain COMMAND courier_pair ${roms} 60 5000 - AT&M0 AT&M0)
-            # Remote access, dial security and dialling back.
-            file(GLOB sessions ${CMAKE_CURRENT_SOURCE_DIR}/tests/sessions/*.txt)
-            file(STRINGS ${COURIER_ROM} caller_id REGEX "NAME = ")
-            if(NOT caller_id) # these versions have no Caller ID
-                list(FILTER sessions EXCLUDE REGEX "callerid")
-            endif()
-            file(STRINGS ${COURIER_ROM} russian_id REGEX "CallerID: ")
-            if(NOT russian_id) # only ID_SDL has this
-                list(FILTER sessions EXCLUDE REGEX "russian-id")
-            endif()
-            foreach(script ${sessions})
-                get_filename_component(name ${script} NAME_WE)
-                add_test(NAME session-${name} COMMAND courier_session ${COURIER_ROM} ${COURIER_DSP_ROM} ${script})
-            endforeach()
             foreach(speed 48 96 145)
                 add_test(NAME fax-${speed} COMMAND courier_fax ${COURIER_ROM} ${COURIER_DSP_ROM} ${speed} 3000)
             endforeach()

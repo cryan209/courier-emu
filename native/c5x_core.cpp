@@ -663,6 +663,10 @@ void C5xCore::codec_frame(bool secondary)
         m_codec_rx_peak = std::max<uint16_t>(m_codec_rx_peak,
             uint16_t(std::abs(int(int16_t(sample)))));
     }
+    // Si3034 5.26: with the line side powered down (PDL) and not the chip (PDN),
+    // SDI comes back on SDO about 0.9 dB down. The 3453's &T1 and &T8 use it.
+    if (m_si3034_codec && (m_codec.registers[6] & 0x18) == 0x10 && m_codec.rate_programmed)
+        sample = uint16_t(int16_t(std::lround(int16_t(m_codec.dac_sample) * std::pow(10.0, -0.9 / 20))));
     ++m_codec.frames_clocked;
     m_codec.tx_ready = true;   // DXR has gone to the shift register
     m_serial.drr = sample;
