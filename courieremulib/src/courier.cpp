@@ -153,6 +153,7 @@ struct courier_modem {
         // resets itself about 1.5 s after the pulses stop.
         if (port == 0 && (v & ~latch[0] & 0x40)) { watchdog = cycles() + clock * 3ull / 2; schedule(); }
         latch[port] = v;
+        if (port == 0x10) relays_set = true;
         if (!dsp) return;
         catch_up();
         dsp->off_hook = off_hook();
@@ -161,8 +162,9 @@ struct courier_modem {
         static constexpr double GAIN[] = {0.25, 0.4, 0.63, 1.0};
         dsp->speaker_gain = latch[0x12] & 0x10 ? 0 : GAIN[latch[0x12] >> 5 & 3];
     }
-    // All ones is the latch before the firmware has written it.
-    bool off_hook() const { return latch[0x10] != 0xff && (latch[0x10] & 0x01); }
+    // Bit 0 is the hook relay. In most countries bit 2 goes low 10 ms after it, but not
+    // as the UK, where all of them stay high. They are too before the first write.
+    bool off_hook() const { return relays_set && (latch[0x10] & 0x01); }
     // The board returns what the computer sends by itself while this is low. The
     // firmware has it so after ATE1, until a call.
     bool echo() const { return !(latch[0x0c] & 0x20); }
@@ -299,6 +301,7 @@ struct courier_modem {
         std::fill(memory.begin(), memory.begin() + ROM_BASE, uint8_t(0));
         std::memset(latch, 0xff, sizeof latch);
         latch[0] = 0;
+        relays_set = false;
         watchdog = NEVER;
         std::memset(other, 0, sizeof other);
         other[0xa4 / 2] = 0xffcf;
@@ -341,6 +344,7 @@ struct courier_modem {
     SerialLine line;
     Eeprom eeprom;
     uint8_t latch[0x60]{};
+    bool relays_set = false;
     uint16_t other[128]{};
     bool registers_in_io = true;
     uint32_t registers_base = 0xff00;
@@ -349,6 +353,25 @@ struct courier_modem {
 };
 
 extern "C" {
+
+// Its table has a name in 16 bytes, filled up with ! and spaces, and what goes with
+// it. In versions before 7.4.16 an entry is 110 bytes.
+int courier_rom_country(const uint8_t *rom, size_t size, int country, char *name) {
+    static const char first[] = "US/Canada!";
+    const int model = courier_rom_model(rom, size);
+    const size_t entry = model == COURIER_MODEL_V92 ? 128 : 121;
+    if (model < 0 || country < 0 || country > 0xff) return -1;
+    const uint8_t *at = std::search(rom, rom + size, first, first + sizeof first - 1);
+    if (size_t(rom + size - at) < entry * size_t(country + 1)) return -1;
+    if (country && at[entry] != 'J' && at[entry] != 'U') return -1; // Japan or UK is the second
+    at += entry * size_t(country);
+    int length = 0;
+    while (length < COURIER_COUNTRY_LENGTH && at[length] >= ' ' && at[length] < 0x7f && at[length] != '!') ++length;
+    if (length < 2 || length == COURIER_COUNTRY_LENGTH || at[length] != '!') return -1;
+    std::memcpy(name, at, size_t(length));
+    name[length] = 0;
+    return 0;
+}
 
 int courier_rom_model(const uint8_t *rom, size_t size) {
     static const char name[] = "USRobotics";

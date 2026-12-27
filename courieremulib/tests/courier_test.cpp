@@ -179,6 +179,42 @@ int main(int argc, char **argv) {
     courier_stats(m, &stats);
     check(stats.faults == 0, "no processor faults");
     courier_free(m);
+    // What it was sold with: each left out in turn, as the firmware has it when it starts.
+    struct Feature { int value; const char *ask, *shown; };
+    static const Feature OPTIONS[] = {{COURIER_FEATURE_FAX, "AT+FCLASS=?", "2.0"}, {COURIER_FEATURE_TERBO, "ATY14", ",031,"},
+        {COURIER_FEATURE_V90, "ATI7", v92 ? "V90" : "x2"}};
+    courier_settings_factory(image, size);
+    const int all = courier_settings_get(image, size, "FEATURES");
+    check(all == (COURIER_FEATURE_FAX | COURIER_FEATURE_TERBO | COURIER_FEATURE_V90), "a new modem has every feature");
+    check(courier_settings_set(image, size, "FEATURES", 1) < 0 && courier_settings_set(image, size, "FEATURES", 8) < 0, "and what is none is refused");
+    for (const auto &x : OPTIONS) for (const bool on : {true, false}) {
+        courier_settings_set(image, size, "FEATURES", on ? all : all & ~x.value);
+        m = courier_new(rom.data(), rom.size(), given, good.size(), image, COURIER_BOARD_INTERNAL);
+        courier_set_line(m, 57600, 8, 'N', 1);
+        courier_set_signals(m, COURIER_DTR | COURIER_RTS);
+        listen(m, 6000);
+        got = say(m, x.ask);
+        // Not every version has x2, and some have it always.
+        const bool ever = has(got, x.shown), fixed = !v92 && x.value == COURIER_FEATURE_V90;
+        check(courier_settings_valid(image, size) && (ever == on || fixed), std::string(x.shown) + (on ? " with" : " without") + " the feature", got);
+        courier_free(m);
+    }
+    // Every country that the firmware has a name for.
+    char country[COURIER_COUNTRY_LENGTH + 1] = "";
+    check(courier_rom_country(rom.data(), rom.size(), 0, country) == 0 && std::string(country) == "US/Canada", "the first country", country);
+    for (int i = 0; !courier_rom_country(rom.data(), rom.size(), i, country); ++i) {
+        courier_settings_factory(image, size);
+        courier_settings_set(image, size, "COUNTRY", i);
+        m = courier_new(rom.data(), rom.size(), given, good.size(), image, COURIER_BOARD_EXTERNAL);
+        courier_set_line(m, 57600, 8, 'N', 1);
+        courier_set_signals(m, COURIER_DTR | COURIER_RTS);
+        listen(m, 3500);
+        got = say(m, "ATI7");
+        check(has(got, country), std::string("the firmware as ") + country, got);
+        got = say(m, "ATDT1"); // not ATH1, which Germany and some others do not allow
+        check(courier_off_hook(m), "and off hook there", got);
+        courier_free(m);
+    }
     // Each option switch on both boards, turned over from the default.
     struct Switch { unsigned mask; const char *ask, *normal, *turned; };
     static const Switch TURNED[] = {

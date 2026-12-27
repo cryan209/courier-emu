@@ -48,8 +48,12 @@ def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> path
 
 def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str, second: str = "") -> subprocess.Popen:
     """A machine with one Courier or two, and the lines of their configurations."""
-    if args.at:
+    if args.at or args.settings:
         (work / "nvr").mkdir()
+    if args.settings:
+        v92 = "_v92" if args.settings.stat().st_size > 512 else ""
+        shutil.copy(args.settings, work / "nvr" / f"courier_com1{v92}.nvr")
+    if args.at:
         shutil.copy(args.at, work / "nvr" / "325ax.nvr")
         with (work / "hd.img").open("wb") as disk:
             disk.truncate(63 * 16 * 130 * 512)
@@ -118,6 +122,7 @@ def main() -> None:
     parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767 or v92_3453c")
     parser.add_argument("--called-firmware", help="the second modem's, if it has another")
     parser.add_argument("--setup", default="", help="commands for the modems before the call, without AT, such as B1 for HST")
+    parser.add_argument("--settings", type=pathlib.Path, help="what the first modem has stored, as 86Box's settings window exports it")
     parser.add_argument("--called-setup", help="the second modem's, if it has others")
     parser.add_argument("--connect", default="", help="what CONNECT has to say, such as 16800/ARQ/HST")
     parser.add_argument("--port-speed", type=int, default=9600, help="of the guest's ports; a modem connects no faster")

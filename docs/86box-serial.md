@@ -425,7 +425,7 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     3453's DSP sends 69, and then its transmit ring, which the 80186 may not have filled yet: whether
     those are ones too depends on when the far end's signal arrives. v90modem calibrated itself on that
     frame and lost the signal. It now places the rest on the constellation's grid. The fix is in
-    v90modem and in the V.92 copy of 86Box, neither pushed. The 403 sends all of B1. No real 3453
+    v90modem (`abe83a0c`) and in the V.92 copy of 86Box, not pushed. The 403 sends all of B1. No real 3453
     was asked. `pcm_call.cpp`, with the line's delay changed from 240 to 1200 samples, shows it.
 - USRobotics' own updates, 27 December 2026. The 20 and 25 MHz models now have the Intel 28F400 they
   are built with, and the modem rewrites it. 86Box keeps the result in the machine's `nvr` folder as
@@ -449,6 +449,39 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     reports success it keeps the new firmware, and in the middle of an update the old.
   - The firmware takes no command in the first 10 ms or so after DTR goes on.
   - Not tried: the internal modem, `FREELSD.EXE`, and Windows with USRobotics' `.INF` files.
+- What the modem was sold with, 27 December 2026: `FEATURES` of `courier_settings_set()`, and the *Features*
+  page of 86Box's settings window (not pushed). Only what changes a call or a command is there. Each
+  was tried on and off with 6.5.4, 7.1.4, 7.3.14, 4.03 and both 3453s, except as noted:
+  - *Fax* is bit 0 of record 3 of `ATY14`, not bit 1 of record 2, which does nothing. Without it
+    `AT+FCLASS=?` says 0 alone, in every version from 6.5.4, and `ATI7` has no fax options.
+  - *V.32terbo*, record 2, 4: 21600 becomes 14400 (6.5.4, 7.3.14, 4.03). The 3453s stay at 21600.
+  - *x2 and V.90*, record 2, 16: 33600/V.34 without it. 7.4.16, 7.6.7 and 4.03 have both always.
+    A 3453 without it has no V.92 either, though `ATI7` still names it.
+  - Not offered: *V.34 and V.FC*, 8, only leaves them out of `ATI7`, and calls still use V.34
+    (`S56` turns it off); *HST*, 1, does nothing seen.
+  - In 86Box, `run.py --settings FILE`: 7.3.14 50666/V90 and 33600/V34, 3453C 37333/V92 and 33600/V34.
+- Countries, 27 December 2026: `COUNTRY` of `courier_settings_set()` is record 1 of `ATY14` (`0xCB` in
+  the EEPROM, byte 1 in a 3453), and `courier_rom_country()` has the names from the firmware's own table.
+  - 4.03 and 7.4.16 have 25, 7.6.7 one more (Malaysia), both 3453s 28 in another order: the UK is
+    4 there and 1 here. 6.5.4 to 7.3.14 have a table of 18, but set for any but US/Canada they answer
+    `OK` to all that begins with AT and obey none of it. 86Box offers only the countries of the
+    chosen firmware, and puts one that it lacks back to US/Canada.
+  - It takes effect at power on. `ATI7` names it. `AT&F1` loads its defaults: pulse ratio, guard tone, S registers.
+    Some also change what is allowed. `ATH1` in Germany, France and Austria: `OFF HOOK RESTRICTED`
+    on 4.03. The 3453s say `OK` but stay on hook, in the UK, Italy, CTR21 and Turkey too. `NUMBER BLACKLISTED` in Sweden and
+    the Netherlands on 4.03 after a busy number, and `WAITING` before the next call in others.
+  - The line has the dial, busy and ringing tones and the bell of the modem's country, from the
+    ITU's list of 2010 (`telephone.hpp`). In every country of 4.03 and the 3453C the modem dials, sees
+    ringing and hears its bell, and says `BUSY` but for one: 4.03 as Singapore does not know that
+    country's busy tone of 750 ms, and as US/Canada neither. Set as Italy both say `NO DIAL
+    TONE` on an American line, and dial on an Italian one.
+  - 4.03 names itself *Russia (ex. US/Canada)*. Set as US/Canada and seven others it dials, hears
+    `BUSY` and `RINGING` and its bell on a Russian line, which is what 86Box gives it with
+    *Caller ID: Russian*.
+  - That found a fault in the library: as the UK the hook relay's latch reads `FFh`, which was taken
+    for one not written yet, so the modem never was off hook.
+  - In 86Box, `run.py --settings FILE`: 4.03 as Italy and the UK, the 3453C as Italy, and 7.3.14 with
+    the UK in its settings all connect to a modem of the US/Canada.
 - The x2 upgrade, 27 December 2026: `tools/86box_call_smoke/x2_upgrade.cpp`, in the library, not in
   86Box. In 1997 x2 was an extra: load the code, call USRobotics, `AT&F1S0=0&W`, power off and on.
   D-Modem (`eceac3b`) does the host's part with `AT+X2UP=2`. A modem with its feature record at 15:

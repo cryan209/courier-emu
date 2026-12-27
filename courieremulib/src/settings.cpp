@@ -82,6 +82,62 @@ void changed(uint8_t *s, size_t size, const Profile &p) {
     else seal(s + (p.record - s));
 }
 
+// What the modem was sold with, which its firmware reads when it starts. The V.92
+// model has it in plain bytes, with a clear bit in the record's first for each that
+// is given. The EEPROM has each byte three times, every time in another code, and
+// two must agree. Fax is bit 0 of the second byte in both. The first also has bits
+// for HST, 1, and fax, 2, which no firmware we have looks at, and for V.34 and V.FC,
+// 8: without that ATI7 leaves them out, but calls use V.34 as before.
+constexpr size_t FEATURES = 0xbc;
+constexpr int FIRST = COURIER_FEATURE_TERBO | COURIER_FEATURE_V90;
+uint8_t decoded(const uint8_t *r) {
+    const uint8_t a = uint8_t((r[0] >> 2 | r[0] << 6) + 5), b = uint8_t((r[1] << 1 | r[1] >> 7) - 15), c = r[2] ^ 0x1d;
+    return a == b || a == c ? a : b == c ? b : 0;
+}
+void encode(uint8_t *r, uint8_t value) {
+    const uint8_t a = uint8_t(value - 5), b = uint8_t(value + 15);
+    r[0] = uint8_t(a << 2 | a >> 6);
+    r[1] = uint8_t(b >> 1 | b << 7);
+    r[2] = value ^ 0x1d;
+}
+// The country is the byte before the features on the V.92 model, and another of
+// those records in the EEPROM.
+constexpr size_t COUNTRY = 0xcb;
+int country(const uint8_t *s, size_t size, const Profile &p) {
+    return size == COURIER_SETTINGS_SIZE ? decoded(s + COUNTRY) : p.record[0] & 2 ? 0 : p.record[1];
+}
+void set_country(uint8_t *s, size_t size, const Profile &p, int value) {
+    if (size == COURIER_SETTINGS_SIZE) { encode(s + COUNTRY, uint8_t(value)); return; }
+    uint8_t *r = s + (p.record - s);
+    r[0] &= uint8_t(~0x02);
+    r[1] = uint8_t(value);
+}
+void feature_bytes(const uint8_t *s, size_t size, const Profile &p, uint8_t &first, uint8_t &second) {
+    const bool eeprom = size == COURIER_SETTINGS_SIZE;
+    first = eeprom ? decoded(s + FEATURES) : p.record[0] & 4 ? 0 : p.record[2];
+    second = eeprom ? decoded(s + FEATURES + 3) : p.record[0] & 8 ? 0 : p.record[3];
+}
+int features(const uint8_t *s, size_t size, const Profile &p) {
+    uint8_t first, second;
+    feature_bytes(s, size, p, first, second);
+    return (first & FIRST) | (second & 1 ? COURIER_FEATURE_FAX : 0);
+}
+void set_features(uint8_t *s, size_t size, const Profile &p, int value) {
+    uint8_t first, second;
+    feature_bytes(s, size, p, first, second);
+    first = uint8_t((first & ~FIRST) | (value & FIRST));
+    second = uint8_t((second & ~1) | (value & COURIER_FEATURE_FAX ? 1 : 0));
+    if (size == COURIER_SETTINGS_SIZE) {
+        encode(s + FEATURES, first);
+        encode(s + FEATURES + 3, second);
+    } else {
+        uint8_t *r = s + (p.record - s);
+        r[0] &= uint8_t(~0x0c);
+        r[2] = first;
+        r[3] = second;
+    }
+}
+
 // Numbers are packed five bits to a character, and zero ends one.
 constexpr char CHARACTERS[] = " 0123456789@,!#*?/PRTW()-;";
 constexpr int PHONE = 24;
@@ -121,6 +177,8 @@ int courier_settings_valid(const uint8_t *s, size_t size) {
 int courier_settings_get(const uint8_t *s, size_t size, const char *name) {
     const Profile p = profile(s, size);
     if (!p.at) return -1;
+    if (!std::strcmp(name, "FEATURES")) return features(s, size, p);
+    if (!std::strcmp(name, "COUNTRY")) return country(s, size, p);
     if (!std::strcmp(name, "&T")) return p.at[0x08] & 0x20 ? 4 : 5;
     Field f;
     return find(name, f) ? p.at[f.at] >> f.shift & f.mask : -1;
@@ -128,6 +186,18 @@ int courier_settings_get(const uint8_t *s, size_t size, const char *name) {
 int courier_settings_set(uint8_t *s, size_t size, const char *name, int value) {
     const Profile p = profile(s, size);
     if (!p.at) return -1;
+    if (!std::strcmp(name, "FEATURES")) {
+        if (value & ~(FIRST | COURIER_FEATURE_FAX)) return -1;
+        set_features(s, size, p, value);
+        changed(s, size, p);
+        return 0;
+    }
+    if (!std::strcmp(name, "COUNTRY")) {
+        if (value < 0 || value > 0xff) return -1;
+        set_country(s, size, p, value);
+        changed(s, size, p);
+        return 0;
+    }
     Field f{"&T", 0x08, 5, 0x01, 1};
     if (!std::strcmp(name, "&T")) {
         if (value != 4 && value != 5) return -1;

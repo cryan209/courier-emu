@@ -58,6 +58,12 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
 /* The 3453 boards, with V.92. */
 #define COURIER_MODEL_V92   2
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
+/* The countries that its firmware can be set for, by the number COUNTRY has in
+ * the settings: 0, US/Canada, and up. -1 from the first that there is not. The
+ * versions before 7.4.16 have others too, but obey no command there, so that
+ * only 0 is given for them. */
+#define COURIER_COUNTRY_LENGTH 16
+int        courier_rom_country(const uint8_t *rom, size_t rom_size, int country, char name[COURIER_COUNTRY_LENGTH + 1]);
 void       courier_free(courier_t *modem);
 void       courier_reset(courier_t *modem);
 
@@ -123,7 +129,14 @@ const uint8_t *courier_rom(const courier_t *modem, uint64_t *changes);
  * AT command that AT&W saves: B F L M X &A &B &G &H &I &K &L &M &N &P &R &S &T
  * &U &Y (&T is 4 or 5), an S register as S0, or P for pulse dialling, 0 or 1.
  * They return -1 for a name that is not stored or a value that does not fit.
- * E, Q, V and &D are not stored: the option switches set them. */
+ * E, Q, V and &D are not stored: the option switches set them.
+ *   FEATURES is what the modem was sold with, the sum of those below; it takes
+ * effect when the modem next starts.
+ *   COUNTRY, likewise, is a number of courier_rom_country(). Nothing here checks
+ * that the firmware has it, and one without it does not obey commands. */
+#define COURIER_FEATURE_FAX   0x02
+#define COURIER_FEATURE_TERBO 0x04 /* V.32terbo; the V.92 model has it without this too */
+#define COURIER_FEATURE_V90   0x10 /* and x2; 7.4.16, 7.6.7 and 4.03 have both without it */
 void courier_settings_factory(uint8_t *settings, size_t size);
 int  courier_settings_valid(const uint8_t *settings, size_t size);
 int  courier_settings_get(const uint8_t *settings, size_t size, const char *name);
