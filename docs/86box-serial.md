@@ -471,6 +471,11 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     4 there and 1 here. 6.5.4 to 7.3.14 have a table of 18, but set for any but US/Canada they answer
     `OK` to all that begins with AT and obey none of it. 86Box offers only the countries of the
     chosen firmware, and puts one that it lacks back to US/Canada.
+  - The list has to come from the firmware the modem runs, which after an update is the copy in `nvr`, not
+    the ROM file. 86Box as merged reads the ROM file: 6.5.4 updated to 7.4.16 is offered no country, and
+    4.03 taken back to 6.5.4 is offered 25 that it does not obey. Its fallback to US/Canada also leaves
+    the other country's `S39` and dialling times. Both are fixed in a later change (`run.py --flash`).
+    The fallback is not saved, so the country is there again with firmware that has it.
   - It takes effect at power on. `ATI7` names it. `AT&F1` loads its defaults: pulse ratio, guard tone, S registers.
     Some also change what is allowed. `ATH1` in Germany, France and Austria: `OFF HOOK RESTRICTED`
     on 4.03. The 3453s say `OK` but stay on hook, in the UK, Italy, CTR21 and Turkey too. `NUMBER BLACKLISTED` in Sweden and
