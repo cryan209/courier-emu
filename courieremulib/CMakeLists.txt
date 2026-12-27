@@ -37,6 +37,10 @@ if(COURIER_ROM AND rom_size EQUAL 753664) # an I-modem's, which does not start w
     add_executable(imodem_test tests/imodem_test.cpp)
     target_link_libraries(imodem_test courieremulib)
     add_test(NAME commands COMMAND imodem_test ${COURIER_ROM} ${COURIER_DSP_ROM})
+    add_executable(imodem_update tests/imodem_update.cpp)
+    target_link_libraries(imodem_update courieremulib)
+    add_test(NAME update COMMAND imodem_update ${COURIER_ROM} ${COURIER_DSP_ROM} 115200)
+    add_test(NAME update-broken-off COMMAND imodem_update ${COURIER_ROM} ${COURIER_DSP_ROM} 57600 2500)
     # These pass only if every byte arrives, both ways.
     set(call COMMAND courier_isdn ${COURIER_ROM} ${COURIER_DSP_ROM} 60 20000)
     # The one that answers finds out by itself what is calling.

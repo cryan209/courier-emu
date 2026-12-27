@@ -6,6 +6,8 @@ to COM2 and each end sends the other 2000 bytes by default, which have to arrive
 With --outside there is one modem, in a call with 86Box's software modem, which
 passes the data on to this program over TCP. With --machines the two Couriers are
 in two 86Box machines, and the logs of the called one are in the directory "called".
+An I-modem answers only with S0=1. Between two of them give --setup '*V2=1' as well as
+--called-setup S0=1, or their firmware leaves it to chance whether a V.120 call connects.
 The ROM directory needs modem/courier/ as well as the machine's own.
 """
 from __future__ import annotations
@@ -52,10 +54,11 @@ def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str
         (work / "nvr").mkdir()
     if args.flash:
         model, _, version = args.firmware.rpartition("v")  # "25_v403" is of courier403_25.bin
-        shutil.copy(args.flash, work / "nvr" / f"courier_com1_courier{version}{'_' + model[:-1] if model else ''}.bin")
+        name = f"imodem_imodem{version}" if model == "imodem_" else f"courier{version}{'_' + model[:-1] if model else ''}"
+        shutil.copy(args.flash, work / "nvr" / f"courier_com1_{name}.bin")
     if args.settings:
-        v92 = "_v92" if args.settings.stat().st_size > 512 else ""
-        shutil.copy(args.settings, work / "nvr" / f"courier_com1{v92}.nvr")
+        board = "_imodem" if args.firmware.startswith("imodem") else "_v92" if args.settings.stat().st_size > 512 else ""
+        shutil.copy(args.settings, work / "nvr" / f"courier_com1{board}.nvr")
     if args.at:
         shutil.copy(args.at, work / "nvr" / "325ax.nvr")
         with (work / "hd.img").open("wb") as disk:

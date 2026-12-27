@@ -92,7 +92,10 @@ Its ROM is the firmware from 40000h, B8000h bytes, which is all that an update h
 The end of the flash, with the loader, has not been read from any board, so the model
 begins where the loader would jump to. `AT~X!` with USRobotics' .xmp file updates the
 firmware, as that is done by the firmware itself. PCSDL needs the loader and does not
-work. The signal processor's ROM is the 403's.
+work. After an update that was broken off nothing can start the modem, so a host should
+keep only firmware that `courier_rom_whole()` agrees with. A bad block more than 95 s
+after the transfer began makes the firmware give up: whether a real one does is not known.
+The signal processor's ROM is the 403's.
 
 The board has an 80386EX, an Am79C30A for the line and the ASIC and signal processor
 of the others, which here has G.711 octets instead of a codec. The instructions take
@@ -124,8 +127,9 @@ Two things in 3.0.2, and not in the model, make it so:
   7 s and resets the signal processor without starting it again. V.110 it does find.
 - The one that calls, on A-law with `*V2=0`, looks for flags at 64 and 56 kbit/s while
   its tone detector's oscillator writes over how many it needs, so which it finds first
-  is chance: 12 of 16 calls connected. Give it `*V2=1`, `2`, `3` or `6` to say what to
-  call with, and of 8 with `*V2=1` all did.
+  is chance: of 70 calls dialled at random moments 16 connected, and of 150 others 89.
+  Give it `*V2=1`, `2`, `3` or `6` to say what to call with, and it does not run the
+  tone detector: all of 70 with `*V2=1` did, and of 30 with each of the others.
 
 - A new modem's settings are what the firmware stores of its own after `AT&F1`, with
   `&C1&D2` and an ISDN line: National ISDN-1 on A-law, without numbers. The firmware's own
