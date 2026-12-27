@@ -2,7 +2,7 @@
 """A telephone call between two Couriers in one 86Box 7.0 machine.
 
 86Box runs both modems and the exchange between them. The guest dials from COM1
-to COM2 and each end sends the other 2000 bytes, which have to arrive intact.
+to COM2 and each end sends the other 2000 bytes by default, which have to arrive intact.
 With --outside there is one modem, in a call with 86Box's software modem, which
 passes the data on to this program over TCP. With --machines the two Couriers are
 in two 86Box machines, and the logs of the called one are in the directory "called".
@@ -21,7 +21,6 @@ import threading
 import time
 
 HERE = pathlib.Path(__file__).resolve().parent
-COUNT = 2000
 DISK = """[Storage controllers]
 hdc_1 = ide_isa
 [Hard disks]
@@ -37,7 +36,8 @@ def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> path
     (work / "called.txt").write_text(args.called_setup if args.called_setup is not None else args.setup)
     for source in (HERE.parent / "86box_isa_smoke" / "boot.S", HERE / "call.S"):
         stem = work / source.stem
-        subprocess.run([args.clang, "-target", "i386-none-elf", f"-Wa,-defsym,OUTSIDE={outside}", f"-Wa,-defsym,DIVISOR={115200 // args.port_speed}", f"-Wa,-I{work}", "-c", str(source), "-o", f"{stem}.o"], check=True)
+        subprocess.run([args.clang, "-target", "i386-none-elf", f"-Wa,-defsym,OUTSIDE={outside}",
+                        f"-Wa,-defsym,COUNT={args.count}", f"-Wa,-defsym,DIVISOR={115200 // args.port_speed}", f"-Wa,-I{work}", "-c", str(source), "-o", f"{stem}.o"], check=True)
         subprocess.run([args.objcopy, "-O", "binary", "-j", ".text", f"{stem}.o", f"{stem}.bin"], check=True)
         parts.append(pathlib.Path(f"{stem}.bin").read_bytes())
     assert len(parts[0]) <= 510 and len(parts[1]) <= 1024
@@ -132,11 +132,14 @@ def main() -> None:
     parser.add_argument("--port-speed", type=int, default=9600, help="of the guest's ports; a modem connects no faster")
     parser.add_argument("--at", type=pathlib.Path, help="a faster computer, which fast ports need: the CMOS file of a 325ax with 8 MB, a 1.44 MB drive and a hard disk of 130/16/63")
     parser.add_argument("--timeout", type=float, default=80)
+    parser.add_argument("--count", type=int, default=2000, help="bytes per direction (1 to 65535)")
     args = parser.parse_args()
+    if not 1 <= args.count <= 65535:
+        parser.error("--count must fit the guest's unsigned 16-bit counter (1 to 65535)")
 
     work = pathlib.Path(tempfile.mkdtemp(prefix="courier-call.", dir="/tmp" if os.name == "posix" else None))
     print("evidence:", work, flush=True)
-    caller = bytes((n + (n >> 8)) & 0xFF for n in range(COUNT))
+    caller = bytes((n + (n >> 8)) & 0xFF for n in range(args.count))
     expected = (bytes(value ^ 0xFF for value in caller), caller)  # what COM1 and COM2 receive
     said = [b"", b""]
     ports = (0,) if args.outside else (0, 1)
@@ -172,7 +175,11 @@ listen_port = {number if args.outside == 'incoming' else 0}
         expected = (caller, caller)
         called = work / "called"
         called.mkdir()
-        boxes = [start(args, called, OUTSIDE["incoming"], "number = 5550102\nothers = 1"),
+        # Its one modem is on COM1, but is still the second of the call.
+        second = argparse.Namespace(**vars(args))
+        second.firmware = args.called_firmware or args.firmware
+        second.setup = args.called_setup if args.called_setup is not None else args.setup
+        boxes = [start(second, called, OUTSIDE["incoming"], "number = 5550102\nothers = 1"),
                  start(args, work, OUTSIDE["tone"], "number = 5550101\nothers = 1")]
     else:
         boxes = [start(args, work, OUTSIDE[args.outside], options, "" if args.outside else "number = 5550102")]

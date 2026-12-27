@@ -5,7 +5,9 @@
  * machine: 1 calls it, 2 calls it with pulses, 3 is called by it. */
 .code16
 .section .text
+.ifndef COUNT
 .set COUNT, 2000
+.endif
 .ifndef OUTSIDE
 .set OUTSIDE, 0
 .endif
