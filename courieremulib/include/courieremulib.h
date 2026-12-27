@@ -21,6 +21,8 @@ typedef struct courier_modem courier_t;
 #define COURIER_V92_DSP_ROM_SIZE 0x2000u
 #define COURIER_SETTINGS_SIZE 512u
 #define COURIER_V92_SETTINGS_SIZE 0x4000u /* a part of that flash */
+#define COURIER_IMODEM_ROM_SIZE      0xb8000u /* the firmware, from 40000h: what an update has */
+#define COURIER_IMODEM_SETTINGS_SIZE 0x8000u  /* the rest of its flash, which an update leaves alone */
 
 /* The four-bit board strap. The firmware calls 7 and 11 external too, but
  * USRobotics' updates are only for 2, 9, 12 and 13. */
@@ -40,13 +42,17 @@ typedef struct courier_modem courier_t;
 #define COURIER_LAMP_CS  0x10
 #define COURIER_LAMP_SYN 0x20
 #define COURIER_LAMP_ARQ 0x40
+/* The I-modem's own: the network, and its two channels. SYN is not known there. */
+#define COURIER_LAMP_NS  0x080
+#define COURIER_LAMP_B1  0x100
+#define COURIER_LAMP_B2  0x200
 
 /* `rom` is the whole flash and `settings` the settings EEPROM, or NULL for a new
  * modem's. In a V.92 modem they are a part of the flash; there, NULL keeps the
  * ones in `rom` if it has any. `dsp_rom` is the ROM inside the signal processor,
  * low byte first; without it, NULL, the modem answers commands but cannot use
- * the line, and a V.92 modem does not start, so it is refused. All are copied. NULL if the ROM is not a Courier's,
- * or the other is not one of these, as when its bytes are the wrong way round. */
+ * the line, and a V.92 modem or an I-modem does not start, so it is refused. All
+ * are copied. An I-modem has no `board_id`. NULL if the ROM is not a Courier's, or the other is not one of these, as when its bytes are the wrong way round. */
 courier_t *courier_new(const uint8_t *rom, size_t rom_size,
                        const uint8_t *dsp_rom, size_t dsp_rom_size,
                        const uint8_t *settings, int board_id);
@@ -57,6 +63,12 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
 #define COURIER_MODEL_25MHZ 1
 /* The 3453 boards, with V.92. */
 #define COURIER_MODEL_V92   2
+/* The I-modem, on an ISDN line. It has no telephone line, so that
+ * courier_line_*(), courier_speaker_read() and courier_set_ring() do nothing with
+ * it. Of the option switches it has COMMANDS and FACTORY. Its settings can be stored,
+ * but not read or changed with courier_settings_get() and the like: use commands,
+ * and among them AT*W=, the kind of exchange, 2 (National ISDN-1) in a new modem. */
+#define COURIER_MODEL_IMODEM 3
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 /* The countries that its firmware can be set for, by the number COUNTRY has in
  * the settings: 0, US/Canada, and up. -1 from the first that there is not. The
@@ -109,6 +121,47 @@ size_t courier_line_read(courier_t *modem, int16_t *samples, size_t count);
 size_t courier_speaker_read(courier_t *modem, int16_t *samples, size_t count);
 int    courier_off_hook(const courier_t *modem);
 void   courier_set_ring(courier_t *modem, int ringing);
+
+/* The I-modem's ISDN line, of which the host is the network. The library has the D
+ * channel, and the host only the calls: one at a time, and nothing with the other
+ * models. The line comes up 0.8 s after the modem starts. */
+#define COURIER_CALL_NONE       0
+#define COURIER_CALL_OFFERED    1 /* to the modem, which has yet to say anything */
+#define COURIER_CALL_RINGING    2
+#define COURIER_CALL_DIALLED    3 /* by the modem: answer or clear it */
+#define COURIER_CALL_CONNECTING 4
+#define COURIER_CALL_ACTIVE     5
+#define COURIER_CALL_CLEARING   6
+#define COURIER_BEARER_SPEECH   0x00
+#define COURIER_BEARER_DATA     0x08
+#define COURIER_BEARER_DATA_56K 0x09
+#define COURIER_BEARER_AUDIO    0x10 /* a modem's call, mu-law, and from the telephone network */
+typedef struct {
+    char number[33]; /* that is called */
+    unsigned bearer;
+    unsigned cause;  /* of Q.850, why it ended: 16 normally, 17 busy */
+    /* What the caller will use the channel for, as its Q.931 element has it. Take
+     * it from the caller to the called: for V.120 or V.110 an I-modem has to have it. */
+    uint8_t compatibility[16];
+    size_t compatibility_size;
+} courier_isdn_call_t;
+/* Returns the state, and in `call`, if not NULL, what is known of the call. That
+ * stays when it has ended, until the next. */
+int  courier_isdn_call(courier_t *modem, courier_isdn_call_t *call);
+/* Call the modem, `from` a number or NULL. `cause` is not used. It refuses, with 88,
+ * a `number` that is not empty or its own, which AT*P1= and AT*P2= give it. -1 if it has a call
+ * or the line is not up. */
+int  courier_isdn_offer(courier_t *modem, const char *from, const courier_isdn_call_t *call);
+/* The far end answers the call the modem has made, or ends or refuses any. After a
+ * refusal it dials twice more, the last time with a modem's call, before it says so. */
+void courier_isdn_answer(courier_t *modem);
+void courier_isdn_clear(courier_t *modem, unsigned cause);
+/* The call's channel, 8000 octets a second each way while it is active, FFh if there
+ * are none. The first bit on the line is the highest. About a second is kept.
+ * In an audio call they are mu-law. 32767 on courier_line_*() is 5.54 dB above
+ * mu-law's largest. */
+size_t courier_isdn_write(courier_t *modem, const uint8_t *octets, size_t count);
+size_t courier_isdn_read(courier_t *modem, uint8_t *octets, size_t count);
 
 unsigned courier_lamps(const courier_t *modem);
 

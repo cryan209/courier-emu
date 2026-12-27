@@ -181,6 +181,7 @@ private:
 class SectorFlash {
 public:
     static constexpr uint32_t SIZE = 0x80000;
+    // Leaves out the settings, from 78000 up.
     uint64_t changes = 0;
     explicit SectorFlash(uint8_t *data) : data_(data) {}
     void reset() { step_ = 0; identify_ = program_ = erase_ = false; }
@@ -199,7 +200,7 @@ public:
             v |= uint16_t(~mask);
             data_[a] &= uint8_t(v);
             data_[a + 1] &= uint8_t(v >> 8);
-            ++changes;
+            changes += a < 0x78000;
             return;
         }
         if (step_ == 2) {
@@ -225,7 +226,7 @@ private:
         const uint32_t *end = std::upper_bound(starts, starts + 11, a);
         if (whole) std::fill(data_, data_ + SIZE, uint8_t(0xff));
         else std::fill(data_ + end[-1], data_ + end[0], uint8_t(0xff));
-        ++changes;
+        changes += whole || a < 0x78000;
     }
 };
 
@@ -281,9 +282,12 @@ public:
         if ((port & ~3) == 0xf040) return counters.read(port, now);
         if ((port & ~7) == 0xf8f8) return uart.read(port);
         if ((port & ~7) == 0xf4f8) return other_uart.read(port);
+        if (Dma::port(port)) return dma.read(port);
         if ((port & 0xff00) == 0xf800) return pins[port & 0xff];
         switch (port) {
         case 0x00: return uint8_t(0x33 | (latch[0] & 0xc4));
+        // Two option switches. With bit 6 high it takes no commands, and with bit 4
+        // high it starts from AT&F0 and not from what is stored.
         case 0x12: return uint8_t((latch[0x12] & ~0x50) | (switches & 1 ? 0 : 0x40) | (switches & 2 ? 0 : 0x10));
         // The external modem's case joins bit 3 to bit 6.
         case 0x14: return uint8_t((latch[0x14] & ~0x40) | (latch[0x14] & 0x08 ? 0x40 : 0));
@@ -301,6 +305,7 @@ public:
             return;
         }
         if ((port & ~7) == 0xf4f8) { other_uart.write(port, v, now); return; }
+        if (Dma::port(port)) { dma.write(port, v); transfer(now); return; }
         if ((port & 0xff00) == 0xf800) {
             pins[port & 0xff] = v;
             if (port == 0xf804 || port == 0xf805) counters.prescale(pins[4] | pins[5] << 8, now);
@@ -338,12 +343,14 @@ public:
         while (line.next() <= now) {
             const uint64_t at = line.next();
             uart.advance(at);
+            transfer(at);
             noticed(at);
             line.advance();
             feed(at);
             line_changed(at);
         }
         uart.advance(now);
+        transfer(now);
         noticed(now);
         other_uart.advance(now);
         const unsigned round = counters.advance(now);
@@ -352,6 +359,15 @@ public:
         if (round & 4) interrupts.pulse(11);
         catch_up();
     }
+    // Its serial channel is the only thing that DMA is for.
+    void transfer(uint64_t at) {
+        if (dma.ready(1) && uart.unread()) write8(dma.next(1), uart.read(0));
+        while (dma.ready(0) && !uart.full()) {
+            const int byte = uart.write(0, read8(dma.next(0)), at);
+            if (byte < 0) break;
+            if (from_modem.size() < BUFFER) from_modem.push_back(uint8_t(byte));
+        }
+    }
     void noticed(uint64_t at) {
         if (attention.advance(at)) nmi = found = true;
         for (; !attention.characters.empty(); attention.characters.pop_front())
@@ -359,6 +375,7 @@ public:
     }
     void update() {
         interrupts.line(3, uart.interrupting());
+        interrupts.line(12, dma.interrupting());
         interrupts.line(14, isdn.interrupting());
         next_event = std::min({line.next(), attention.next(), uart.next(), other_uart.next(), counters.next(), watchdog, now + SLICE});
     }
@@ -394,6 +411,7 @@ public:
         flash.reset();
         interrupts.reset();
         counters.reset(now);
+        dma.reset();
         uart.reset();
         attention.reset();
         nmi = found = false;
@@ -409,10 +427,10 @@ public:
         signals_changed();
         line_changed(now);
     }
-    // RTS is on CTS and reads as 0 when it is on: the firmware holds its output
-    // while it is 1. DTR is on DSR or DCD, which of the two being a setting of the
-    // firmware's, and is 1 when it is on: it counts S25 down while it is 0.
-    void signals_changed() { uart.inputs(uint8_t((signals & 2 ? 0 : 0x10) | (signals & 1 ? 0xa0 : 0))); }
+    // RTS is on CTS: with AT&R2 the firmware sends only while that is 1. DTR is on DSR
+    // or DCD, which of the two being a setting of the firmware's: it counts S25 down
+    // while that is 0.
+    void signals_changed() { uart.inputs(uint8_t((signals & 2 ? 0x10 : 0) | (signals & 1 ? 0xa0 : 0))); }
 
     static constexpr uint32_t SLICE = 320; // about 13 us
     I386<Imodem> cpu;
@@ -420,6 +438,7 @@ public:
     SectorFlash flash{memory.data() + CHIP};
     InterruptPair interrupts;
     Counters counters;
+    Dma dma;
     AttentionDetector attention;
     Uart uart, other_uart;
     SerialLine line;

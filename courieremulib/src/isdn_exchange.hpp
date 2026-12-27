@@ -32,8 +32,18 @@ public:
     // How the caller will use it, which the network passes on as it is.
     const Frame &compatibility() const { return compatibility_; }
 
-    // The modem starts again: the line stays, and it has no links or call.
-    void restart() { links_.clear(); terminals_.clear(); outgoing_.clear(); arrives_ = NEVER_; forget(); }
+    // The modem starts again, so that its chip lets go of the line. There are no links
+    // or call, and the network brings the line up once more.
+    void restart() {
+        chip_.line_state(0);
+        step_ = 0;
+        began_ = now_;
+        links_.clear();
+        terminals_.clear();
+        outgoing_.clear();
+        arrives_ = NEVER_;
+        forget();
+    }
 
     // Offer the modem a call. False if it has one.
     bool offer(const std::string &from, const std::string &to, unsigned bearer, const Frame &compatibility = {}) {
@@ -66,6 +76,7 @@ public:
     // The far end has cleared, or refused.
     void clear(unsigned cause = NORMAL_CLEARING) {
         if (call_ == NONE || call_ == CLEARING) return;
+        cause_ = cause;
         if (call_ == OFFERED) { forget(); return; }
         Frame m = message(DISCONNECT, ours_);
         add(m, CAUSE, {0x82, uint8_t(0x80 | cause)});
@@ -76,6 +87,7 @@ public:
 
     // The octets of the call.
     void hear(uint8_t octet) { if (call_ == ACTIVE) chip_.b_in[channel_].push_back(octet); }
+    size_t unheard() const { return chip_.b_in[channel_].size(); }
     bool said(uint8_t &octet) {
         auto &from = chip_.b_out[channel_];
         if (call_ != ACTIVE || from.empty()) return false;
@@ -88,7 +100,7 @@ public:
         now_ = now;
         // The network brings the line up in steps, as the modem's chip sees them.
         static constexpr uint8_t steps[] = {0, 4, 5};
-        if (step_ < 3 && now >= clock_ * 6 / 10 + step_ * (clock_ / 10)) chip_.line_state(steps[step_++]);
+        if (step_ < 3 && now >= began_ + clock_ * 6 / 10 + step_ * (clock_ / 10)) chip_.line_state(steps[step_++]);
         if (!chip_.activated()) return;
         for (; !chip_.sent.empty(); chip_.sent.pop_front()) receive(chip_.sent.front());
         timers();
@@ -118,6 +130,7 @@ private:
     IsdnController &chip_;
     uint64_t clock_, now_ = 0, call_timer_ = NEVER_, arrives_ = NEVER_;
     int step_ = 0, tries_ = 0;
+    uint64_t began_ = 0; // when it last had no line
     std::map<int, Link> links_;
     std::map<unsigned, int> terminals_; // the number each was given, by its own reference
     Call call_ = NONE;

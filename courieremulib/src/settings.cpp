@@ -42,8 +42,7 @@ uint8_t sum(const uint8_t *s, size_t size) {
     while (size) total += s[--size];
     return uint8_t(total);
 }
-uint16_t crc(const uint8_t *s, size_t size) {
-    unsigned c = 0xffff;
+uint16_t crc(const uint8_t *s, size_t size, unsigned c = 0xffff) {
     for (size_t i = 0; i < size; ++i) {
         c ^= s[i];
         for (int bit = 0; bit < 8; ++bit) c = c >> 1 ^ (c & 1 ? 0x8408 : 0);
@@ -61,6 +60,40 @@ void seal(uint8_t *r) {
     const uint16_t c = crc(r, CRC);
     r[CRC] = uint8_t(c);
     r[CRC + 1] = uint8_t(c >> 8);
+}
+
+// The I-modem has four such records too, whose CRC starts from another value. See
+// docs/imodem-config-sector.md.
+constexpr unsigned IMODEM_SEED = 0x169e;
+bool imodem_valid(const uint8_t *s) {
+    for (int i = 0; i < 4; ++i, s += RECORD)
+        if (crc(s, CRC, IMODEM_SEED) == (s[CRC] | s[CRC + 1] << 8)) return true;
+    return false;
+}
+void imodem_factory(uint8_t *s) {
+    using namespace courier_board;
+    std::memset(s, 0xff, COURIER_IMODEM_SETTINGS_SIZE);
+    // What it was sold with, as on the 403 that was read: without these ATI7 leaves
+    // out HST, V.34 and fax. Byte 0 says by clear bits which are given.
+    static constexpr uint8_t sold[] = {0xfa, 0x1f, 0x1e, 0x07, 0x1e, 0x00, 0x00};
+    std::memcpy(s, sold, sizeof sold);
+    s[0x2e] = 1;
+    // The line: National ISDN-1, *W=2, one modem, *M=0, en bloc, *O=0, and any TEI,
+    // *T1=0 and *T2=0. The SPIDs and numbers between are empty. That one of the
+    // switch types makes and takes calls without them.
+    s[0x1b0] = '2';
+    s[0x1b1] = '0';
+    std::memset(s + 0x1b2, 0, 0x206 - 0x1b2);
+    std::memset(s + 0x206, '0', 5);
+    static constexpr uint8_t versions[] = {7, 0, 8, 0};
+    std::memcpy(s + 0x20b, versions, sizeof versions);
+    std::memcpy(s + 0x24d, FACTORY_PROFILE_IMODEM, sizeof FACTORY_PROFILE_IMODEM);
+    s[0x25e] = 0x06; // &C1&D2, which this one stores: the others start so
+    static constexpr uint8_t number[] = {1, 0, 1, 0};
+    std::memcpy(s + NUMBER, number, sizeof number);
+    const uint16_t c = crc(s, CRC, IMODEM_SEED);
+    s[CRC] = uint8_t(c);
+    s[CRC + 1] = uint8_t(c >> 8);
 }
 
 // The profile of either model, from its first byte.
@@ -146,11 +179,15 @@ constexpr int PHONE = 24;
 
 extern "C" {
 
-size_t courier_settings_size(int model) { return model == COURIER_MODEL_V92 ? COURIER_V92_SETTINGS_SIZE : COURIER_SETTINGS_SIZE; }
+size_t courier_settings_size(int model) {
+    if (model == COURIER_MODEL_IMODEM) return COURIER_IMODEM_SETTINGS_SIZE;
+    return model == COURIER_MODEL_V92 ? COURIER_V92_SETTINGS_SIZE : COURIER_SETTINGS_SIZE;
+}
 
 void courier_settings_factory(uint8_t *s, size_t size) {
     using namespace courier_board;
     if (size == COURIER_SETTINGS_SIZE) std::memcpy(s, FACTORY_SETTINGS, size);
+    if (size == COURIER_IMODEM_SETTINGS_SIZE) imodem_factory(s);
     if (size != COURIER_V92_SETTINGS_SIZE) return;
     std::memset(s, 0xff, size);
     std::memset(s, 0, SUM);
@@ -170,6 +207,7 @@ void courier_settings_factory(uint8_t *s, size_t size) {
     seal(s);
 }
 int courier_settings_valid(const uint8_t *s, size_t size) {
+    if (size == COURIER_IMODEM_SETTINGS_SIZE) return imodem_valid(s);
     const Profile p = profile(s, size);
     return p.at && (size != COURIER_SETTINGS_SIZE || s[511] == sum(s, 510));
 }

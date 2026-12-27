@@ -1,5 +1,5 @@
 // The 80386EX's own peripherals, as far as the I-modem uses them: the two
-// interrupt controllers, the three counters and a serial channel. Names are the
+// interrupt controllers, the three counters, the DMA and a serial channel. Names are the
 // ones in Intel 272485-002.
 #pragma once
 #include <algorithm>
@@ -148,6 +148,79 @@ private:
     uint64_t ticks(uint64_t now) const { return base_ + (now - start_) / divider_; }
 };
 
+// The two DMA channels, as far as the firmware uses them, which is for its serial
+// channel when it has hardware flow control: 0 sends from memory, and 1 receives
+// into 2 KB of it, over and over. Each moves a byte when the serial channel is
+// ready, from its requester to its target, and only the end in memory advances.
+class Dma {
+public:
+    void reset() { *this = Dma(); }
+    static bool port(unsigned p) { return (p & ~0x1fu) == 0xf000 || ((p & ~0x1fu) == 0xf080 && p != 0xf092); }
+    uint8_t read(unsigned p) {
+        if (uint32_t *at = address(p)) return uint8_t(*at >> shift(p));
+        switch (p) {
+        case 0xf001: case 0xf003: return uint8_t(c_[p >> 1 & 1].count >> shift(p));
+        case 0xf098: case 0xf099: return uint8_t(c_[p & 1].count >> 16);
+        case 0xf008: { const uint8_t v = ended_; ended_ = 0; return v; }
+        case 0xf00f: return masked_;
+        case 0xf01c: return enabled_;
+        default: return 0;
+        }
+    }
+    void write(unsigned p, uint8_t v) {
+        if (uint32_t *at = address(p)) { put(*at, shift(p), v); c_[channel(p)].first = c_[channel(p)].target; return; }
+        switch (p) {
+        case 0xf001: case 0xf003: put(c_[p >> 1 & 1].count, shift(p), v); c_[p >> 1 & 1].length = c_[p >> 1 & 1].count; break;
+        case 0xf098: case 0xf099: put(c_[p & 1].count, 16, v); c_[p & 1].length = c_[p & 1].count; break;
+        case 0xf00a: masked_ = uint8_t((masked_ & ~(1 << (v & 1))) | (v & 4 ? 1 << (v & 1) : 0)); break;
+        case 0xf00b: c_[v & 1].again = v & 0x10; break;
+        case 0xf00c: second_ = false; break;
+        case 0xf00d: reset(); break;
+        case 0xf00e: masked_ = 0; break;
+        case 0xf00f: masked_ = v & 3; break;
+        case 0xf01c: enabled_ = v & 3; break;
+        case 0xf01e: ended_ = 0; break;
+        }
+    }
+    bool ready(int channel) const { return !(masked_ >> channel & 1); }
+    // The end in memory of the next byte: the requester of 0, and the target of 1.
+    uint32_t next(int channel) {
+        Channel &c = c_[channel];
+        uint32_t &at = channel ? c.target : c.requester;
+        const uint32_t here = at++;
+        if (c.count--) return here;
+        ended_ |= uint8_t(1 << channel);
+        c.count = 0xffffff;
+        if (c.again) { c.target = c.first; c.count = c.length; }
+        else masked_ |= uint8_t(1 << channel);
+        return here;
+    }
+    bool interrupting() const { return ended_ & enabled_; }
+
+private:
+    struct Channel { uint32_t target = 0, first = 0, requester = 0, count = 0, length = 0; bool again = false; } c_[2];
+    uint8_t masked_ = 3, enabled_ = 0, ended_ = 0;
+    bool second_ = false; // of the two bytes that some ports take in turn
+
+    static int channel(unsigned p) { return p == 0xf002 || p == 0xf012 || p == 0xf013 || p == 0xf083 || p == 0xf085; }
+    uint32_t *address(unsigned p) {
+        Channel &c = c_[channel(p)];
+        switch (p) {
+        case 0xf000: case 0xf002: case 0xf083: case 0xf085: case 0xf086: case 0xf087: return &c.target;
+        case 0xf010: case 0xf011: case 0xf012: case 0xf013: return &c.requester;
+        default: return nullptr;
+        }
+    }
+    int shift(unsigned p) {
+        if (p == 0xf083 || p == 0xf087) return 16;
+        if (p == 0xf085 || p == 0xf086) return 24;
+        const int which = second_ ? 8 : 0;
+        second_ = !second_;
+        return which + (p == 0xf011 || p == 0xf013 ? 16 : 0);
+    }
+    static void put(uint32_t &at, int shift, uint8_t v) { at = (at & ~(0xffu << shift)) | uint32_t(v) << shift; }
+};
+
 // A serial channel: a 16450, whose receiver samples the line at its own speed.
 class Uart {
 public:
@@ -164,6 +237,7 @@ public:
     }
     uint8_t outputs() const { return modem_ & 0x0f; }
     bool unread() const { return status_ & 1; }
+    bool full() const { return held_; } // the transmitter has no room
     bool interrupting() const { return cause() != 1; }
     uint64_t next() const { return std::min(sample_at_, sent_at_); }
     void advance(uint64_t now) {
