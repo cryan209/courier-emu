@@ -420,11 +420,13 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   - The 3453s have 80 accounts, so `ATI10` stops at each page for a key.
   - *Not solved: a leased line between two B/Cs (2.2.09)*, or a B/C and a C, fails its first training
     after V.34's phase 2. Two B/Cs got through on the third try, after about 180 s, and at `&M0` in 17 s.
-  - *Not solved: a V.34 call below 33600 from a 3453C to v90modem* has no error control and its data is damaged
-    (`run.py --outside tone --firmware v92_3453c --standard v34`, at any port speed below 38400, or
-    with `--port-speed 38400 --setup '&N14'`). It was so before these changes. V.34 at 33600, V.90 and
-    V.92 pass with `--port-speed 38400`; `--standard x2` connects at V.34. The 403 passes at 9600, and so
-    do two 3453s with each other.
+  - *V.34 calls from a 3453C to v90modem* failed at most line delays, at 9600 to 33600: no error control and
+    damaged data. V.34 has a modem send ones for a whole data frame before its data (B1, 10.1.3.1). The
+    3453's DSP sends 69, and then its transmit ring, which the 80186 may not have filled yet: whether
+    those are ones too depends on when the far end's signal arrives. v90modem calibrated itself on that
+    frame and lost the signal. It now places the rest on the constellation's grid. The fix is in
+    v90modem and in the V.92 copy of 86Box, neither pushed. The 403 sends all of B1. No real 3453
+    was asked. `pcm_call.cpp`, with the line's delay changed from 240 to 1200 samples, shows it.
 - USRobotics' own updates, 27 December 2026. The 20 and 25 MHz models now have the Intel 28F400 they
   are built with, and the modem rewrites it. 86Box keeps the result in the machine's `nvr` folder as
   `courier_com1_courier403.bin` and the like, one for each modem and firmware choice, and leaves the
@@ -447,6 +449,23 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
     reports success it keeps the new firmware, and in the middle of an update the old.
   - The firmware takes no command in the first 10 ms or so after DTR goes on.
   - Not tried: the internal modem, `FREELSD.EXE`, and Windows with USRobotics' `.INF` files.
+- The x2 upgrade, 27 December 2026: `tools/86box_call_smoke/x2_upgrade.cpp`, in the library, not in
+  86Box. In 1997 x2 was an extra: load the code, call USRobotics, `AT&F1S0=0&W`, power off and on.
+  D-Modem (`eceac3b`) does the host's part with `AT+X2UP=2`. A modem with its feature record at 15:
+  - 7.1.4, 7.2.1 and 7.3.14 called it at 33600/V.34, and it set the record to 31. `ATI7` shows x2
+    only after a power cycle, on 7.3.14 with V.90. x2 calls to v90modem then connect at 52000, 50666
+    and 46666, and V.90 on 7.3.14 at 52000; before the upgrade all of these were 33600/V.34.
+  - After 7.1.4 it needs `ATS30=1`. 7.3.14 without it: `REFUSED`, and still no x2.
+  - 7.4.16 and 4.03 have x2 whatever the record says; the upgrade only changes the record.
+  - The firmware writes the record without the checksum at the end of the settings, which `&W` puts
+    right. x2 was on after the power cycle without that too.
+  - *D-Modem loses many calls from a Courier with x2 on:* 4.03, 7.3.14. The Courier's carrier stops
+    so near the end of V.8's CJ that the last bit of its third zero octet is lost, and D-Modem goes
+    on with its JM until the time is up. Taking CJ one bit sooner (`v8_rx_bit()`, `v8_bits == 8`)
+    in a copy of D-Modem let all twelve calls tried connect: V.34 33600, V.90 45333-50666, x2 49333.
+    D-Modem itself is not changed. No real Courier was asked.
+  - *Not solved:* 7.1.4 and 7.2.1 with x2 on do not connect to D-Modem at x2. The CJ is good; it
+    loses the signal in x2's training. They do connect to v90modem.
 - V.90 and x2 with each version, 26 December 2026: `tools/86box_call_smoke/pcm_call.cpp`,
   which has the line of 86Box's board code between courieremulib and 86Box's v90modem.
   Each kind of call was made four times with 10,000 bytes each way, exact in all,
