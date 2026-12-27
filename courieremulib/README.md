@@ -94,7 +94,7 @@ begins where the loader would jump to, and the modem cannot be sent new firmware
 signal processor's ROM is the 403's.
 
 The board has an 80386EX, an Am79C30A for the line and the ASIC and signal processor
-of the others, which here has mu-law octets instead of a codec. The instructions take
+of the others, which here has G.711 octets instead of a codec. The instructions take
 the clocks in Intel's tables. The host is the ISDN network, by `courier_isdn_*()`: it
 sees the calls and moves the octets, and the library does Q.921 and Q.931. There is one
 call at a time, so no MultiLink PPP.
@@ -103,16 +103,31 @@ Tried with 3.0.2, each with 10,000 bytes or more both ways and a pause by RTS in
 
 | Call | Connects |
 |---|---|
-| from a 403 on a telephone line, and to one with `*V2=3` | 50666, V.90, V.42bis |
-| the same with `&N14` at the 403 (5,000 bytes) | 28800, V.34 |
-| two of them with `*V2=1`, V.120 | 64000 |
-| two of them with `*V2=2`, V.110 | 19200 |
+| from a 403 on a telephone line | 54666, V.90, V.42bis |
+| to one, with `*V2=3` | 52000, V.90, V.42bis |
+| from one with `&N14` (5,000 bytes) | 28800, V.34 |
+| from one, on mu-law (5,000 bytes) | 50666, V.90, V.42bis |
+| between two, the caller with `*V2=1`, V.120, or `*V2=6`, X.75 | 64000 |
+| between two, the caller with `*V2=2`, V.110 | 19200 |
 
-`*V2=0`, which is how it starts, has not connected two of them, and x2 and PPP have not
-been tried. No real I-modem has been compared.
+x2 with a 403 and PPP have not been tried. No real I-modem has been compared.
+
+The line is A-law, `*W=2A`, and the host has to give it speech and modem calls so. By
+G.711 the mu-law side of a call converts, but a data call's octets must not be changed.
+A modem on mu-law, `*W=2U`, works too, and is what 3.0.2 takes for this kind of
+exchange, but A-law is needed for `*V2=0`, how it starts, to answer digital calls.
+Two things in 3.0.2, and not in the model, make it so:
+
+- The one that answers hears HDLC and has the signal processor find out which protocol
+  it is, but tells it to look (command 6Bh) only on A-law. On mu-law it gives up after
+  7 s and resets the signal processor without starting it again. V.110 it does find.
+- The one that calls, on A-law with `*V2=0`, looks for flags at 64 and 56 kbit/s while
+  its tone detector's oscillator writes over how many it needs, so which it finds first
+  is chance: 12 of 16 calls connected. Give it `*V2=1`, `2`, `3` or `6` to say what to
+  call with, and of 8 with `*V2=1` all did.
 
 - A new modem's settings are what the firmware stores of its own after `AT&F1`, with
-  `&C1&D2` and an ISDN line: National ISDN-1 without numbers. The firmware's own
+  `&C1&D2` and an ISDN line: National ISDN-1 on A-law, without numbers. The firmware's own
   for an empty flash have no valid kind of exchange, and after a restart it makes no calls.
 - The ASIC finds the computer's speed, from the A of AT. It keeps what it hears until
   there is an AT, A/ or A>, and gives the processor an NMI.

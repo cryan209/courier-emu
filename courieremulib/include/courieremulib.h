@@ -67,7 +67,7 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
  * courier_line_*(), courier_speaker_read() and courier_set_ring() do nothing with
  * it. Of the option switches it has COMMANDS and FACTORY. Its settings can be stored,
  * but not read or changed with courier_settings_get() and the like: use commands,
- * and among them AT*W=, the kind of exchange, 2 (National ISDN-1) in a new modem. */
+ * and among them AT*W=, the kind of exchange, 2A (National ISDN-1, A-law) in a new modem. */
 #define COURIER_MODEL_IMODEM 3
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 /* The countries that its firmware can be set for, by the number COUNTRY has in
@@ -135,7 +135,7 @@ void   courier_set_ring(courier_t *modem, int ringing);
 #define COURIER_BEARER_SPEECH   0x00
 #define COURIER_BEARER_DATA     0x08
 #define COURIER_BEARER_DATA_56K 0x09
-#define COURIER_BEARER_AUDIO    0x10 /* a modem's call, mu-law, and from the telephone network */
+#define COURIER_BEARER_AUDIO    0x10 /* a modem's call, and from the telephone network */
 typedef struct {
     char number[33]; /* that is called */
     unsigned bearer;
@@ -158,8 +158,10 @@ void courier_isdn_answer(courier_t *modem);
 void courier_isdn_clear(courier_t *modem, unsigned cause);
 /* The call's channel, 8000 octets a second each way while it is active, FFh if there
  * are none. The first bit on the line is the highest. About a second is kept.
- * In an audio call they are mu-law. 32767 on courier_line_*() is 5.54 dB above
- * mu-law's largest. */
+ * In a speech or audio call they are A-law, or mu-law for a modem that is on that by
+ * AT*W=2U. It does not say so in its calls, and refuses one that does. By G.711 the
+ * mu-law side converts between the two, but never the octets of a data call. 32767 on
+ * courier_line_*() is 5.54 dB above the largest of either. */
 size_t courier_isdn_write(courier_t *modem, const uint8_t *octets, size_t count);
 size_t courier_isdn_read(courier_t *modem, uint8_t *octets, size_t count);
 

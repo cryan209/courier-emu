@@ -1,7 +1,8 @@
 // An I-modem and another modem, and the network between: one calls the other, and
 // once they connect each sends the other a block of data. The other is an I-modem
-// too, or a Courier on a telephone line, which the network makes mu-law of.
-//   courier_isdn ROM[,ANSWERER_ROM] DSP_ROM[,ANSWERER_DSP_ROM] SECONDS BYTES [CALLER_INIT [ANSWERER_INIT]]
+// too, or a Courier on a telephone line, which the network makes A-law of, or mu-law
+// if LAW is u, for an I-modem that is on it by AT*W=2U.
+//   courier_isdn ROM[,ANSWERER_ROM] DSP_ROM[,ANSWERER_DSP_ROM] SECONDS BYTES [CALLER_INIT [ANSWERER_INIT [LAW]]]
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,31 +15,20 @@
 
 #include "courieremulib.h"
 #include "exchange.hpp"
+#include "../../native/g711.hpp"
 
 static std::vector<uint8_t> load(const std::string &path) {
     std::ifstream f(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
-static uint8_t to_mu_law(double x) {
-    int v = int(std::lround(std::clamp(x, -32635.0, 32635.0)));
-    const int sign = v < 0 ? 0x80 : 0;
-    v = std::abs(v) + 132;
-    int segment = 7;
-    while (segment && !(v & 0x80 << segment)) --segment;
-    return uint8_t(~(sign | segment << 4 | (v >> (segment + 3) & 15)));
-}
-static int from_mu_law(uint8_t u) {
-    u = uint8_t(~u);
-    const int v = (((u & 15) << 3) + 132) << (u >> 4 & 7);
-    return u & 0x80 ? 132 - v : v - 132;
-}
-static const double LINE_TO_MU_LAW = std::pow(10, 5.54 / 20);
+namespace g711 = courier::g711;
+static const double LINE_TO_G711 = std::pow(10, 5.54 / 20);
 
 struct End {
     courier_t *modem = nullptr;
     const char *name = "";
-    bool isdn = false, online = false, up = false;
+    bool isdn = false, a_law = false, online = false, up = false;
     std::string text, received, to_send;
     size_t sent = 0;
     int state = COURIER_CALL_NONE;
@@ -56,13 +46,14 @@ struct End {
             if (through) courier_isdn_read(modem, out, 8);
             return;
         }
-        if (through) for (int i = 0; i < 8; ++i) line_in[i] = int16_t(std::lround(from_mu_law(in[i]) / LINE_TO_MU_LAW));
+        if (through) for (int i = 0; i < 8; ++i) line_in[i] = int16_t(std::lround((a_law ? g711::decode_alaw(in[i]) : g711::decode_ulaw(in[i])) / LINE_TO_G711));
         courier_line_write(modem, line_in, 8);
         courier_run(modem, 1000);
         courier_line_read(modem, line_out, 8);
         for (int i = 0; i < 8; ++i) {
             line_in[i] = exchange.step(up, line_out[i]);
-            out[i] = to_mu_law(line_out[i] * LINE_TO_MU_LAW);
+            const auto v = int16_t(std::lround(std::clamp(line_out[i] * LINE_TO_G711, -32768.0, 32767.0)));
+            out[i] = a_law ? g711::encode_alaw(v) : g711::encode_ulaw(v);
         }
     }
     void listen(double now) {
@@ -82,7 +73,7 @@ struct End {
 };
 
 int main(int argc, char **argv) {
-    if (argc < 5) { std::fprintf(stderr, "usage: courier_isdn ROM[,ANSWERER_ROM] DSP_ROM[,ANSWERER_DSP_ROM] SECONDS BYTES [CALLER_INIT [ANSWERER_INIT]]\n"); return 2; }
+    if (argc < 5) { std::fprintf(stderr, "usage: courier_isdn ROM[,ANSWERER_ROM] DSP_ROM[,ANSWERER_DSP_ROM] SECONDS BYTES [CALLER_INIT [ANSWERER_INIT [LAW]]]\n"); return 2; }
     End a, b;
     a.name = "caller  ";
     b.name = "answerer";
@@ -95,6 +86,7 @@ int main(int argc, char **argv) {
         e->modem = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, COURIER_BOARD_EXTERNAL);
         if (!e->modem) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
         e->isdn = courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_IMODEM;
+        e->a_law = argc < 8 || argv[7][0] != 'u';
         e->exchange.outcome = Exchange::RING;
         courier_set_line(e->modem, 115200, 8, 'N', 1);
         courier_set_signals(e->modem, COURIER_DTR | COURIER_RTS);

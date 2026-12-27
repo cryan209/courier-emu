@@ -77,7 +77,10 @@ void imodem_factory(uint8_t *s) {
     // out HST, V.34 and fax. Byte 0 says by clear bits which are given.
     static constexpr uint8_t sold[] = {0xfa, 0x1f, 0x1e, 0x07, 0x1e, 0x00, 0x00};
     std::memcpy(s, sold, sizeof sold);
+    // The line's law has been chosen, and is A-law, *W=2A: on mu-law it does not find
+    // out what kind of digital call it answers.
     s[0x2e] = 1;
+    s[0x2f] = 0xfe;
     // The line: National ISDN-1, *W=2, one modem, *M=0, en bloc, *O=0, and any TEI,
     // *T1=0 and *T2=0. The SPIDs and numbers between are empty. That one of the
     // switch types makes and takes calls without them.
