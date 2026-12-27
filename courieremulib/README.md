@@ -90,8 +90,9 @@ CTR21 takes the American tones of `courier_pair` for busy; dial with `ATX1`.
 
 Its ROM is the firmware from 40000h, B8000h bytes, which is all that an update has.
 The end of the flash, with the loader, has not been read from any board, so the model
-begins where the loader would jump to, and the modem cannot be sent new firmware. The
-signal processor's ROM is the 403's.
+begins where the loader would jump to. `AT~X!` with USRobotics' .xmp file updates the
+firmware, as that is done by the firmware itself. PCSDL needs the loader and does not
+work. The signal processor's ROM is the 403's.
 
 The board has an 80386EX, an Am79C30A for the line and the ASIC and signal processor
 of the others, which here has G.711 octets instead of a codec. The instructions take
