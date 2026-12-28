@@ -211,6 +211,17 @@ int main(int argc, char **argv) {
     check(!courier_isdn_offer(m, nullptr, &offer) && wait(m, COURIER_CALL_RINGING, 5000), "and it takes a modem call");
     courier_free(m);
 
+    // In France it does not acknowledge the answer.
+    check(!courier_settings_set(kept.data(), size, "*W", 6) && !courier_settings_set_country(kept.data(), size, rom.data(), rom.size(), 15), "it can be set for France");
+    m = make(kept.data());
+    listen(m, 3000);
+    say(m, "AT");
+    courier_write(m, reinterpret_cast<const uint8_t *>("ATDT8406\r"), 9);
+    check(wait(m, COURIER_CALL_DIALLED, 5000), "it calls there");
+    courier_isdn_answer(m);
+    check(wait(m, COURIER_CALL_ACTIVE, 2000), "and has the channel when it is answered");
+    courier_free(m);
+
     std::printf("%d failed\n", failures);
     return failures != 0;
 }

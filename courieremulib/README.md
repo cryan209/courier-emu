@@ -136,8 +136,9 @@ Two things in 3.0.2, and not in the model, make it so:
   link up all the time, and 3.0.2 asks for that before it dials, but a European one starts
   it with the first call. No command sets the country; `courier_settings_set_country()` does. There it
   gives modem calls to its telephone socket, and rings for them only with `ATS67=8`.
-  1TR6, `*W=5`, is another protocol, which the network here does not speak, and with VNx,
-  `*W=6`, calls are answered but no data has gone through yet.
+  France's VNx, `*W=6`, is the same but for that. 1TR6, `*W=5`, is another protocol, which
+  the network here does not speak.
+- 3.0.2 gives a call up if the computer sends anything in the first 0.1 ms after CONNECT.
 - A new modem's settings are what the firmware stores of its own after `AT&F1`, with
   `&C1&D2` and an ISDN line: National ISDN-1 on A-law, without numbers. The firmware's own
   for an empty flash have no valid kind of exchange, and after a restart it makes no calls.
