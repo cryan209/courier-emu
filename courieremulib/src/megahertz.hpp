@@ -4,6 +4,9 @@
 // does to its ports; the code addresses below are TC110's, a flash page:address
 // or a plain address in program RAM.
 //
+// The XJ1560 before it, whose firmware is TB01R, is the same but for its clock and
+// half the flash.
+//
 // Program 0000-7fff is RAM, and 8000-ffff the flash page that port 806f holds.
 // Data space reaches the same RAM: 1:8002 copies code to data 1000 and jumps to
 // program 1000, and the echo canceller's filters are written and run that way.
@@ -28,12 +31,19 @@ namespace courier_board {
 
 class Megahertz : public Telephone {
 public:
-    static constexpr size_t PAGE = 0x8000, PAGES = 8;
-    // The settings have a block of the flash to themselves, 0:b000. In bytes.
-    static constexpr uint32_t SETTINGS = 0x6000, SETTINGS_SIZE = 0x2000;
-    // The codec clock's rows (2a57) give exactly three times each V.34 symbol
-    // rate from this. That the processor runs at it too is an assumption.
-    static constexpr uint32_t CLOCK_HZ = 46'080'000;
+    static constexpr size_t PAGE = 0x8000;
+    static constexpr uint32_t SETTINGS_SIZE = 0x2000;
+    struct Card {
+        const AmdFlash::Part &flash;
+        uint32_t settings; // they have a block of the flash to themselves
+        // The codec clock's rows (2a57) give exactly three times each V.34 symbol
+        // rate from this. That the processor runs at it too is an assumption, but
+        // ATI7 has twice this for "Clock Freq": 92.0 and 96.0 MHz.
+        uint32_t clock_hz;
+    };
+    static constexpr Card XJ5560{AmdFlash::F400_BOTTOM, 0x6000, 46'080'000};
+    static constexpr Card XJ1560{AmdFlash::F200_TOP, 0x3a000, 48'000'000}; // 1:ee94
+    const Card &card;
 
     std::deque<uint8_t> from_host, to_host;
     std::vector<uint8_t> flash; // low byte first
@@ -43,9 +53,9 @@ public:
     // `rom` is the 3453B's, of which this takes the first 4K words. Without it
     // the core fetches the RAM there, where the firmware keeps a copy of the
     // vectors. That does for commands but not for calls.
-    explicit Megahertz(std::vector<uint8_t> image, const std::vector<uint16_t> &rom = {})
-        : flash(std::move(image)), chip_(flash.data()), core_(courier::C5xCore::Model::C52) {
-        if (flash.size() != AmdFlash::SIZE) throw std::invalid_argument("the flash is 512 KB");
+    Megahertz(const Card &which, std::vector<uint8_t> image, const std::vector<uint16_t> &rom = {})
+        : card(which), flash(std::move(image)), chip_(card.flash, flash.data()), core_(courier::C5xCore::Model::C52) {
+        if (flash.size() != card.flash.size) throw std::invalid_argument("not the size of the card's flash");
         if (!rom.empty()) {
             if (rom.size() < 0x1000) throw std::invalid_argument("the mask ROM is 4K words");
             core_.load_rom(rom.data(), 0x1000);
@@ -67,7 +77,7 @@ public:
         interrupt_ = false;
         core_.reset();
         core_.configure_line_frame_interrupt(5, 0xffff);
-        core_.set_line_input_rate(LINE_RATE * COURIER_CYCLE, 4, false);
+        core_.set_line_input_rate(LINE_RATE * courier_cycle_, 4, false);
         core_.clear_line_tx();
         transmit_ = monitor_ = {};
         latch_ = {};
@@ -75,7 +85,7 @@ public:
         latch_[15] = 0x20;
         int16_t none;
         core_.take_monitor(&none, 0);
-        next_line_ = CYCLES_PER_LINE / 2;
+        next_line_ = cycles_per_line_ / 2;
         select(0);
         // Page 0's first instructions clear 0000-7fff, so they run up here.
         core_.set_pc(0x8000);
@@ -116,7 +126,7 @@ public:
     // As a 16550's modem control register, seen from the other end.
     bool data_set_ready() const { return uart_.modem & 0x01; }
     bool carrier() const { return uart_.modem & 0x08; }
-    double sample_rate() const { return double(core_.codec_sample_rate_millihz()) / 1000 / COURIER_CYCLE; }
+    double sample_rate() const { return double(core_.codec_sample_rate_millihz()) / 1000 / courier_cycle_; }
     const courier::C5xCore &core() const { return core_; }
     unsigned page() const { return page_; }
 
@@ -124,9 +134,9 @@ private:
     static constexpr unsigned INT2 = 1; // its bit in IFR and IMR
     static constexpr unsigned SLICE = 500;
     static constexpr size_t FIFO = 16;
-    static constexpr unsigned CYCLES_PER_LINE = CLOCK_HZ / LINE_RATE;
+    const unsigned cycles_per_line_ = card.clock_hz / LINE_RATE;
     // The core's codec and the resampler reckon in the Courier's 40.32 MHz.
-    static constexpr double COURIER_CYCLE = 40'320'000.0 / CLOCK_HZ;
+    const double courier_cycle_ = 40'320'000.0 / card.clock_hz;
     // The Courier's, which has the same codec; the card's has not been measured.
     static constexpr double TRANSMIT_LOSS = 0.2692;
     // Port 805b, as the handler takes its bits apart (114e-11bb).
@@ -166,19 +176,19 @@ private:
         spacing_ = codec.frame_period;
         const double latest = double(codec.line_frame_next_cycle) - spacing_;
         for (size_t i = 0; i < n; ++i) {
-            const double when = (latest - spacing_ * double(n - 1 - i)) * COURIER_CYCLE;
+            const double when = (latest - spacing_ * double(n - 1 - i)) * courier_cycle_;
             transmit_.put(when, int16_t(sent[i]));
             monitor_.put(when, heard[i]);
         }
         core_.clear_line_tx();
     }
     void line_sample() {
-        next_line_ += CYCLES_PER_LINE;
-        const int16_t sent = transmit_.take(spacing_ * COURIER_CYCLE), heard = monitor_.take(spacing_ * COURIER_CYCLE);
+        next_line_ += cycles_per_line_;
+        const int16_t sent = transmit_.take(spacing_ * courier_cycle_), heard = monitor_.take(spacing_ * courier_cycle_);
         push(line_out, off_hook() ? int16_t(std::lround(sent * TRANSMIT_LOSS)) : int16_t(0));
         push(speaker_out, latch_[15] & 0x20 ? int16_t(0) : heard); // port 805f, low for sound
         // Ringing current is 20 cycles a second.
-        const bool high = ringing && core_.cycle_count() / (CLOCK_HZ / 40) % 2;
+        const bool high = ringing && core_.cycle_count() / (card.clock_hz / 40) % 2;
         if (high != bool(uart_.lines & RING)) {
             uart_.lines = uint16_t((uart_.lines ^ RING) | RING >> 4);
             uart_.events |= EVENT_LINES;
@@ -196,7 +206,7 @@ private:
     }
 
     void select(unsigned page) {
-        page_ = page % PAGES;
+        page_ = page % unsigned(flash.size() / (PAGE * 2));
         show();
     }
     // What the flash gives at 8000-ffff: the page or its identity.
@@ -216,14 +226,14 @@ private:
         const uint64_t before = chip_.changes;
         chip_.write(word, v);
         const bool changed = chip_.changes != before;
-        if (changed && (word * 2 < SETTINGS || word * 2 >= SETTINGS + SETTINGS_SIZE)) ++firmware_changes;
+        if (changed && (word * 2 < card.settings || word * 2 >= card.settings + SETTINGS_SIZE)) ++firmware_changes;
         if (changed || chip_.array() != shown_) show();
     }
     bool shown_ = false;
 
     uint64_t character() const {
         const unsigned bits = 7 + (uart_.control & 3) + (uart_.control & 4 ? 1 : 0) + (uart_.control & 8 ? 1 : 0);
-        return uint64_t(CLOCK_HZ) * bits * std::max<uint16_t>(uart_.divisor, 1) / 115200;
+        return uint64_t(card.clock_hz) * bits * std::max<uint16_t>(uart_.divisor, 1) / 115200;
     }
     // One character each way in every character's time.
     void serve_uart() {

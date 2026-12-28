@@ -1,7 +1,8 @@
-// The Megahertz card as the library's interface has it.
+// The Megahertz cards as the library's interface has it.
 #pragma once
 #include <algorithm>
 #include <cstring>
+#include <initializer_list>
 
 #include "megahertz.hpp"
 #include "modem.hpp"
@@ -10,16 +11,20 @@ namespace courier_board {
 
 class MegahertzBoard final : public courier_modem {
 public:
-    static_assert(COURIER_MEGAHERTZ_ROM_SIZE == AmdFlash::SIZE && COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE);
+    static_assert(COURIER_MEGAHERTZ_ROM_SIZE == Megahertz::XJ5560.flash.size && COURIER_XJ1560_ROM_SIZE == Megahertz::XJ1560.flash.size &&
+                  COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE);
 
     // It starts with `mar *, ar1` and `ldp #0`, then sets its wait states. The
-    // firmware's own file leaves out the empty end of the flash.
-    static bool recognises(const uint8_t *rom, size_t size) {
-        return size > 0x78000 && size <= COURIER_MEGAHERTZ_ROM_SIZE && !std::memcmp(rom, "\x89\x8b\x00\xbc\x2a\xae", 6);
+    // firmware's own file leaves out the empty end of the flash. NULL if not a card's.
+    static const Megahertz::Card *recognise(const uint8_t *rom, size_t size) {
+        if (size < 6 || std::memcmp(rom, "\x89\x8b\x00\xbc\x2a\xae", 6)) return nullptr;
+        for (const auto *card : {&Megahertz::XJ5560, &Megahertz::XJ1560})
+            if (size > card->flash.size - 0x8000 && size <= card->flash.size) return card;
+        return nullptr;
     }
 
-    MegahertzBoard(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, const uint8_t *settings)
-        : card_(whole(rom, size, settings), words(dsp_rom)) {}
+    MegahertzBoard(const Megahertz::Card &card, const uint8_t *rom, size_t size, const uint8_t *dsp_rom, const uint8_t *settings)
+        : card_(card, whole(card, rom, size, settings), words(dsp_rom)) {}
 
     void reset() override {
         stopped_ = false;
@@ -30,13 +35,13 @@ public:
         ready_ = false;
     }
     void run_for(uint32_t us) override {
-        part_ += uint64_t(us) * (Megahertz::CLOCK_HZ / 10000);
+        part_ += uint64_t(us) * (card_.card.clock_hz / 10000);
         now_ += part_ / 100;
         part_ %= 100;
         if (stopped_) return;
         // The UART is the card's, and its firmware sets it up when it starts: a PC
         // that opens the port does so after that.
-        if (!ready_ && now_ > Megahertz::CLOCK_HZ / 2) {
+        if (!ready_ && now_ > card_.card.clock_hz / 2) {
             ready_ = true;
             card_.set_line(baud_, format_);
             lines();
@@ -64,7 +69,7 @@ public:
     unsigned status() const override {
         return (card_.clear_to_send() ? COURIER_CTS : 0) | (card_.data_set_ready() ? COURIER_DSR : 0) | (card_.carrier() ? COURIER_DCD : 0);
     }
-    const uint8_t *settings() const override { return card_.flash.data() + Megahertz::SETTINGS; }
+    const uint8_t *settings() const override { return card_.flash.data() + card_.card.settings; }
     const uint8_t *rom(uint64_t &changes) const override {
         changes = card_.firmware_changes;
         return card_.flash.data();
@@ -90,10 +95,10 @@ private:
     bool ready_ = false, stopped_ = false;
 
     void lines() { card_.set_lines(signals_ & COURIER_DTR, signals_ & COURIER_RTS); }
-    static std::vector<uint8_t> whole(const uint8_t *rom, size_t size, const uint8_t *settings) {
+    static std::vector<uint8_t> whole(const Megahertz::Card &card, const uint8_t *rom, size_t size, const uint8_t *settings) {
         std::vector<uint8_t> flash(rom, rom + size);
-        flash.resize(COURIER_MEGAHERTZ_ROM_SIZE, 0xff);
-        if (settings) std::memcpy(flash.data() + Megahertz::SETTINGS, settings, COURIER_MEGAHERTZ_SETTINGS_SIZE);
+        flash.resize(card.flash.size, 0xff);
+        if (settings) std::memcpy(flash.data() + card.settings, settings, COURIER_MEGAHERTZ_SETTINGS_SIZE);
         return flash;
     }
     static std::vector<uint16_t> words(const uint8_t *rom) {

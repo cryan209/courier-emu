@@ -28,7 +28,8 @@ typedef struct courier_modem courier_t;
 
 /* A whole flash, or as much of it as a file has, and the settings block in it. */
 #define COURIER_MEGAHERTZ_ROM_SIZE      0x80000u
-#define COURIER_MEGAHERTZ_SETTINGS_SIZE 0x2000u
+#define COURIER_XJ1560_ROM_SIZE         0x40000u
+#define COURIER_MEGAHERTZ_SETTINGS_SIZE 0x2000u /* of either */
 
 /* The four-bit board strap. The firmware calls 7 and 11 external too, but
  * USRobotics' updates are only for 2, 9, 12 and 13. */
@@ -78,12 +79,14 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
  * country, US/Canada. The network here does not speak 1TR6. For the rest use commands. */
 #define COURIER_MODEL_IMODEM 3
 /* The 3Com/Megahertz XJ5560, a PC Card modem with V.34 and x2 (firmware TC110), and
- * V.90 too (TC204, TC206). One processor does it
- * all, of which `dsp_rom` is the early 3453B's ROM. It has no option switches and of
- * the lamps only OH, CS and CD. courier_rom() has COURIER_MEGAHERTZ_ROM_SIZE bytes,
- * however many courier_new() was given. Of its settings the functions below know only
- * courier_settings_factory(). */
+ * V.90 too (TC204, TC206). One processor does it all, of which `dsp_rom` is the early
+ * 3453B's ROM. It has no option switches and of the lamps only OH, CS and CD.
+ * courier_rom() has COURIER_MEGAHERTZ_ROM_SIZE bytes, however many courier_new() was
+ * given. Of its settings the functions below know only courier_settings_factory(). */
 #define COURIER_MODEL_MEGAHERTZ 4
+/* The XJ1560, an earlier card with x2 (firmware TB01R). The same, but courier_rom() has
+ * COURIER_XJ1560_ROM_SIZE bytes. */
+#define COURIER_MODEL_XJ1560 5
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 /* Whether an I-modem's firmware agrees with the CRC at its end. After an update that
  * was broken off it does not, and as the loader that would wait for another is not in

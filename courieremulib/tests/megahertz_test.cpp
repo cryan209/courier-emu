@@ -1,6 +1,7 @@
 // The Megahertz card through the library's interface: commands at several speeds,
 // and settings that AT&W saves and a new modem starts with.
 //   megahertz_test FLASH
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -35,8 +36,9 @@ static bool has(const std::string &text, const char *what) { return text.find(wh
 int main(int argc, char **argv) {
     std::ifstream f(argc > 1 ? argv[1] : "", std::ios::binary);
     const std::vector<uint8_t> rom((std::istreambuf_iterator<char>(f)), {});
-    CHECK(courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_MEGAHERTZ);
-    CHECK(courier_settings_size(COURIER_MODEL_MEGAHERTZ) == COURIER_MEGAHERTZ_SETTINGS_SIZE);
+    const int model = courier_rom_model(rom.data(), rom.size());
+    CHECK(model == (rom.size() > COURIER_XJ1560_ROM_SIZE ? COURIER_MODEL_MEGAHERTZ : COURIER_MODEL_XJ1560));
+    CHECK(courier_settings_size(model) == COURIER_MEGAHERTZ_SETTINGS_SIZE);
     std::vector<uint8_t> settings(COURIER_MEGAHERTZ_SETTINGS_SIZE), wrong(COURIER_DSP_ROM_SIZE);
     courier_settings_factory(settings.data(), settings.size());
     CHECK(!courier_new(rom.data(), rom.size(), wrong.data(), wrong.size(), nullptr, 0));
@@ -51,7 +53,7 @@ int main(int argc, char **argv) {
     };
     for (uint32_t baud : {300, 1200, 19200, 115200}) {
         courier_t *m = start(nullptr, baud);
-        CHECK(has(command(m, "ATI3"), " Modem"));
+        CHECK(has(command(m, "ATI3"), model == COURIER_MODEL_XJ1560 ? "XJ/CC1560" : " Modem"));
         CHECK(has(command(m, "ATI4"), ("BAUD=" + std::to_string(baud) + " ").c_str()));
         CHECK(courier_status(m) & COURIER_CTS);
         CHECK(!(courier_status(m) & COURIER_DCD) && !courier_off_hook(m));
@@ -72,6 +74,12 @@ int main(int argc, char **argv) {
     CHECK(has(command(m, "ATS0?"), "003"));
     // Often enough to fill the block, which it then has to erase.
     for (int i = 0; i < 40; ++i) CHECK(has(command(m, "ATS0=" + std::to_string(i % 9) + "&W"), "OK"));
+    // And erases nothing else.
+    const uint8_t *now = courier_rom(m, &changes);
+    const size_t block = size_t(courier_settings(m) - now);
+    CHECK(changes == 0 && block + settings.size() <= rom.size());
+    CHECK(!std::memcmp(now, rom.data(), block));
+    CHECK(std::equal(rom.begin() + block + settings.size(), rom.end(), now + block + settings.size()));
     std::vector<uint8_t> later(courier_settings(m), courier_settings(m) + settings.size());
     courier_free(m);
 
