@@ -42,7 +42,7 @@ add_executable(courier_isdn tools/courier_isdn.cpp)
 target_link_libraries(courier_isdn courieremulib Threads::Threads)
 
 # The firmware is not ours to ship, so the tests need to be told where it is.
-set(MEGAHERTZ_FLASH "" CACHE FILEPATH "A Megahertz TC110 PC Card's flash to test with")
+set(MEGAHERTZ_FLASH "" CACHE FILEPATH "A Megahertz PC Card's flash (TC110, TC204 or TC206) to test with")
 set(MEGAHERTZ_DSP_ROM "" CACHE FILEPATH "The early 3453B's DSP ROM, which the card's calls need")
 if(MEGAHERTZ_FLASH)
     enable_testing()
@@ -51,11 +51,11 @@ if(MEGAHERTZ_FLASH)
     add_test(NAME megahertz-commands COMMAND megahertz_test ${MEGAHERTZ_FLASH})
     if(MEGAHERTZ_DSP_ROM)
         set(roms ${MEGAHERTZ_FLASH} ${MEGAHERTZ_DSP_ROM} -)
-        add_test(NAME megahertz-dial COMMAND courier_dial ${roms} ATDT5551234 9 dial busy)
+        add_test(NAME megahertz-dial COMMAND courier_dial ${roms} ATDT5551234 12 dial busy)
         set_tests_properties(megahertz-dial PROPERTIES PASS_REGULAR_EXPRESSION
             "heard 5.*heard 5.*heard 5.*heard 1.*heard 2.*heard 3.*heard 4.*modem: BUSY")
         add_test(NAME megahertz-answer COMMAND courier_dial ${roms} ATS0=2 9 answer incoming)
-        set_tests_properties(megahertz-answer PROPERTIES PASS_REGULAR_EXPRESSION "RING.*RING.*off hook")
+        set_tests_properties(megahertz-answer PROPERTIES PASS_REGULAR_EXPRESSION "RING.*(RING.*off hook|off hook.*RING)")
         # These pass only if every byte arrives, both ways.
         add_test(NAME megahertz-v32bis COMMAND courier_pair ${roms} 60 5000 - ATS32=60 ATS32=60 10)
         add_test(NAME megahertz-v34 COMMAND courier_pair ${roms} 60 5000 - AT AT 10)

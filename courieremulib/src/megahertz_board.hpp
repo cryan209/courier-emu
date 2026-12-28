@@ -10,7 +10,7 @@ namespace courier_board {
 
 class MegahertzBoard final : public courier_modem {
 public:
-    static_assert(COURIER_MEGAHERTZ_ROM_SIZE == BootBlockFlash::SIZE && COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE);
+    static_assert(COURIER_MEGAHERTZ_ROM_SIZE == AmdFlash::SIZE && COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE);
 
     // It starts with `mar *, ar1` and `ldp #0`, then sets its wait states. The
     // firmware's own file leaves out the empty end of the flash.

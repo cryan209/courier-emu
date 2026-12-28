@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
     };
     for (uint32_t baud : {300, 1200, 19200, 115200}) {
         courier_t *m = start(nullptr, baud);
-        CHECK(has(command(m, "ATI3"), "x2 Modem"));
+        CHECK(has(command(m, "ATI3"), " Modem"));
         CHECK(has(command(m, "ATI4"), ("BAUD=" + std::to_string(baud) + " ").c_str()));
         CHECK(courier_status(m) & COURIER_CTS);
         CHECK(!(courier_status(m) & COURIER_DCD) && !courier_off_hook(m));
@@ -61,7 +61,8 @@ int main(int argc, char **argv) {
     uint64_t changes = 1;
     courier_t *m = start(settings.data(), 115200);
     CHECK(has(command(m, "ATS0?"), "000"));
-    CHECK(has(command(m, "ATS0=3S7=45&W"), "OK"));
+    // The V.90 firmware starts with the factory profile unless told not to.
+    CHECK(has(command(m, "ATY0S0=3S7=45&W"), "OK"));
     std::memcpy(settings.data(), courier_settings(m), settings.size());
     courier_rom(m, &changes);
     CHECK(changes == 0); // the settings are not firmware

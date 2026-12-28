@@ -77,7 +77,8 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
  * NET3, 5 Germany's 1TR6 and 6 France's VNx. With 4 and up it makes no call in the first
  * country, US/Canada. The network here does not speak 1TR6. For the rest use commands. */
 #define COURIER_MODEL_IMODEM 3
-/* The 3Com/Megahertz TC110, a PC Card modem with V.34 and x2. One processor does it
+/* The 3Com/Megahertz XJ5560, a PC Card modem with V.34 and x2 (firmware TC110), and
+ * V.90 too (TC204, TC206). One processor does it
  * all, of which `dsp_rom` is the early 3453B's ROM. It has no option switches and of
  * the lamps only OH, CS and CD. courier_rom() has COURIER_MEGAHERTZ_ROM_SIZE bytes,
  * however many courier_new() was given. Of its settings the functions below know only

@@ -1,7 +1,8 @@
-// The 3Com/Megahertz TC110 PC Card modem: one TMS320C5x that is controller and
-// signal processor both, 512 KB of flash, a UART towards the PC and an AC01
-// codec. Worked out from what the card's firmware does to its ports; the code
-// addresses below are flash page:address, or a plain address in program RAM.
+// The 3Com/Megahertz XJ5560 PC Card modem, whose firmware is TC and a number:
+// one TMS320C5x that is controller and signal processor both, 512 KB of flash,
+// a UART towards the PC and an AC01 codec. Worked out from what the firmware
+// does to its ports; the code addresses below are TC110's, a flash page:address
+// or a plain address in program RAM.
 //
 // Program 0000-7fff is RAM, and 8000-ffff the flash page that port 806f holds.
 // Data space reaches the same RAM: 1:8002 copies code to data 1000 and jumps to
@@ -11,7 +12,7 @@
 // each routine that the card's firmware calls there starts at that very address.
 #pragma once
 
-#include "boot_block_flash.hpp"
+#include "amd_flash.hpp"
 #include "c5x_core.h"
 #include "dsp.hpp"
 
@@ -43,8 +44,8 @@ public:
     // the core fetches the RAM there, where the firmware keeps a copy of the
     // vectors. That does for commands but not for calls.
     explicit Megahertz(std::vector<uint8_t> image, const std::vector<uint16_t> &rom = {})
-        : flash(std::move(image)), chip_(flash.data(), true), core_(courier::C5xCore::Model::C52) {
-        if (flash.size() != BootBlockFlash::SIZE) throw std::invalid_argument("the flash is 512 KB");
+        : flash(std::move(image)), chip_(flash.data()), core_(courier::C5xCore::Model::C52) {
+        if (flash.size() != AmdFlash::SIZE) throw std::invalid_argument("the flash is 512 KB");
         if (!rom.empty()) {
             if (rom.size() < 0x1000) throw std::invalid_argument("the mask ROM is 4K words");
             core_.load_rom(rom.data(), 0x1000);
@@ -147,7 +148,7 @@ private:
     } uart_;
     struct Clock { uint16_t high = 0, low = 0, part = 0, of = 0; } clock_;
 
-    BootBlockFlash chip_;
+    AmdFlash chip_;
     courier::C5xCore core_;
     std::array<uint16_t, 0x20> latch_{}; // ports 8050-806f
     unsigned page_ = 0;
@@ -198,24 +199,25 @@ private:
         page_ = page % PAGES;
         show();
     }
-    // What the flash gives at 8000-ffff: the page, or its identity or status.
+    // What the flash gives at 8000-ffff: the page or its identity.
     void show() {
         std::vector<uint16_t> words(PAGE);
-        const uint32_t base = uint32_t(page_ * PAGE * 2);
+        const uint32_t base = uint32_t(page_ * PAGE);
         const bool array = chip_.array();
         for (uint32_t i = 0; i < PAGE; ++i) {
-            const uint32_t a = base + i * 2;
-            words[i] = array ? uint16_t(flash[a] | flash[a + 1] << 8) : uint16_t(chip_.read(a) | chip_.read(a + 1) << 8);
+            const uint32_t a = base + i;
+            words[i] = array ? uint16_t(flash[a * 2] | flash[a * 2 + 1] << 8) : chip_.read(a);
         }
         core_.load_program(words.data(), PAGE, 0x8000);
         shown_ = array;
     }
     void program(uint16_t address, uint16_t v) {
-        const uint32_t a = uint32_t((page_ * PAGE + address - 0x8000) * 2);
+        const uint32_t word = uint32_t(page_ * PAGE + address - 0x8000);
         const uint64_t before = chip_.changes;
-        chip_.write(a, v, 0xffff, true);
-        if (chip_.changes != before && (a < SETTINGS || a >= SETTINGS + SETTINGS_SIZE)) ++firmware_changes;
-        if (!(shown_ && chip_.array())) show();
+        chip_.write(word, v);
+        const bool changed = chip_.changes != before;
+        if (changed && (word * 2 < SETTINGS || word * 2 >= SETTINGS + SETTINGS_SIZE)) ++firmware_changes;
+        if (changed || chip_.array() != shown_) show();
     }
     bool shown_ = false;
 
