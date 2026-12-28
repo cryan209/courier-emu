@@ -308,7 +308,7 @@ I-modem-specific meanings:
 | page offset | ATY14 position | established consumer |
 |---|---:|---|
 | `0x001` (`d2c7`) | 6 | modulation capability bits |
-| `0x002` (`d2c8`) | 5 | grouped code, precise meaning open |
+| `0x002` (`d2c8`) | 5 | the country, 0 US/Canada to 18 CTR21 |
 | `0x003` (`d2c9`) | 4 | fax capability; bit 0 means fitted |
 | `0x004` (`d2ca`) | 3 | product-name ` MODEM` suffix; bit 0 |
 | `0x005` (`d2cb`) | 2 | not yet identified |

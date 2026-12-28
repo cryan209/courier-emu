@@ -131,6 +131,13 @@ Two things in 3.0.2, and not in the model, make it so:
   Give it `*V2=1`, `2`, `3` or `6` to say what to call with, and it does not run the
   tone detector: all of 70 with `*V2=1` did, and of 30 with each of the others.
 
+- As a European modem it needs its country as well as the kind of exchange, `*W=4`, ETSI
+  NET3: without one, `US/Canada`, it says NO DIAL TONE. An American exchange has the data
+  link up all the time, and 3.0.2 asks for that before it dials, but a European one starts
+  it with the first call. No command sets the country; `courier_settings_set_country()` does. There it
+  gives modem calls to its telephone socket, and rings for them only with `ATS67=8`.
+  1TR6, `*W=5`, is another protocol, which the network here does not speak, and with VNx,
+  `*W=6`, calls are answered but no data has gone through yet.
 - A new modem's settings are what the firmware stores of its own after `AT&F1`, with
   `&C1&D2` and an ISDN line: National ISDN-1 on A-law, without numbers. The firmware's own
   for an empty flash have no valid kind of exchange, and after a restart it makes no calls.

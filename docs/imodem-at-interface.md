@@ -927,12 +927,13 @@ reachable and the other two strings are dead.
 
 `0xc0c17` tests it and appends `" MODEM"` to ATI7's product type.
 
-### `[d2c8]` -> `c8e4` - a grouped code, not identified
+### `[d2c8]` -> `c8e4` - the country
 
-Its one consumer is `0xbd1a1`, which splits it: repeatedly subtracting 8 into a
-quotient at `[d2b0]`, then translating the remainder through a table with
-`xlatb` into `[d2b1]`. A group-and-member code of some kind; which one is not
-established, and is not guessed at here.
+`0xb0e69` multiplies it by 0x72 and points `[e6d0]` at that entry of the table at
+`a400:c5dc`: US/Canada, Japan, Finland, Sweden, UK and on to International, 17, and
+CTR21, 18. `ATD` at `0xcc83a` looks for the data link being up only when it is 0, so
+with ETSI NET3, whose link is started by the first call, a modem without a country says
+NO DIAL TONE and one with any country calls.
 
 ### This does *not* fix `NO CARRIER`, and it corrects the previous section
 

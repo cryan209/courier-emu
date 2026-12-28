@@ -55,7 +55,10 @@ int main(int argc, char **argv) {
     check(courier_rom_model(rom.data(), rom.size() - 1) == -1, "but not with a byte missing");
     check(!courier_new(rom.data(), rom.size(), nullptr, 0, nullptr, 0), "it is refused without a DSP");
     char name[COURIER_COUNTRY_LENGTH + 1];
-    check(courier_rom_country(rom.data(), rom.size(), 0, name) == -1, "no countries are given for it");
+    int countries = 0;
+    std::string all;
+    for (; !courier_rom_country(rom.data(), rom.size(), countries, name); ++countries) all += std::string(name) + ";";
+    check(countries == 19 && all.rfind("US/Canada;Japan;Finland;Sweden;UK;", 0) == 0 && has(all, ";France;Germany;International;CTR21;"), "it has its countries", all);
 
     courier_t *m = make(nullptr);
     listen(m, 3000);
@@ -84,7 +87,8 @@ int main(int argc, char **argv) {
     check(before == after, "storing settings is not a change of the firmware");
     std::vector<uint8_t> kept(courier_settings(m), courier_settings(m) + size);
     check(courier_settings_valid(kept.data(), size) && !courier_settings_valid(std::vector<uint8_t>(size, 0xff).data(), size), "they are told from none");
-    check(courier_settings_get(kept.data(), size, "S0") == -1, "its settings are not read by name");
+    check(courier_settings_get(kept.data(), size, "S0") == -1, "most of its settings are not read by name");
+    check(courier_settings_get(kept.data(), size, "*W") == 2 && courier_settings_get(kept.data(), size, "COUNTRY") == 0, "but the line and the country are");
     courier_free(m);
     m = make(kept.data());
     listen(m, 3000);
@@ -183,6 +187,30 @@ int main(int argc, char **argv) {
     courier_stats(m, &s);
     check(!s.faults && !s.dsp_faults, "neither processor has met an instruction that does not exist");
     courier_free(m);
+
+    // On a European exchange, which it uses only with a country.
+    check(!courier_settings_set(kept.data(), size, "*W", 4) && courier_settings_set(kept.data(), size, "*W", 7) == -1, "it can be set for ETSI NET3");
+    m = make(kept.data());
+    listen(m, 3000);
+    check(has(say(m, "ATI12"), "ETSI NET3"), "it says so");
+    check(has(say(m, "ATDT8406", 3000), "NO DIAL TONE"), "as an American modem it makes no call there");
+    courier_free(m);
+    check(!courier_settings_set_country(kept.data(), size, rom.data(), rom.size(), 4) && courier_settings_valid(kept.data(), size), "it can be set for the UK");
+    check(courier_settings_set_country(kept.data(), size, rom.data(), rom.size(), countries) == -1, "but not for a country that it does not have");
+    m = make(kept.data());
+    listen(m, 3000);
+    say(m, "AT");
+    courier_write(m, reinterpret_cast<const uint8_t *>("ATDT8406\r"), 9);
+    check(wait(m, COURIER_CALL_DIALLED, 5000), "then it calls");
+    courier_isdn_answer(m);
+    check(wait(m, COURIER_CALL_ACTIVE, 2000), "and the far end answers");
+    courier_isdn_clear(m, 16);
+    check(wait(m, COURIER_CALL_NONE, 3000), "and hangs up");
+    listen(m, 1500);
+    offer.number[0] = 0;
+    check(!courier_isdn_offer(m, nullptr, &offer) && wait(m, COURIER_CALL_RINGING, 5000), "and it takes a modem call");
+    courier_free(m);
+
     std::printf("%d failed\n", failures);
     return failures != 0;
 }
