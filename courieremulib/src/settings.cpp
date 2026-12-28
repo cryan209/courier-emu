@@ -218,6 +218,7 @@ extern "C" {
 
 size_t courier_settings_size(int model) {
     if (model == COURIER_MODEL_IMODEM) return COURIER_IMODEM_SETTINGS_SIZE;
+    if (model == COURIER_MODEL_MEGAHERTZ) return COURIER_MEGAHERTZ_SETTINGS_SIZE;
     return model == COURIER_MODEL_V92 ? COURIER_V92_SETTINGS_SIZE : COURIER_SETTINGS_SIZE;
 }
 
@@ -225,6 +226,10 @@ void courier_settings_factory(uint8_t *s, size_t size) {
     using namespace courier_board;
     if (size == COURIER_SETTINGS_SIZE) std::memcpy(s, FACTORY_SETTINGS, size);
     if (size == COURIER_IMODEM_SETTINGS_SIZE) imodem_factory(s);
+    if (size == COURIER_MEGAHERTZ_SETTINGS_SIZE) { // as its firmware file has them
+        std::memset(s, 0xff, size);
+        std::memset(s, 0, 0x200);
+    }
     if (size != COURIER_V92_SETTINGS_SIZE) return;
     std::memset(s, 0xff, size);
     std::memset(s, 0, SUM);
@@ -245,6 +250,7 @@ void courier_settings_factory(uint8_t *s, size_t size) {
 }
 int courier_settings_valid(const uint8_t *s, size_t size) {
     if (size == COURIER_IMODEM_SETTINGS_SIZE) return imodem_record(s) != nullptr;
+    if (size == COURIER_MEGAHERTZ_SETTINGS_SIZE) return 0; // not known how to tell
     const Profile p = profile(s, size);
     return p.at && (size != COURIER_SETTINGS_SIZE || s[511] == sum(s, 510));
 }

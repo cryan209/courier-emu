@@ -111,10 +111,14 @@ private:
     }
 };
 
-class SignalProcessor {
+// The telephone line and the speaker, at LINE_RATE.
+struct Telephone {
+    std::deque<int16_t> line_in, line_out, speaker_out;
+};
+
+class SignalProcessor : public Telephone {
 public:
     Mailbox mailbox;
-    std::deque<int16_t> line_in, line_out, speaker_out;
     bool off_hook = false, ringing = false;
     // Register 18 of the Si3034 has its ring detector rectify both halves.
     bool rectifies_ring() const { return core_.codec_register(18) & 0x02; }

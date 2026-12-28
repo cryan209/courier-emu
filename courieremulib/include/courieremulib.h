@@ -26,6 +26,10 @@ typedef struct courier_modem courier_t;
 #define COURIER_IMODEM_ROM_SIZE      0xb8000u /* the firmware, from 40000h: what an update has */
 #define COURIER_IMODEM_SETTINGS_SIZE 0x8000u  /* the rest of its flash, which an update leaves alone */
 
+/* A whole flash, or as much of it as a file has, and the settings block in it. */
+#define COURIER_MEGAHERTZ_ROM_SIZE      0x80000u
+#define COURIER_MEGAHERTZ_SETTINGS_SIZE 0x2000u
+
 /* The four-bit board strap. The firmware calls 7 and 11 external too, but
  * USRobotics' updates are only for 2, 9, 12 and 13. */
 #define COURIER_BOARD_INTERNAL 2
@@ -73,6 +77,12 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
  * NET3, 5 Germany's 1TR6 and 6 France's VNx. With 4 and up it makes no call in the first
  * country, US/Canada. The network here does not speak 1TR6. For the rest use commands. */
 #define COURIER_MODEL_IMODEM 3
+/* The 3Com/Megahertz TC110, a PC Card modem with V.34 and x2. One processor does it
+ * all, of which `dsp_rom` is the early 3453B's ROM. It has no option switches and of
+ * the lamps only OH, CS and CD. courier_rom() has COURIER_MEGAHERTZ_ROM_SIZE bytes,
+ * however many courier_new() was given. Of its settings the functions below know only
+ * courier_settings_factory(). */
+#define COURIER_MODEL_MEGAHERTZ 4
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 /* Whether an I-modem's firmware agrees with the CRC at its end. After an update that
  * was broken off it does not, and as the loader that would wait for another is not in

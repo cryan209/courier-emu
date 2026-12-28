@@ -1,5 +1,6 @@
 // The 20 and 25 MHz boards' flash: Intel's 28F400BX-T, 512 KB. The firmware
-// copies its loader to RAM to rewrite it: docs/sdl-boot-block.md.
+// copies its loader to RAM to rewrite it: docs/sdl-boot-block.md. The Megahertz
+// card has the -B, with the small blocks at the bottom.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -11,13 +12,13 @@ public:
     static constexpr uint32_t SIZE = 0x80000;
     uint64_t changes = 0;
 
-    explicit BootBlockFlash(uint8_t *data) : data_(data) {}
+    explicit BootBlockFlash(uint8_t *data, bool bottom = false) : data_(data), bottom_(bottom) {}
     void reset() { mode_ = ARRAY; next_ = NOTHING; status_ = READY; }
     // Whether reads give the memory, and what they give when they do not.
     bool array() const { return mode_ == ARRAY; }
     uint8_t read(uint32_t a) const {
         if (mode_ == STATUS) return a & 1 ? 0 : status_;
-        static constexpr uint8_t identity[] = {0x89, 0x00, 0x70, 0x44};
+        const uint8_t identity[] = {0x89, 0x00, uint8_t(bottom_ ? 0x71 : 0x70), 0x44};
         return identity[a % sizeof identity]; // the firmware reads it at the top
     }
     // `mask` is ff00 or 00ff for one byte. `power` is the programming voltage.
@@ -58,8 +59,11 @@ private:
     enum : uint8_t { NO_POWER = 0x08, PROGRAM_FAILED = 0x10, ERASE_FAILED = 0x20, READY = 0x80 };
     uint8_t status_ = READY;
     uint8_t *data_;
+    bool bottom_;
     void erase(uint32_t a) {
-        static constexpr uint32_t starts[] = {0, 0x20000, 0x40000, 0x60000, 0x78000, 0x7a000, 0x7c000, SIZE};
+        static constexpr uint32_t top[] = {0, 0x20000, 0x40000, 0x60000, 0x78000, 0x7a000, 0x7c000, SIZE};
+        static constexpr uint32_t bottom[] = {0, 0x4000, 0x6000, 0x8000, 0x20000, 0x40000, 0x60000, SIZE};
+        const uint32_t *starts = bottom_ ? bottom : top;
         const uint32_t *end = std::upper_bound(starts, starts + 7, a);
         std::fill(data_ + end[-1], data_ + end[0], uint8_t(0xff));
         ++changes;

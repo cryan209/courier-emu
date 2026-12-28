@@ -17,6 +17,7 @@
 #include "flash.hpp"
 #include "i186.hpp"
 #include "isdn_board.hpp"
+#include "megahertz_board.hpp"
 #include "modem.hpp"
 
 using namespace courier_board;
@@ -341,7 +342,7 @@ struct Board final : courier_modem {
     void ring(bool on) override { ringing = on; if (dsp) dsp->ringing = on; }
     std::deque<uint8_t> &sending() override { return to_modem; }
     std::deque<uint8_t> &received() override { return from_modem; }
-    SignalProcessor *processor() override { return dsp.get(); }
+    Telephone *telephone() override { return dsp.get(); }
     unsigned lamps() const override {
         const uint8_t panel = latch[0x14];
         return (panel & 0x10 ? 0 : COURIER_LAMP_AA) | (panel & 0x01 ? 0 : COURIER_LAMP_CD) |
@@ -418,7 +419,7 @@ static const uint8_t *country_entry(const uint8_t *rom, size_t size, int country
     static const char first[] = "US/Canada!";
     const int model = courier_rom_model(rom, size);
     const size_t entry = model == COURIER_MODEL_V92 ? 128 : model == COURIER_MODEL_IMODEM ? 114 : 121;
-    if (model < 0 || country < 0 || country > 0xff) return nullptr;
+    if (model < 0 || model == COURIER_MODEL_MEGAHERTZ || country < 0 || country > 0xff) return nullptr;
     const uint8_t *at = std::search(rom, rom + size, first, first + sizeof first - 1);
     if (size_t(rom + size - at) < entry * size_t(country + 1)) return nullptr;
     if (country && at[entry] != 'J' && at[entry] != 'U') return nullptr; // Japan or UK is the second
@@ -452,6 +453,7 @@ int courier_settings_set_country(uint8_t *settings, size_t size, const uint8_t *
 int courier_rom_model(const uint8_t *rom, size_t size) {
     static const char name[] = "USRobotics";
     if (rom && IsdnBoard::recognises(rom, size)) return COURIER_MODEL_IMODEM;
+    if (rom && MegahertzBoard::recognises(rom, size)) return COURIER_MODEL_MEGAHERTZ;
     if (rom && size == COURIER_V92_ROM_SIZE && !std::memcmp(rom + size - 16, "\xfa\xba\xa4\xff", 4)) return COURIER_MODEL_V92;
     // Every one opens the reset vector with CLI and MOV DX,0FFA4h.
     if (!rom || size != COURIER_ROM_SIZE || std::memcmp(rom + size - 16, "\xfa\xba\xa4\xff", 4) ||
@@ -485,6 +487,10 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
         if (!dsp_rom || dsp_size != COURIER_DSP_ROM_SIZE || dsp_rom[0] != 0x80 || dsp_rom[1] != 0x79) return nullptr;
         return new IsdnBoard(rom, dsp_rom, settings);
     }
+    // The 403's ROM, of the same size, has another library.
+    const bool rom_3453b = dsp_rom && dsp_size == COURIER_DSP_ROM_SIZE && !std::memcmp(dsp_rom, "\x80\x79\xd5\x0d", 4);
+    if (model == COURIER_MODEL_MEGAHERTZ)
+        return dsp_rom && !rom_3453b ? nullptr : new MegahertzBoard(rom, size, dsp_rom, settings);
     const bool v92 = model == COURIER_MODEL_V92;
     if (v92 && !dsp_rom) return nullptr;
     // 2.1.1 and 2.2.05 start their high-memory resident at XMF offset 02f0.
@@ -493,7 +499,7 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
     const size_t expected = v92 && !early_b ? COURIER_V92_DSP_ROM_SIZE : COURIER_DSP_ROM_SIZE;
     if (dsp_rom && (dsp_size != expected || dsp_rom[0] != 0x80 || dsp_rom[1] != 0x79)) return nullptr;
     // The 403 also has 8K words, but its loader speaks a different protocol.
-    if (early_b && (dsp_rom[2] != 0xd5 || dsp_rom[3] != 0x0d)) return nullptr;
+    if (early_b && !rom_3453b) return nullptr;
     auto modem = std::make_unique<Board>(model, board_id & 15);
     if (v92) {
         modem->flash.data.assign(rom, rom + size);
@@ -533,14 +539,14 @@ size_t courier_write(courier_t *m, const uint8_t *data, size_t size) {
 }
 size_t courier_read(courier_t *m, uint8_t *data, size_t size) { return take(m->received(), data, size); }
 size_t courier_line_write(courier_t *m, const int16_t *samples, size_t count) {
-    if (!m->processor()) return count;
-    auto &q = m->processor()->line_in;
+    if (!m->telephone()) return count;
+    auto &q = m->telephone()->line_in;
     count = std::min(count, COURIER_LINE_RATE - std::min<size_t>(COURIER_LINE_RATE, q.size()));
     q.insert(q.end(), samples, samples + count);
     return count;
 }
-size_t courier_line_read(courier_t *m, int16_t *s, size_t n) { return m->processor() ? take(m->processor()->line_out, s, n) : 0; }
-size_t courier_speaker_read(courier_t *m, int16_t *s, size_t n) { return m->processor() ? take(m->processor()->speaker_out, s, n) : 0; }
+size_t courier_line_read(courier_t *m, int16_t *s, size_t n) { return m->telephone() ? take(m->telephone()->line_out, s, n) : 0; }
+size_t courier_speaker_read(courier_t *m, int16_t *s, size_t n) { return m->telephone() ? take(m->telephone()->speaker_out, s, n) : 0; }
 int courier_off_hook(const courier_t *m) { return m->off_hook(); }
 void courier_set_ring(courier_t *m, int ringing) { m->ring(ringing); }
 

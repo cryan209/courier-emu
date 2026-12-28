@@ -11,6 +11,7 @@
 // each routine that the card's firmware calls there starts at that very address.
 #pragma once
 
+#include "boot_block_flash.hpp"
 #include "c5x_core.h"
 #include "dsp.hpp"
 
@@ -24,22 +25,26 @@
 
 namespace courier_board {
 
-class Megahertz {
+class Megahertz : public Telephone {
 public:
     static constexpr size_t PAGE = 0x8000, PAGES = 8;
+    // The settings have a block of the flash to themselves, 0:b000. In bytes.
+    static constexpr uint32_t SETTINGS = 0x6000, SETTINGS_SIZE = 0x2000;
     // The codec clock's rows (2a57) give exactly three times each V.34 symbol
     // rate from this. That the processor runs at it too is an assumption.
     static constexpr uint32_t CLOCK_HZ = 46'080'000;
 
     std::deque<uint8_t> from_host, to_host;
-    std::deque<int16_t> line_in, line_out; // 8 kHz, as SignalProcessor's
+    std::vector<uint8_t> flash; // low byte first
+    uint64_t firmware_changes = 0; // writes to the flash but for the settings
+    bool ringing = false;
 
     // `rom` is the 3453B's, of which this takes the first 4K words. Without it
     // the core fetches the RAM there, where the firmware keeps a copy of the
     // vectors. That does for commands but not for calls.
-    explicit Megahertz(std::vector<uint16_t> flash, const std::vector<uint16_t> &rom = {})
-        : flash_(std::move(flash)), core_(courier::C5xCore::Model::C52) {
-        if (flash_.size() != PAGE * PAGES) throw std::invalid_argument("the flash is 512 KB");
+    explicit Megahertz(std::vector<uint8_t> image, const std::vector<uint16_t> &rom = {})
+        : flash(std::move(image)), chip_(flash.data(), true), core_(courier::C5xCore::Model::C52) {
+        if (flash.size() != BootBlockFlash::SIZE) throw std::invalid_argument("the flash is 512 KB");
         if (!rom.empty()) {
             if (rom.size() < 0x1000) throw std::invalid_argument("the mask ROM is 4K words");
             core_.load_rom(rom.data(), 0x1000);
@@ -49,10 +54,13 @@ public:
         core_.set_shared_window(0x0800, 0x7fff); // below it data is on the chip
         core_.set_io_callbacks([this](uint16_t port) { return read(port); },
                                [this](uint16_t port, uint16_t v) { write(port, v); });
+        core_.set_program_write_callback(0x8000, [this](uint16_t a, uint16_t v) { program(a, v); });
         reset();
     }
+    Megahertz(const Megahertz &) = delete;
 
     void reset() {
+        chip_.reset();
         uart_ = {};
         clock_ = {};
         interrupt_ = false;
@@ -60,20 +68,29 @@ public:
         core_.configure_line_frame_interrupt(5, 0xffff);
         core_.set_line_input_rate(LINE_RATE * COURIER_CYCLE, 4, false);
         core_.clear_line_tx();
-        transmit_ = {};
+        transmit_ = monitor_ = {};
+        latch_ = {};
+        latch_[9] = 0x08; // on hook
+        latch_[15] = 0x20;
+        int16_t none;
+        core_.take_monitor(&none, 0);
         next_line_ = CYCLES_PER_LINE / 2;
         select(0);
         // Page 0's first instructions clear 0000-7fff, so they run up here.
         core_.set_pc(0x8000);
     }
 
-    // The PC's side of the UART.
-    void set_speed(unsigned bps) { uart_.divisor = uint16_t(std::clamp(115200u / std::max(bps, 1u), 1u, 0xffffu)); }
+    // The PC's side of the UART. `format` is a 16550's line control register.
+    void set_line(unsigned bps, uint8_t format) {
+        uart_.divisor = uint16_t(std::clamp(115200u / std::max(bps, 1u), 1u, 0xffffu));
+        uart_.control = uint16_t((uart_.control & 0x80) | (format & 0x7f));
+        uart_.changes |= CHANGE_LINE;
+    }
     void set_lines(bool dtr, bool rts) {
         const uint16_t now = uint16_t((dtr ? DTR : 0) | (rts ? RTS : 0));
         const uint16_t changed = (uart_.lines ^ now) & (DTR | RTS);
         if (!changed) return;
-        uart_.lines = uint16_t((uart_.lines & 0x0f) | now | changed >> 4);
+        uart_.lines = uint16_t((uart_.lines & ~(DTR | RTS)) | now | changed >> 4);
         uart_.events |= EVENT_LINES;
     }
 
@@ -95,6 +112,9 @@ public:
 
     bool clear_to_send() const { return uart_.modem & 0x02; } // the firmware's RTS is the PC's CTS
     bool off_hook() const { return !(latch_[9] & 0x08); } // port 8059, low to close the relay
+    // As a 16550's modem control register, seen from the other end.
+    bool data_set_ready() const { return uart_.modem & 0x01; }
+    bool carrier() const { return uart_.modem & 0x08; }
     double sample_rate() const { return double(core_.codec_sample_rate_millihz()) / 1000 / COURIER_CYCLE; }
     const courier::C5xCore &core() const { return core_; }
     unsigned page() const { return page_; }
@@ -109,46 +129,59 @@ private:
     // The Courier's, which has the same codec; the card's has not been measured.
     static constexpr double TRANSMIT_LOSS = 0.2692;
     // Port 805b, as the handler takes its bits apart (114e-11bb).
-    enum : uint16_t { EVENT_RECEIVED = 0x01, EVENT_SENT = 0x02, EVENT_LINES = 0x08 };
+    enum : uint16_t { EVENT_RECEIVED = 0x01, EVENT_SENT = 0x02, EVENT_LINES = 0x08, EVENT_CHANGE = 0x80 };
+    enum : uint16_t { CHANGE_LINE = 0x01 }; // port 805c: the PC's line control or divisor
     // Port 8056: RTS and DTR arrive as a 16550's CTS and DCD, their changes in
-    // the low four bits (1677-1693).
-    enum : uint16_t { RTS = 0x10, DTR = 0x80 };
+    // the low four bits (1677-1693). The ring detector is on DSR's (16ac), for
+    // which the firmware has no other use.
+    enum : uint16_t { RTS = 0x10, RING = 0x20, DTR = 0x80 };
 
     struct Uart {
         // The firmware starts it at 2400 bit/s (0:c27a) and reads back what the
         // PC has set since.
         uint16_t divisor = 48, enable = 0, control = 0, modem = 0, scratch = 0;
-        uint16_t lines = 0, events = 0;
+        uint16_t lines = 0, events = 0, changes = 0;
         bool sent = false;
         std::deque<uint8_t> received, sending;
         uint64_t next_in = 0, next_out = 0;
     } uart_;
     struct Clock { uint16_t high = 0, low = 0, part = 0, of = 0; } clock_;
 
-    std::vector<uint16_t> flash_;
+    BootBlockFlash chip_;
     courier::C5xCore core_;
     std::array<uint16_t, 0x20> latch_{}; // ports 8050-806f
     unsigned page_ = 0;
     bool interrupt_ = false;
-    Resampler transmit_;
+    Resampler transmit_, monitor_;
     uint64_t next_line_ = 0;
     double spacing_ = courier::AC01_POWERUP_FRAME_PERIOD_CYCLES;
 
     void collect() {
         const auto &sent = core_.line_tx_samples();
-        if (sent.empty()) return;
+        int16_t heard[64];
+        const size_t n = std::min(core_.take_monitor(heard, 64), sent.size());
+        if (!n) return;
         const auto codec = core_.codec_state();
         spacing_ = codec.frame_period;
         const double latest = double(codec.line_frame_next_cycle) - spacing_;
-        for (size_t i = 0; i < sent.size(); ++i)
-            transmit_.put((latest - spacing_ * double(sent.size() - 1 - i)) * COURIER_CYCLE, int16_t(sent[i]));
+        for (size_t i = 0; i < n; ++i) {
+            const double when = (latest - spacing_ * double(n - 1 - i)) * COURIER_CYCLE;
+            transmit_.put(when, int16_t(sent[i]));
+            monitor_.put(when, heard[i]);
+        }
         core_.clear_line_tx();
     }
     void line_sample() {
         next_line_ += CYCLES_PER_LINE;
-        const int16_t sent = transmit_.take(spacing_ * COURIER_CYCLE);
-        line_out.push_back(off_hook() ? int16_t(std::lround(sent * TRANSMIT_LOSS)) : int16_t(0));
-        if (line_out.size() > LINE_RATE) line_out.pop_front();
+        const int16_t sent = transmit_.take(spacing_ * COURIER_CYCLE), heard = monitor_.take(spacing_ * COURIER_CYCLE);
+        push(line_out, off_hook() ? int16_t(std::lround(sent * TRANSMIT_LOSS)) : int16_t(0));
+        push(speaker_out, latch_[15] & 0x20 ? int16_t(0) : heard); // port 805f, low for sound
+        // Ringing current is 20 cycles a second.
+        const bool high = ringing && core_.cycle_count() / (CLOCK_HZ / 40) % 2;
+        if (high != bool(uart_.lines & RING)) {
+            uart_.lines = uint16_t((uart_.lines ^ RING) | RING >> 4);
+            uart_.events |= EVENT_LINES;
+        }
         int16_t in = 0;
         if (!line_in.empty()) { in = line_in.front(); line_in.pop_front(); }
         core_.set_hybrid_return(off_hook() ? 26 : 256, 0); // as the Courier's
@@ -156,12 +189,40 @@ private:
         core_.queue_line_rx(&word, 1);
     }
 
-    void select(unsigned page) {
-        page_ = page % PAGES;
-        core_.load_program(&flash_[page_ * PAGE], PAGE, 0x8000);
+    static void push(std::deque<int16_t> &q, int16_t v) {
+        q.push_back(v);
+        if (q.size() > LINE_RATE) q.pop_front();
     }
 
-    uint64_t character() const { return uint64_t(CLOCK_HZ) * 10 * std::max<uint16_t>(uart_.divisor, 1) / 115200; }
+    void select(unsigned page) {
+        page_ = page % PAGES;
+        show();
+    }
+    // What the flash gives at 8000-ffff: the page, or its identity or status.
+    void show() {
+        std::vector<uint16_t> words(PAGE);
+        const uint32_t base = uint32_t(page_ * PAGE * 2);
+        const bool array = chip_.array();
+        for (uint32_t i = 0; i < PAGE; ++i) {
+            const uint32_t a = base + i * 2;
+            words[i] = array ? uint16_t(flash[a] | flash[a + 1] << 8) : uint16_t(chip_.read(a) | chip_.read(a + 1) << 8);
+        }
+        core_.load_program(words.data(), PAGE, 0x8000);
+        shown_ = array;
+    }
+    void program(uint16_t address, uint16_t v) {
+        const uint32_t a = uint32_t((page_ * PAGE + address - 0x8000) * 2);
+        const uint64_t before = chip_.changes;
+        chip_.write(a, v, 0xffff, true);
+        if (chip_.changes != before && (a < SETTINGS || a >= SETTINGS + SETTINGS_SIZE)) ++firmware_changes;
+        if (!(shown_ && chip_.array())) show();
+    }
+    bool shown_ = false;
+
+    uint64_t character() const {
+        const unsigned bits = 7 + (uart_.control & 3) + (uart_.control & 4 ? 1 : 0) + (uart_.control & 8 ? 1 : 0);
+        return uint64_t(CLOCK_HZ) * bits * std::max<uint16_t>(uart_.divisor, 1) / 115200;
+    }
     // One character each way in every character's time.
     void serve_uart() {
         const uint64_t now = core_.cycle_count();
@@ -179,7 +240,8 @@ private:
     }
     uint16_t events() const {
         return uint16_t(uart_.events | (!uart_.received.empty() && (uart_.enable & 1) ? EVENT_RECEIVED : 0)
-                        | (uart_.sent && (uart_.enable & 2) ? EVENT_SENT : 0));
+                        | (uart_.sent && (uart_.enable & 2) ? EVENT_SENT : 0)
+                        | (uart_.changes & latch_[12] ? EVENT_CHANGE : 0));
     }
 
     uint16_t read(uint16_t port) {
@@ -206,10 +268,11 @@ private:
         case 0x8053: return uart_.control;
         case 0x8054: return uart_.modem;
         case 0x8055: return uint16_t((uart_.received.empty() ? 0 : 0x01) | (uart_.sending.empty() ? 0x60 : 0));
-        case 0x8056: { const uint16_t v = uart_.lines; uart_.lines &= 0xf0; return v; }
+        case 0x8056: { const uint16_t v = uart_.lines; uart_.lines &= 0xf0; return v; } // the changes until read
         case 0x8057: return uart_.scratch;
         case 0x8059: return 0x01; // line current, by which 0:8500 and others tell a line is there
         case 0x805b: { const uint16_t v = events(); uart_.events = 0; return v; }
+        case 0x805c: { const uint16_t v = uart_.changes; uart_.changes = 0; return v; } // written, a mask
         case 0x805f: return 0xc0; // no cellular cable: bit 6 (0:c241), and its EEPROM's data line idle
         default: return latch_[port - 0x8050];
         }
