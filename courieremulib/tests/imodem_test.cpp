@@ -75,6 +75,42 @@ int main(int argc, char **argv) {
         check(has(got, "I-Modem") && has(got, "OK"), "it finds " + std::to_string(l.baud) + " bit/s, " + std::to_string(l.data) + l.parity, got);
     }
 
+    // Only an A changes the speed: the start of a V or an X looks like that of an A at a slower one.
+    courier_set_line(m, 2400, 8, 'N', 1);
+    say(m, "AT");
+    got = say(m, " E1 Q0 V1 X1 S2=43 hpx");
+    check(has(got, " E1 Q0 V1 X1 S2=43 hpx"), "it echoes what is no command as it was", got);
+    // So does the end of 80 or E0, until enough has followed. With pauses and without.
+    for (const int speed : {2400, 57600, 230400}) for (const int pause : {0, 2, 6, 40}) {
+        courier_set_line(m, uint32_t(speed), 8, 'N', 1);
+        say(m, "AT");
+        std::string every, back;
+        uint8_t b[256];
+        for (int c = 1; c < 256; ++c) {
+            const uint8_t byte = uint8_t(c);
+            every += char(c);
+            courier_write(m, &byte, 1);
+            if (!pause) continue;
+            courier_run(m, uint32_t((10 + pause) * 1000000 / speed));
+            for (size_t n = courier_read(m, b, sizeof b), i = 0; i < n; ++i) back += char(b[i]);
+        }
+        for (int ms = 0; ms < 1500; ++ms) {
+            courier_run(m, 1000);
+            for (size_t n = courier_read(m, b, sizeof b), i = 0; i < n; ++i) back += char(b[i]);
+        }
+        size_t same = 0;
+        while (same < back.size() && same < every.size() && back[same] == every[same]) ++same;
+        check(back == every, "it echoes every character at " + std::to_string(speed) + ", " + std::to_string(pause) + " bits apart", "the same up to " + std::to_string(same) + " of " + std::to_string(back.size()));
+    }
+    static const int SPEEDS[] = {1200, 300, 2400, 600, 57600, 38400, 4800, 115200};
+    for (const int speed : SPEEDS) {
+        courier_set_line(m, uint32_t(speed), 8, 'N', 1);
+        for (const char *command : {"ATI3", "ati3"}) {
+            got = say(m, command);
+            check(has(got, command) && has(got, "I-Modem") && has(got, "OK"), std::string("it finds ") + std::to_string(speed) + " after another speed by " + command, got);
+        }
+    }
+
     got = say(m, "ATI7");
     check(has(got, "HST,V32bis,Terbo,V.FC,V34+,x2,V.90"), "it was sold with everything", got);
     got = say(m, "ATI12");
