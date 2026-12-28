@@ -130,6 +130,7 @@ int main(int argc, char **argv) {
             std::printf("%7.3f  the network calls %s\n", now, a.isdn ? call.number : a.exchange.dialed.c_str());
             call.number[0] = 0; // the modem has not been given one
             if (b.isdn && courier_isdn_offer(b.modem, "5550000", &call)) std::printf("%7.3f  it cannot\n", now);
+            if (a.isdn) courier_isdn_ringing(a.modem);
         }
         if (!b.isdn) courier_set_ring(b.modem, called && !joined && (ms % 6000) < 2000);
         if (called && b.up && a.isdn && a.state == COURIER_CALL_DIALLED) courier_isdn_answer(a.modem);

@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
         if (courier_isdn_call(m, nullptr) == COURIER_CALL_DIALLED) courier_isdn_clear(m, 17);
         got += listen(m, 1);
     }
-    check(has(got, "BUSY"), "it says when it is busy", got);
+    check(has(got, "BUSY") && !has(got, "RINGING"), "it says when it is busy", got);
     check(courier_isdn_call(m, &call) == COURIER_CALL_NONE && call.cause == 17 && !courier_off_hook(m), "and the call is over");
 
     courier_write(m, reinterpret_cast<const uint8_t *>("ATDT8406\r"), 9);
@@ -221,6 +221,49 @@ int main(int argc, char **argv) {
     courier_isdn_answer(m);
     check(wait(m, COURIER_CALL_ACTIVE, 2000), "and has the channel when it is answered");
     courier_free(m);
+
+    // A DMS-100 says that it rings in an element of its own, and Germany's 1TR6 is
+    // another protocol. The modem gives a call up within half a second if it is not right.
+    for (const int type : {1, 5}) {
+        const std::string name = type == 1 ? "a DMS-100: " : "1TR6: ";
+        check(!courier_settings_set(kept.data(), size, "*W", type), name + "it can be set");
+        m = make(kept.data());
+        listen(m, 3000);
+        say(m, "AT*V2=2");
+        courier_write(m, reinterpret_cast<const uint8_t *>("ATDT8406\r"), 9);
+        check(wait(m, COURIER_CALL_DIALLED, 5000), name + "it calls");
+        courier_isdn_ringing(m);
+        check(has(listen(m, 1000), "RINGING") == (type == 1), name + "it says when it rings, if the network does");
+        courier_isdn_answer(m);
+        for (int i = 0; i < 1000; ++i) courier_run(m, 1000);
+        courier_isdn_call_t made;
+        check(courier_isdn_call(m, &made) == COURIER_CALL_ACTIVE, name + "and keeps the call");
+        check(!std::strcmp(made.number, "8406") && made.bearer == COURIER_BEARER_DATA && made.compatibility_size > 2 && made.compatibility[2] == 0x21,
+              name + "which is V.110 to 8406");
+        courier_isdn_clear(m, 17);
+        check(wait(m, COURIER_CALL_NONE, 3000), name + "until the far end hangs up");
+        courier_free(m);
+
+        m = make(kept.data());
+        listen(m, 3000);
+        say(m, "AT#CID=1");
+        courier_write(m, reinterpret_cast<const uint8_t *>("ATDT8406\r"), 9);
+        got = "";
+        for (int i = 0; i < 6000 && !has(got, "BUSY"); ++i) {
+            if (courier_isdn_call(m, nullptr) == COURIER_CALL_DIALLED) courier_isdn_clear(m, 17);
+            got += listen(m, 1);
+        }
+        check(has(got, "BUSY"), name + "it says when the number is busy", got);
+        listen(m, 1500);
+        courier_isdn_call_t data{};
+        data.bearer = COURIER_BEARER_DATA;
+        check(!courier_isdn_offer(m, "8406", &data) && wait(m, COURIER_CALL_RINGING, 5000), name + "it takes a call");
+        got = listen(m, 8000);
+        check(has(got, "RING") && has(got, "NMBR: 8406"), name + "and rings, and says who calls", got);
+        say(m, "ATA");
+        check(wait(m, COURIER_CALL_ACTIVE, 5000), name + "and answers");
+        courier_free(m);
+    }
 
     std::printf("%d failed\n", failures);
     return failures != 0;
