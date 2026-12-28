@@ -127,16 +127,20 @@ public:
     void set_hst_payload(std::string bytes, unsigned baud = 4800, bool receive_only = false) {
         hst_tx = std::move(bytes);
         hst_capture = receive_only || !hst_tx.empty();
-        // 10 MHz supervisor, 12 clocks/step, 10 serial bits per character.
+        // 12 clocks/step, 10 serial bits per character.
         const unsigned ticks = 12 * baud;
-        hst_interval = ticks ? (100000000 + ticks / 2) / ticks : 1;
+        hst_interval = ticks ? unsigned((uint64_t(clock_hz) * 10 + ticks / 2) / ticks) : 1;
         if (!hst_interval) hst_interval = 1;
     }
     const std::string& hst_payload() const { return hst_rx; }
     size_t hst_transmitted() const { return hst_sent; }
     unsigned first_tx() const { return first_tx_step; }
     unsigned last_rx() const { return last_rx_step; }
-    static constexpr double step_seconds = 12.0 / 10000000.0;
+    // SUP0305 measures its clock at boot, and runs at 10, 12.5 or 16 MHz.
+    // Set it before set_hst_payload() and begin().
+    unsigned clock_hz = 10000000;
+    double step_seconds() const { return 12.0 / clock_hz; }
+    unsigned message_period() const { return (clock_hz + 1200) / 2400; }
     std::string v21_tx, v21_rx;
     // 2400 IOP exchanges/s, eight polls per 300-baud bit. Allow both
     // controllers to finish training before starting the UART.
@@ -290,7 +294,7 @@ public:
     int begin(unsigned period, bool link, int count, char **cmds, unsigned tail) {
         int0_period = period; command_count = count; commands = cmds; tail_steps = tail;
         started = 0; steps = 0; interrupts = 0; diagnostic = done = online = false;
-        next_command = 1700000; limit = next_command + tail_steps; next_edge = int0_period;
+        next_command = unsigned(uint64_t(1700000) * clock_hz / 10000000); limit = next_command + tail_steps; next_edge = int0_period;
         for (int i = 0; i < command_count; ++i) {
             if (std::strncmp(commands[i], "AT", 2) || std::strlen(commands[i]) > 42) {
                 std::fprintf(stderr, "expected an AT command\n");

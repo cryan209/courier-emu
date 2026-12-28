@@ -124,6 +124,25 @@ def test_hst_14400_flow_control(tmp_path):
     assert pauses > 0
 
 
+@pytest.mark.parametrize('caller,answerer', [('10', '16'), ('12.5', '12.5'), ('16', '10')])
+def test_hst_controller_speeds(tmp_path, caller, answerer):
+    """Each firmware measures its own clock, and unequal ends still talk."""
+    trace = tmp_path / 'speeds'
+    settings = 'ATX4&A3&N8&H1'
+    result = subprocess.run([
+        os.environ['COURIER_HST_VARIABLE_PAIR'], SUP, DSP, trace,
+        '--require-hst-rate', '14400', '--payload-size', '1000',
+        '--benchmark', '--tail-steps', '50000000', '--caller-mhz', caller, '--answerer-mhz', answerer,
+        '--caller-setup', 'ATI7', '--caller-setup', settings,
+        '--answerer-setup', 'ATI7', '--answerer-setup', settings,
+    ], capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.count('byte-exact') == 2
+    for i, speed in enumerate([caller, answerer]):
+        log = (trace / f'board-{i}.log').read_text()
+        assert f'{float(speed):.1f}Mhz' in log
+
+
 def test_hst_rate_check_rejects_lower_speed(tmp_path):
     result = subprocess.run([
         os.environ['COURIER_HST_VARIABLE_PAIR'], SUP, DSP, tmp_path / 'lower',

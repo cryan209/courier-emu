@@ -18,9 +18,9 @@ bool wave(const std::filesystem::path& p,const std::vector<int16_t>& x){
 }
 }
 int main(int argc,char**argv){
-    if(argc<4){std::fprintf(stderr,"usage: courier_hst_variable_pair SUP-ROM DSP-ROM TRACE-DIR [--hst-check CALLER-FILE ANSWERER-FILE] [--benchmark] [--require-hst-rate BPS] [--delay-ms MS] [--gain G] [--highpass-hz HZ] [--tail-steps N] [--payload-size N] [--dte-baud N] [--caller-setup AT...] [--answerer-setup AT...]\n");return 2;}
+    if(argc<4){std::fprintf(stderr,"usage: courier_hst_variable_pair SUP-ROM DSP-ROM TRACE-DIR [--hst-check CALLER-FILE ANSWERER-FILE] [--benchmark] [--require-hst-rate BPS] [--delay-ms MS] [--gain G] [--highpass-hz HZ] [--tail-steps N] [--payload-size N] [--dte-baud N] [--caller-mhz 10|12.5|16] [--answerer-mhz 10|12.5|16] [--caller-setup AT...] [--answerer-setup AT...]\n");return 2;}
     bool benchmark=false, files=false;
-    unsigned required_rate=0;
+    unsigned required_rate=0,controller_hz[2]={10000000,10000000};
     unsigned tail=14000000,payload_size=0,baud=4800;double gain=.5,delay=.02,hp=100;
     std::vector<std::string> setup[2];
     std::string payload[2];
@@ -51,6 +51,11 @@ int main(int argc,char**argv){
             if(parsed.ec!=std::errc{}||parsed.ptr!=end||!required_rate)return 2;
             continue;
         }
+        if(arg=="--caller-mhz"||arg=="--answerer-mhz"){
+            const std::string v=s;const unsigned hz=v=="10"?10000000:v=="12.5"?12500000:v=="16"?16000000:0;
+            if(!hz)return 2;
+            controller_hz[arg=="--answerer-mhz"]=hz;continue;
+        }
         if(arg=="--gain"||arg=="--delay-ms"||arg=="--highpass-hz"){char*end=nullptr;double v=std::strtod(s,&end);if(end==s||*end||!std::isfinite(v)||v<0)return 2;if(arg=="--gain")gain=v;else if(arg=="--highpass-hz")hp=v;else delay=v/1000.;}
         else if(arg=="--tail-steps"||arg=="--payload-size"||arg=="--dte-baud"){
             auto& dest=arg=="--dte-baud"?baud:arg=="--payload-size"?payload_size:tail;
@@ -70,7 +75,7 @@ int main(int argc,char**argv){
     }
     for(auto& v:setup)if(v.empty())v.push_back("ATX4&A3");
     setup[0].push_back("ATDT123");setup[1].push_back("ATA");
-    courier_hst::Hst board[2]; for(auto& b:board)if(!b.load(argv[1]))return 2;
+    courier_hst::Hst board[2]; for(unsigned i=0;i<2;++i){board[i].clock_hz=controller_hz[i];if(!board[i].load(argv[1]))return 2;}
     std::ifstream in(argv[2],std::ios::binary);std::vector<uint8_t> rom(131072);
     if(!in.read(reinterpret_cast<char*>(rom.data()),rom.size())||in.peek()!=EOF)return 2;
     const std::filesystem::path dir=argv[3];std::error_code ec;if(!std::filesystem::create_directory(dir,ec))return 2;
@@ -90,7 +95,7 @@ int main(int argc,char**argv){
             if(reply!=0x3f7f&&reply!=last[i])std::fprintf(logs[i].get(),"%.4f reply %04x\n",t,reply);
             if(reply!=0x3f7f)last[i]=reply;return reply;
         },profile,logs[i].get());
-        if(board[i].begin(4167,true,int(cmds[i].size()),cmds[i].data(),tail))return 2;
+        if(board[i].begin(board[i].message_period(),true,int(cmds[i].size()),cmds[i].data(),tail))return 2;
     }
     unsigned drained=0;
     while(!board[0].finished()||!board[1].finished()){
@@ -136,18 +141,19 @@ int main(int argc,char**argv){
         }
     }
     if(benchmark && stable){
-        unsigned start=UINT32_MAX, end=0;
+        double start=1e9, end=0;
         for(unsigned i=0;i<2;++i){
             if(payload[i].empty())continue;
             const auto first=board[i].first_tx(), last=board[1-i].last_rx();
-            if(last<=first)return 1;
-            start=std::min(start,first);
-            end=std::max(end,last);
-            const double elapsed=(last-first)*courier_hst::Hst::step_seconds;
+            // The boards run in step, but count at their own clocks.
+            const double elapsed=last*board[1-i].step_seconds()-first*board[i].step_seconds();
+            if(elapsed<=0)return 1;
+            start=std::min(start,first*board[i].step_seconds());
+            end=std::max(end,last*board[1-i].step_seconds());
             std::printf("DTE %u->%u first_tx_step=%u last_rx_step=%u bytes=%zu seconds=%.7f bps=%.2f\n",
                         i,1-i,first,last,payload[i].size(),elapsed,8.0*payload[i].size()/elapsed);
         }
-        const double elapsed=(end-start)*courier_hst::Hst::step_seconds;
+        const double elapsed=end-start;
         std::printf("aggregate seconds=%.7f bps=%.2f\n",elapsed,
                     8.0*(payload[0].size()+payload[1].size())/elapsed);
     }

@@ -48,6 +48,32 @@ with every transmitted word too, or start-up hangs at 012Ch; it is probably the
 codec's end-of-transmit pin. Interrupts are latched even while masked. The line
 between two boards has to convert between the rates.
 
+## The controller measures its own clock
+
+SUP0305 supports three controller speeds and works out which it has at boot
+(05A2h-0662h). It counts DSP messages over 20 timer ticks in word 00C6h:
+
+| Count | Speed (as ATI7 prints it) | Timer 2 compare | Timer 1 |
+| --- | --- | --- | --- |
+| 205 or more | 10.0Mhz | 12500 | 41Ch |
+| 164-204 | 12.5Mhz | 15625 | 523h |
+| 50-163 | 16.0Mhz | 20000 | 693h |
+
+The compare values make timer 2 exactly 200 Hz at each speed. The thresholds fit
+only if the messages come at 2400 a second (240, 192 and 150 counts). A faster
+controller also gets option bits in 054Eh (08h for 12.5, 20h for 16) and more
+wait states. The 1990 U15 ROM knows only 10.0 and 12.5.
+
+The DSP side does not change: 10.08 MHz and 8.064 MHz are 40.32 MHz divided by 4
+and 5, and 10.08 MHz makes its timer exactly 1250 Hz. The probe confirmed the
+reported speed by varying the message period.
+
+Pairs with 10, 12.5 and 16 MHz controllers all connect at 14400 HST, as do mixed
+10 and 16 MHz pairs. Eight one-way transfers of 24 KiB were byte-exact, at 5,800
+to 6,700 bit/s. The faster controllers were quicker in most runs but not all, and
+these are single runs. `courier_hst_variable_pair` takes `--caller-mhz` and
+`--answerer-mhz`.
+
 ## Tone detector (command 1600h)
 
 It runs at 7200 Hz. Frequencies measured with a 9600 Hz clock are 4/3 too high.
