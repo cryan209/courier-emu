@@ -168,8 +168,10 @@ class RtpPlayout:
     The SDP endpoint owns the stream; its first nonempty packet pins the SSRC
     until reset. Timestamps, not sequence numbers, place samples. Missing
     samples become explicitly counted codec idle octets at their deadlines.
-    Far-future timestamps and overlaps are rejected rather than resetting the
-    clock. A stalled consumer fails closed instead of allocating unbounded PCM.
+    Late prefixes are discarded without losing still-timely packet tails.
+    Far-future timestamps and overlaps with unexpired queued samples are
+    rejected without rebasing the stream. A stalled consumer fails closed
+    instead of allocating unbounded PCM.
     """
     def __init__(self, *, delay_samples=480, capacity_samples=16000, silence=0xff):
         if not 0 <= delay_samples < capacity_samples:
@@ -180,6 +182,8 @@ class RtpPlayout:
         self.rejected_sources = 0
         self.rejected_ssrc = 0
         self.late_packets = 0
+        self.late_samples = 0
+        self.late_tail_samples = 0
         self.out_of_window_packets = 0
         self.overlap_packets = 0
         self.missing_samples = 0
@@ -218,27 +222,40 @@ class RtpPlayout:
         # The first datagram need not be the earliest one. During priming,
         # allow an earlier timestamp to extend the head without changing the
         # wall-clock deadline or exceeding the bounded timestamp window.
+        shift = 0
         if start < 0 and self._cursor == 0 and now < self._deadline:
             shift = -start
             if shift + max(self._samples, default=-1) + 1 > self.capacity_samples:
                 self.out_of_window_packets += 1
                 return False
-            self._samples = {i + shift: value for i, value in self._samples.items()}
-            self._timestamp = packet.timestamp
             start = 0
-        # Even before drain(), samples whose deadlines passed cannot be revived.
+        # Even before drain(), expired samples cannot be revived. But a late
+        # prefix must not discard the still-timely tail of the same datagram.
         due = max(0, int((now - self._deadline) * 8000))
-        if start < max(self._cursor, due):
+        payload = packet.payload
+        expired = min(len(payload), max(0, max(self._cursor, due) - start))
+        if expired:
             self.late_packets += 1
-            return False
-        end = start + len(packet.payload)
+            self.late_samples += expired
+            if expired == len(payload):
+                return False
+            payload = payload[expired:]
+            start += expired
+        end = start + len(payload)
         if end > self._cursor + self.capacity_samples:
             self.out_of_window_packets += 1
             return False
-        if any(i in self._samples for i in range(start, end)):
+        if any(i - shift in self._samples for i in range(start, end)):
             self.overlap_packets += 1
             return False
-        self._samples.update(enumerate(packet.payload, start))
+        # Commit a priming rebase only after every rejection check. A rejected
+        # earlier overlap must not move already accepted samples or their base.
+        if shift:
+            self._samples = {i + shift: value for i, value in self._samples.items()}
+            self._timestamp = packet.timestamp
+        self._samples.update(enumerate(payload, start))
+        if expired:
+            self.late_tail_samples += len(payload)
         return True
 
     def drain(self, now):
@@ -269,6 +286,8 @@ class RtpPlayout:
                     rejected_sources=self.rejected_sources,
                     rejected_ssrc=self.rejected_ssrc,
                     late_packets=self.late_packets,
+                    late_samples=self.late_samples,
+                    late_tail_samples=self.late_tail_samples,
                     out_of_window_packets=self.out_of_window_packets,
                     overlap_packets=self.overlap_packets,
                     missing_samples=self.missing_samples,

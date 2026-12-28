@@ -451,6 +451,8 @@ fixed-rate FIR/polyphase block loops are described in
 `COURIER_NATIVE_POLYPHASE=0` disable those paths independently. The resampler
 kernels use only an already-loaded core library; older libraries retain Python
 fallbacks. These execution-cost improvements do not establish live-call stability.
+A bounded DTE-data-mode profile and a rejected bulk snapshot-transfer experiment
+are recorded in [connected-service profiling](docs/connected-service-performance.md).
 
 It uses `uv` when that is on `PATH` and falls back to `venv` plus `pip`
 otherwise. `PYTHON=<interpreter>` chooses the interpreter it builds the
@@ -1716,15 +1718,20 @@ signals into a clean CLI failure rather than crashing the controlling process.
 
 ## Current boundary
 
-**Live hardware status (10 November 2026):** the analog 403 firmware can
-negotiate V.34/LAPM and genuine V.90/LAPM over SIP and carry exact PPP payloads.
-Sustained reliability is still open: the latest V.90 series passed only one
-60-second call, and no 600-second-target attempt established V.90. Separate
-V.34 LAN controls show sender-side sample-clock excursions despite zero RTP
-sequence loss. The immediate priority is timely sample production and a
-matched 600-second V.34 qualification, not relaxed buffers or PPP checks.
-See [disconnect investigation](docs/analog-disconnect-investigation.md),
-[V.90 repeated tests](docs/v90-7930-repeated-tests.md), and the
+**Live hardware status (29 November 2026):** analog 4.03 firmware completed
+bounded, byte-exact direct PPP exchanges over V.90/LAPM on 7900, 7920, 7930,
+and 7950 with the tested SIP media settings. On 7940, a μ-law, normal-gain
+run capped at 34,666 bit/s also passed; automatic-rate runs were inconsistent.
+The November 29 attempts on 7910 hit a PBX routing loop before carrier.
+See the [per-line results](docs/analog-sip-v90-data-banks-20261103.md#other-direct-ppp-lines-2026-11-29).
+
+These bounded exchanges do not qualify sustained operation. The earlier
+[V.90 soak series](docs/v90-7930-repeated-tests.md) had one 60-second pass and
+no V.90 connection among the 600-second-target attempts. Separate V.34 LAN
+controls show sender-side sample-clock excursions despite zero RTP sequence
+loss. The next qualification is a matched 600-second V.34 control, then a
+V.90 soak with the same payload checks. See the
+[disconnect investigation](docs/analog-disconnect-investigation.md) and
 [TX timing measurement plan](docs/tx-timing-investigation.md).
 
 The older 2.1.x implementation boundaries below and the "Minimal SIP dial-out"

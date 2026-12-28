@@ -72,17 +72,12 @@ class Socket:
         return self.packets.popleft()[:size], ('127.0.0.1', 5000)
 
 
-@pytest.mark.parametrize('size', [160, 3000])
-@pytest.mark.parametrize('codewords', [True, False])
-def test_session_strips_headers_and_suppresses_duplicate_audio(size, codewords, monkeypatch):
-    clock = [1.0]
-    monkeypatch.setattr('courier_emu.sip.time.monotonic', lambda: clock[0])
-    raw = packet(flags=0x90, payload=b'\xbe\xde\x00\x01EXTN' + b'\x91' * size)
+def media_session(packets, *, codewords=True):
     session = object.__new__(SipSession)
     session.closed = False
     session._rtp_lock = threading.RLock()
     session.socket = Socket()
-    session.rtp_socket = Socket([b'bad', raw, raw, packet(2, size, payload=b'\x92' * 160)])
+    session.rtp_socket = Socket(packets)
     session._rtp_rx_stats = RtpReceiveStats()
     session._rtp_playout = RtpPlayout()
     session.remote_rtp = ('127.0.0.1', 5000)
@@ -93,6 +88,17 @@ def test_session_strips_headers_and_suppresses_duplicate_audio(size, codewords, 
     session.rtp_packets_received = session.rtp_octets_received = 0
     session.state = 'connected'
     session._flush_rtp = lambda now: None
+    return session
+
+
+@pytest.mark.parametrize('size', [160, 3000])
+@pytest.mark.parametrize('codewords', [True, False])
+def test_session_strips_headers_and_suppresses_duplicate_audio(size, codewords, monkeypatch):
+    clock = [1.0]
+    monkeypatch.setattr('courier_emu.sip.time.monotonic', lambda: clock[0])
+    raw = packet(flags=0x90, payload=b'\xbe\xde\x00\x01EXTN' + b'\x91' * size)
+    session = media_session([b'bad', raw, raw, packet(2, size, payload=b'\x92' * 160)],
+                            codewords=codewords)
     session.poll()
     assert session.receive_pcmu() == b''
     clock[0] = 1.06 + (size + 160) / 8000 + 0.000001
@@ -106,3 +112,40 @@ def test_session_strips_headers_and_suppresses_duplicate_audio(size, codewords, 
     assert session.rtp_octets_received == 2 * size + 160  # Duplicate is not replayed.
     assert session._rtp_rx_stats.invalid_packets == 1
     assert session._rtp_rx_stats.duplicates == 1
+
+
+@pytest.mark.parametrize('codewords', [True, False])
+def test_session_retains_timely_tail_when_one_sample_of_packet_is_late(codewords, monkeypatch):
+    clock = [1.0]
+    monkeypatch.setattr('courier_emu.sip.time.monotonic', lambda: clock[0])
+    session = media_session([packet(payload=b'A' * 160)], codewords=codewords)
+    session.poll()
+    tail = bytes((i * 73) & 255 for i in range(160))
+    session.rtp_socket.packets.append(packet(2, 160, payload=tail))
+    clock[0] = 1.06 + 161 / 8000 + .00000001
+    session.poll()
+    expected = b'A' * 160 + b'\xff'
+    actual = session.receive_pcmu() if codewords else session.receive_audio()
+    assert actual == (expected if codewords else [session._decode(v) for v in expected])
+    clock[0] = 1.06 + 320 / 8000 + .00000001
+    session.poll()
+    actual = session.receive_pcmu() if codewords else session.receive_audio()
+    assert actual == (tail[1:] if codewords else [session._decode(v) for v in tail[1:]])
+    assert session._rtp_playout.missing_samples == 1
+    assert session._rtp_playout.late_tail_samples == 159
+    assert session.rtp_octets_received == 320  # Actual network octets, not fabricated recovery.
+
+
+def test_session_rejected_priming_overlap_does_not_inject_idle_into_owned_stream(monkeypatch):
+    clock = [1.0]
+    monkeypatch.setattr('courier_emu.sip.time.monotonic', lambda: clock[0])
+    session = media_session([packet(2, 160, payload=b'B' * 160)])
+    session.poll()
+    session.rtp_socket.packets.append(packet(1, 80, payload=b'X' * 160))
+    clock[0] = 1.01
+    session.poll()
+    clock[0] = 1.08 + .00000001
+    session.poll()
+    assert session.receive_pcmu() == b'B' * 160
+    assert session._rtp_playout.missing_samples == 0
+    assert session._rtp_playout.overlap_packets == 1

@@ -695,11 +695,16 @@ class CourierDspBridge:
         # what places the INVITE, and the network's answer is what the loop
         # then carries. Without the exchange the SIP session keeps its own
         # path, where the digits come from the parsed AT command instead.
-        self._sip_line = (
-            SipLine(sip=sip, exchange=exchange, line_rate=LINE_RATE)
-            if sip is not None and exchange is not None
-            else None
-        )
+        self._sip_line = None
+        if sip is not None and exchange is not None:
+            config = sip.config if isinstance(sip, SipSession) else None
+            low_latency = config is not None and config.analog_low_latency
+            self._sip_line = SipLine(
+                sip=sip, exchange=exchange, line_rate=LINE_RATE,
+                receive_buffer_ms=20 if low_latency else 40,
+                transmit_buffer_ms=40 if low_latency else None,
+                attenuation_db=config.analog_attenuation_db if config else (0.0, 0.0),
+            )
         self._instructions = 0
         self._exchange_instructions = 0
         self._exchange_codec_mark = 0

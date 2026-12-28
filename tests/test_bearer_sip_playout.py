@@ -257,6 +257,46 @@ def test_modem_dial_invites_at_once_and_connect_waits_for_the_answer():
     assert session.calls == ['7910']
 
 
+@pytest.mark.parametrize('first_state', ['connected', 'failed'])
+def test_redial_uses_new_digits_after_call_clear(first_state):
+    session = OutgoingSession()
+    bearer = BearerSipLine(session)
+    bearer.dial('7910')
+    session.state = first_state
+    bearer.stop()
+
+    bearer.dial('7930')
+    assert session.calls == ['7910', '7930']
+    assert bearer.target == bearer.dialled == '7930'
+
+
+def test_fixed_sip_target_survives_redial_and_call_clear():
+    session = OutgoingSession()
+    bearer = BearerSipLine(session, target='sip:gateway@example.invalid')
+    for digits in ('7910', '7930'):
+        bearer.dial(digits)
+        assert bearer.target == 'sip:gateway@example.invalid'
+        assert bearer.dialled == digits
+        session.state = 'connected'
+        bearer.stop()
+    assert session.calls == ['sip:gateway@example.invalid'] * 2
+
+
+def test_outgoing_call_does_not_prevent_next_incoming_call():
+    session = OutgoingSession()
+    bearer = BearerSipLine(session)
+    bearer.dial('7910')
+    session.state = 'connected'
+    bearer.stop()
+    session.direction = 'inbound'
+    session.state = 'incoming'
+    session.incoming_from, session.incoming_to = '8411', '2904'
+    assert bearer.incoming_call() == ('8411', '2904')
+    bearer.start()
+    assert bearer._answer_pending
+    assert session.calls == ['7910']  # No spurious outgoing INVITE.
+
+
 def test_a_refused_invite_clears_the_modem_call():
     session = OutgoingSession()
     bearer = BearerSipLine(session)

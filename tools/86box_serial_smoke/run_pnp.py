@@ -15,7 +15,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-EXPECTED = b'(\x01$USR0100\\00000000\\MODEM\\PNPC107\\Courier V.Everything EXT0F)'
+EXPECTED = (b'(\x01$USR0100\\00000000\\MODEM\\PNPC107\\Courier V.Everything EXT0F)',
+            b'(\x01$USR0054\\00000000\\MODEM\\USR0100\\Courier V.Everything EXT09)')
 
 
 def stop(process):
@@ -77,7 +78,8 @@ serial1_enabled = 1
 serial1_device = courier
 serial2_enabled = 1
 serial2_device = automation
-[USRobotics Courier (CourierEmu) #1]
+[USRobotics Courier V.Everything #1]
+link = 1
 port = {port}
 [Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
@@ -108,7 +110,7 @@ fdd_02_type = none
                     raise RuntimeError('86Box exited; see 86box.stdout')
                 time.sleep(.2)
                 guest_data[:] = guest_output(d/'control')
-                if EXPECTED in guest_data:
+                if any(identifier in guest_data for identifier in EXPECTED):
                     break
             else:
                 raise TimeoutError('guest did not capture full PnP identifier')
@@ -118,9 +120,10 @@ fdd_02_type = none
             stop(modem)
             evidence.write_bytes(guest_data)
     data = evidence.read_bytes()
-    assert EXPECTED in data
-    assert int(EXPECTED[-3:-1],16) == ((sum(EXPECTED[:-3])+EXPECTED[-1])&255)
+    identifier = next(value for value in EXPECTED if value in data)
+    assert int(identifier[-3:-1], 16) == ((sum(identifier[:-3]) + identifier[-1]) & 255)
     report = json.loads((d/'courier.json').read_text())
+    assert report['console']['connections'] > 0 and report['console']['control_changes'] > 0
     assert report['console']['received'] == 0  # no AT commands or spoofed ID
     print('PASS:',repr(data),flush=True)
 

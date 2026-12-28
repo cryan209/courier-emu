@@ -1,6 +1,9 @@
 """Block-boundary reserve tests, without sockets, calls or wall-clock sleeps."""
+from types import SimpleNamespace
+
 import pytest
 
+from courier_emu import ata
 from courier_emu.ata import SipLine
 
 
@@ -13,7 +16,7 @@ class Session:
         self.sent = []
 
     def enable_media_clock(self, **kwargs):
-        pass
+        self.media_clock_samples = kwargs['buffer_samples']
 
     def receive_audio(self):
         result, self.incoming = self.incoming, []
@@ -41,6 +44,23 @@ def line(**kwargs):
     adapter._from_network = Identity()
     adapter._to_network = Identity()
     return adapter, session
+
+
+def test_explicit_sip_transmit_reserve_overrides_environment(monkeypatch):
+    monkeypatch.setenv('COURIER_SIP_TX_BUFFER_MS', '150')
+    _, default = line()
+    _, low_latency = line(transmit_buffer_ms=40)
+    assert default.media_clock_samples == 1200
+    assert low_latency.media_clock_samples == 320
+
+
+def test_line_attenuation_applies_in_each_audio_direction():
+    adapter, session = line(receive_buffer_ms=0, attenuation_db=(6.0, 12.0))
+    session.incoming = [1000, -1000]
+    assert adapter._peer_audio(2, [1000, -1000]) == [501, -501]
+    assert session.sent == [251, -251]
+    with pytest.raises(ValueError, match='finite and nonnegative'):
+        line(attenuation_db=(float('nan'), 0.0))
 
 
 def test_startup_preserves_entire_answer_waveform():
@@ -86,6 +106,27 @@ def connected_service_line(**kwargs):
     adapter.exchange.state = 'connected'
     adapter.exchange.off_hook = True
     return adapter, session
+
+
+@pytest.mark.parametrize('previous_state,deadline,expected_deadline', [
+    ('ringing', 1.0, 3.01),
+    ('ringing', 2.995, 3.005),
+    ('connected', 1.0, 1.01),
+])
+def test_answer_rebases_only_an_overdue_deadline(
+        monkeypatch, previous_state, deadline, expected_deadline):
+    adapter, session = line()
+    adapter._sip_state = previous_state
+    adapter.exchange.state = 'ringback' if previous_state == 'ringing' else 'connected'
+    adapter.exchange.off_hook = True
+    adapter._next_frame_at = deadline
+    monkeypatch.setattr(ata, 'time', SimpleNamespace(monotonic=lambda: 3.0))
+
+    adapter.service(True, [25] * 80, 80)
+
+    assert adapter._next_frame_at == pytest.approx(expected_deadline)
+    assert adapter.exchange.state == 'connected'
+    assert len(session.sent) == 80
 
 
 def test_real_exchange_slices_do_not_prime_on_less_than_a_full_block():

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import array
+import math
 import os
 import time
 import wave
@@ -62,10 +63,17 @@ class SipLine:
     # Additional reserve at the block-consuming emulator boundary. RTP's own
     # jitter buffer releases audio by wall time, not in codec-sized blocks.
     receive_buffer_ms: int = 40
+    transmit_buffer_ms: int | None = None
+    attenuation_db: tuple[float, float] = (0.0, 0.0)
 
     def __post_init__(self) -> None:
         if self.receive_buffer_ms < 0:
             raise ValueError('SIP receive buffer must not be negative')
+        receive_db, transmit_db = self.attenuation_db
+        if any(not math.isfinite(db) or db < 0 for db in self.attenuation_db):
+            raise ValueError('SIP line attenuation must be finite and nonnegative')
+        self._receive_gain = 10 ** (-receive_db / 20)
+        self._transmit_gain = 10 ** (-transmit_db / 20)
         if self.exchange is None:
             self.exchange = LineExchange(sample_rate=self.line_rate)
         self.exchange.sample_rate = self.line_rate
@@ -86,7 +94,9 @@ class SipLine:
         # 40 ms, jitter a relaying PBX hands straight to the far modem. The
         # buffer covers the producer's lateness; COURIER_SIP_TX_BUFFER_MS=0
         # turns the clock off.
-        buffer_ms = int(os.environ.get("COURIER_SIP_TX_BUFFER_MS", "150"))
+        buffer_ms = self.transmit_buffer_ms
+        if buffer_ms is None:
+            buffer_ms = int(os.environ.get("COURIER_SIP_TX_BUFFER_MS", "150"))
         if buffer_ms > 0 and hasattr(self.sip, "enable_media_clock"):
             self.sip.enable_media_clock(buffer_samples=max(
                 RTP_PACKET_SAMPLES, PCMU_RATE * buffer_ms // 1000))
@@ -147,6 +157,13 @@ class SipLine:
             count = self.line_rate // 10
         self._pace(count)
         self.sip.poll()
+        if (self.sip.state == 'connected' and self._sip_state != 'connected'
+                and self._next_frame_at is not None):
+            now = time.monotonic()
+            if self._next_frame_at < now:
+                # RTP starts its own clock at answer. Catching up pre-answer
+                # time as connected audio can overflow the transmit queue.
+                self._next_frame_at = now + count / self.line_rate
         self._follow_sip()
         # LineExchange splits this paced block into small transition/DTMF
         # slices. Receive priming must cover the whole block, not just the
@@ -201,7 +218,12 @@ class SipLine:
 
     def _peer_audio(self, count: int, transmitted: list[int]) -> list[int]:
         """The connected path: loop transmit to RTP, RTP to loop receive."""
-        samples = self._peer_samples(count, transmitted)
+        to_peer = transmitted
+        if transmitted and self._transmit_gain != 1.0:
+            to_peer = [round(value * self._transmit_gain) for value in transmitted]
+        samples = self._peer_samples(count, to_peer)
+        if self._receive_gain != 1.0:
+            samples = [round(value * self._receive_gain) for value in samples]
         if self._recordings is not None:
             sent = list(transmitted or ())[:count]
             sent += [0] * (count - len(sent))

@@ -22,6 +22,10 @@ with exact 38400-byte duplex traffic and no full retrain. See
 [analog-v90-rate-renegotiation.md](analog-v90-rate-renegotiation.md). This does
 not supersede the CTS requirement during legitimate recovery.
 
+The live [7900 direct PPP qualification](analog-sip-v90-data-banks-20261103.md#7900-direct-ppp-at-v90-2026-11-29)
+used the CTS gate and independently verified four exact 512-byte binary
+peer echoes through ordinary DTE serial I/O at 53,333 bit/s V.90/LAPM.
+
 ## The earlier discontinuity diagnosis was incomplete
 
 The original short calls logged a V.90 upstream discontinuity around the same

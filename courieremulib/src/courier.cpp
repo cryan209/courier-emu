@@ -487,7 +487,13 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
     }
     const bool v92 = model == COURIER_MODEL_V92;
     if (v92 && !dsp_rom) return nullptr;
-    if (dsp_rom && (dsp_size != (v92 ? COURIER_V92_DSP_ROM_SIZE : COURIER_DSP_ROM_SIZE) || dsp_rom[0] != 0x80 || dsp_rom[1] != 0x79)) return nullptr;
+    // 2.1.1 and 2.2.05 start their high-memory resident at XMF offset 02f0.
+    // The hybrid 2.2.09 uses the later low map despite its version number.
+    const bool early_b = v92 && !std::memcmp(rom + 0x402f0, "\x00\xbc\x57\xae\xff\xff\x7a\xae\x00\x00\x41\xbe", 12);
+    const size_t expected = v92 && !early_b ? COURIER_V92_DSP_ROM_SIZE : COURIER_DSP_ROM_SIZE;
+    if (dsp_rom && (dsp_size != expected || dsp_rom[0] != 0x80 || dsp_rom[1] != 0x79)) return nullptr;
+    // The 403 also has 8K words, but its loader speaks a different protocol.
+    if (early_b && (dsp_rom[2] != 0xd5 || dsp_rom[3] != 0x0d)) return nullptr;
     auto modem = std::make_unique<Board>(model, board_id & 15);
     if (v92) {
         modem->flash.data.assign(rom, rom + size);
@@ -506,7 +512,7 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
         std::memcpy(modem->memory.data() + ROM_BASE, rom, size);
         std::memcpy(modem->eeprom.data.data(), settings ? settings : FACTORY_SETTINGS, COURIER_SETTINGS_SIZE);
     }
-    if (dsp_rom) modem->dsp = std::make_unique<SignalProcessor>(dsp_rom, v92);
+    if (dsp_rom) modem->dsp = std::make_unique<SignalProcessor>(dsp_rom, v92, early_b);
     modem->reset();
     return modem.release();
 }

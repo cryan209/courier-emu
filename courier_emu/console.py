@@ -238,7 +238,9 @@ class SignalConsole(SerialConsole):
 
     def _exchange(self, limit: int) -> bytes:
         self._drain()
-        if not self.closed and len(self._wire_in) < MAX_PENDING_OUTPUT:
+        # Drain complete records before looking for EOF. A control edge or
+        # the UART input limit can leave several polls in a single read.
+        if not self.closed and len(self._wire_in) < 2:
             try:
                 data = os.read(self.fd, min(8192, MAX_PENDING_OUTPUT-len(self._wire_in)))
                 if not data:

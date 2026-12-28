@@ -180,3 +180,8 @@ or a qualifying full-bank trigger. The control/flow path around that pause is a
 more useful next isolation point than another frequency-only change. No new
 default should be promoted from a single passing 60-second call, and the new
 topology has not yet demonstrated repeatable 53333 qualification.
+
+The [two-sided LAPM follow-up](imodem-x2-lapm-pause.md) fixes missing dynamically
+installed interpreter code hooks and reproduces a six-second gap around the
+post-startup x2 rate step, without analog output-bank exhaustion. It retains
+the failure and narrows the next data-path boundary; it is not a reliability fix.

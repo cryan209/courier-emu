@@ -202,6 +202,11 @@ def daa_codec_wanted(args: argparse.Namespace, image: object) -> bool:
 
 
 def _worker_command(args: argparse.Namespace) -> list[str]:
+    sip_low_latency = getattr(args, "sip_low_latency", False)
+    sip_attenuation = getattr(args, "sip_line_attenuation_db", None)
+    if (sip_low_latency or sip_attenuation is not None) and (
+            not args.sip_server or not args.exchange or args.exchange_line_peer):
+        raise ValueError("SIP line tuning requires --exchange and --sip-server for a SIP call")
     apple = getattr(args, "apple_modem", None)
     if apple and (args.line_link or args.exchange or args.sip_server
                   or getattr(args, "exchange_line_peer", None)
@@ -359,6 +364,10 @@ def _worker_command(args: argparse.Namespace) -> list[str]:
         command.extend(("--sip-local-port", str(args.sip_local_port)))
         command.extend(("--rtp-local-port", str(args.rtp_local_port)))
         command.extend(("--sip-codec", args.sip_codec))
+        if sip_low_latency:
+            command.append("--sip-low-latency")
+        if sip_attenuation is not None:
+            command.extend(("--sip-line-attenuation-db", *map(str, sip_attenuation)))
         if args.sip_target:
             command.extend(("--sip-target", args.sip_target))
     if getattr(args, "exchange_line_peer", None):
@@ -1310,6 +1319,16 @@ def build_parser() -> argparse.ArgumentParser:
         f"{DAA_REVISION} otherwise; zero models an invalid identity)",
     )
     run.add_argument("--sip-server", metavar="HOST[:PORT]", help="send ATD calls via UDP SIP")
+    run.add_argument(
+        "--sip-low-latency", action="store_true",
+        help="with --exchange and --sip-server: use 20 ms RTP playout, "
+             "20 ms line receive reserve, and 40 ms transmit reserve",
+    )
+    run.add_argument(
+        "--sip-line-attenuation-db", type=float, nargs=2, metavar=("RX", "TX"),
+        help="with --exchange and --sip-server: attenuate line receive and transmit "
+             "audio in dB (default 0 0)",
+    )
     run.add_argument(
         "--sip-target",
         default="",

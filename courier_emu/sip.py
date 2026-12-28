@@ -14,6 +14,7 @@ import threading
 import time
 
 from .rtp import RtpPlayout, RtpReceiveStats, RtpTransmitStats, parse_rtp
+from .sdp import select_audio_stream
 from . import g711_native, resample_native
 
 
@@ -267,13 +268,51 @@ def _split_server(value: str) -> tuple[str, int]:
     return value, SIP_PORT
 
 
+_COMPACT_HEADERS = {
+    'i': 'call-id', 'm': 'contact', 'e': 'content-encoding', 'l': 'content-length',
+    'c': 'content-type', 'f': 'from', 's': 'subject', 'k': 'supported',
+    't': 'to', 'v': 'via',
+}
+
+
 def _header_map(lines: list[str]) -> dict[str, str]:
     result: dict[str, str] = {}
     for line in lines:
         name, separator, value = line.partition(":")
         if separator:
-            result[name.strip().lower()] = value.strip()
+            name = name.strip().lower()
+            result[_COMPACT_HEADERS.get(name, name)] = value.strip()
     return result
+
+
+def _cseq_number(value: str, method: str) -> int | None:
+    fields = value.split()
+    if (len(fields) != 2 or fields[1].upper() != method
+            or not fields[0].isascii() or not fields[0].isdecimal()):
+        return None
+    number = fields[0].lstrip('0') or '0'
+    if len(number) > 10:
+        return None
+    parsed = int(number)
+    return parsed if parsed < 2**31 else None
+
+
+def _via_transaction(value: str) -> tuple[str, str] | None:
+    branch = re.search(r'(?:^|;)\s*branch=([^;,\s]+)', value, re.IGNORECASE)
+    if branch is None:
+        return None
+    sent_by = ' '.join(value.split(';', 1)[0].split()).lower()
+    return sent_by, branch.group(1)
+
+
+def _invite_transaction(headers: dict[str, str], uri: str,
+                        method: str = 'INVITE') -> tuple | None:
+    number = _cseq_number(headers.get('cseq', ''), method)
+    via = _via_transaction(headers.get('via', ''))
+    if (number is None or via is None or not uri
+            or any(not headers.get(key) for key in ('call-id', 'from', 'to'))):
+        return None
+    return (headers['call-id'], number, via, uri, headers['from'], headers['to'])
 
 
 def _digest_parameters(value: str) -> dict[str, str]:
@@ -297,6 +336,8 @@ class SipConfig:
     display_name: str = "Courier Emulator"
     codec: str = "pcmu"
     receive_delay_samples: int = 480
+    analog_low_latency: bool = False
+    analog_attenuation_db: tuple[float, float] = (0.0, 0.0)
 
 
 class SipSession:
@@ -353,6 +394,7 @@ class SipSession:
         self._incoming_headers: dict[str, str] = {}
         self._incoming_response = b""
         self._incoming_ringing = False
+        self._completed_invites: dict[tuple, tuple[float, bytes]] = {}
         self.state = "idle"
         self.last_status = 0
         self.error = ""
@@ -447,7 +489,9 @@ class SipSession:
         if self.state not in ("idle", "closed", "failed"):
             return
         self._reset_receive_media()
-        self.remote_rtp = None
+        with self._rtp_lock:
+            self.remote_rtp = None
+            self.payload_type = CODECS[self.config.codec][0]
         # Each call is its own dialogue; reusing the identifiers of the last
         # one makes the second INVITE look like a retransmission of the first.
         self.call_id = f"{random.getrandbits(64):016x}@{self.local_ip}"
@@ -537,14 +581,17 @@ class SipSession:
         self._retransmit_after = 0.5
         self.events.append(f"tx INVITE cseq={self.cseq}")
 
-    def _send_ack(self, response_headers: dict[str, str]) -> None:
+    def _send_ack(self, response_headers: dict[str, str], *, transactional: bool = False) -> None:
         to_value = response_headers.get("to", self.to_header)
         previous = self.to_header
         self.to_header = to_value
-        message = self._request("ACK")
+        # Non-2xx ACK belongs to the INVITE transaction; 2xx ACK is a new
+        # request to the accepted dialog target. Both retain the INVITE CSeq.
+        message = self._request("ACK", cseq=self._invite_cseq,
+                                branch=self._invite_branch if transactional else "")
         self.to_header = previous
         self.socket.send(message)
-        self.events.append(f"tx ACK cseq={self.cseq}")
+        self.events.append(f"tx ACK cseq={self._invite_cseq}")
 
     def _authorization(
         self, challenge: str, method: str = "INVITE", uri: str | None = None
@@ -640,30 +687,12 @@ class SipSession:
             self.error = f"REGISTER failed with SIP {status}"
 
     def _parse_sdp(self, body: bytes, source_host: str) -> None:
-        host = source_host
-        port = 0
-        payloads: list[str] = []
-        for raw in body.decode("ascii", "ignore").splitlines():
-            line = raw.strip()
-            if line.startswith("c=IN IP4 "):
-                host = line.split()[-1]
-            elif line.startswith("m=audio "):
-                fields = line.split()
-                port = int(fields[1])
-                payloads = fields[3:]
-            elif line.startswith("a=rtpmap:"):
-                # A dynamic payload type is whatever number the peer gave it.
-                number, _, mapping = line[len("a=rtpmap:"):].partition(" ")
-                if (mapping.split("/")[0].upper() == self.encoding
-                        and number in payloads):
-                    self.payload_type = int(number)
-        if port and str(self.payload_type) in payloads:
+        host, port, payload = select_audio_stream(body, self.encoding, source_host)
+        # Commit only a fully validated selection, atomically with respect to
+        # the media worker. Rejected SDP must leave the previous tuple intact.
+        with self._rtp_lock:
+            self.payload_type = payload
             self.remote_rtp = (host, port)
-        elif port:
-            raise ValueError(f"SIP peer did not accept {self.encoding} "
-                             f"payload {self.payload_type}")
-        else:
-            raise ValueError("SIP peer did not offer an audio RTP port")
 
     @staticmethod
     def _header_user(value: str) -> str:
@@ -741,6 +770,25 @@ class SipSession:
         self.error = f"SIP/2.0 {status} {reason}"
         self._send_response(response, f"tx {status}")
 
+    def _remember_incoming_invite(self) -> None:
+        """Retain a bounded final transaction reply across local call clearing."""
+        if self.direction != 'inbound':
+            return
+        key = _invite_transaction(self._incoming_headers, self.target_uri)
+        fields = self._incoming_response.split(b' ', 2)
+        if (key is None or len(fields) < 2 or not fields[1].isdigit()
+                or not 200 <= int(fields[1]) <= 699):
+            return
+        now = time.monotonic()
+        cache = getattr(self, '_completed_invites', {})
+        cache = {saved_key: value for saved_key, value in cache.items() if value[0] > now}
+        cache.pop(key, None)
+        # 64*T1 with the sender's initial 500-ms retransmission interval.
+        cache[key] = (now + 32.0, self._incoming_response)
+        while len(cache) > 16:
+            del cache[next(iter(cache))]
+        self._completed_invites = cache
+
     def _handle_response(self, data: bytes, source: tuple[str, int]) -> None:
         head, _, body = data.partition(b"\r\n\r\n")
         lines = head.decode("latin-1", "replace").split("\r\n")
@@ -756,6 +804,26 @@ class SipSession:
         if len(cseq) > 1 and cseq[1].upper() in ("BYE", "CANCEL"):
             self.events.append(f"rx {status} {cseq[1].upper()}")
             return
+        # Only the current outbound INVITE may advance this call. A delayed
+        # response from a prior dial/authentication attempt must not connect
+        # or tear down its successor. Normalize leading zeroes without parsing
+        # an arbitrarily large network-supplied integer.
+        if (_cseq_number(headers.get('cseq', ''), 'INVITE') != self._invite_cseq
+                or headers.get('call-id') != self.call_id or self.direction != 'outbound'
+                or self.state not in ('inviting', 'trying', 'ringing', 'connected', 'failed')):
+            self.events.append(f'ignored unmatched INVITE response {status}')
+            return
+        if self.state == 'connected':
+            # ACK retransmitted success without reparsing SDP, resetting the
+            # sample clock or regressing on a delayed provisional/error reply.
+            self.events.append(f'rx {status} after accepted INVITE')
+            if 200 <= status < 300:
+                self._send_ack(headers)
+            return
+        if self.state == 'failed':
+            if status >= 300:
+                self._send_ack(headers, transactional=True)
+            return
         self.last_status = status
         self.events.append(f"rx {status}")
         if status < 200:
@@ -767,7 +835,7 @@ class SipSession:
             self.state = "ringing" if status == 180 else "trying"
             return
         if status in (401, 407) and not self._auth_attempted:
-            self._send_ack(headers)
+            self._send_ack(headers, transactional=True)
             challenge_name = "proxy-authenticate" if status == 407 else "www-authenticate"
             header_name = "Proxy-Authorization" if status == 407 else "Authorization"
             try:
@@ -797,10 +865,11 @@ class SipSession:
             if match:
                 self.remote_target = match.group(1).split(";")[0]
             self._send_ack(headers)
-            self.state = "connected"
-            self._next_rtp_at = time.monotonic()
+            with self._rtp_lock:
+                self._next_rtp_at = time.monotonic()
+                self.state = "connected"
             return
-        self._send_ack(headers)
+        self._send_ack(headers, transactional=True)
         self.state = "failed"
         self.error = lines[0]
 
@@ -822,13 +891,21 @@ class SipSession:
             return
 
         if method == "INVITE":
+            key = _invite_transaction(headers, fields[1] if len(fields) > 1 else '')
+            cache = getattr(self, '_completed_invites', {})
+            completed = cache.get(key)
+            if completed is not None:
+                if completed[0] > time.monotonic():
+                    self._send_response(completed[1], 'tx completed INVITE response retransmit')
+                    return
+                del cache[key]
             # UDP retransmissions of the same server transaction get the last
             # response again. They must not create a second BRI call or a new
             # To tag.
             if (
                 self.direction == "inbound"
-                and headers.get("call-id") == self.call_id
-                and headers.get("cseq") == self._incoming_headers.get("cseq")
+                and key is not None
+                and key == _invite_transaction(self._incoming_headers, self.target_uri)
             ):
                 if self._incoming_response:
                     self._send_response(self._incoming_response, "tx response retransmit")
@@ -891,12 +968,18 @@ class SipSession:
             return
 
         if method == "CANCEL":
-            self._send_response(self._response(200, "OK", headers), "tx 200 CANCEL")
-            if self.direction == "inbound" and self.state in ("incoming", "ringing"):
+            invite = self._incoming_headers
+            expected = _invite_transaction(invite, self.target_uri)
+            actual = _invite_transaction(headers, fields[1] if len(fields) > 1 else '', 'CANCEL')
+            if (self.direction != 'inbound' or headers.get('call-id') != self.call_id
+                    or expected is None or actual != expected):
                 self._send_response(
-                    self._response(487, "Request Terminated", self._incoming_headers),
-                    "tx 487 INVITE",
-                )
+                    self._response(481, 'Call/Transaction Does Not Exist', headers), 'tx 481 CANCEL')
+                return
+            self._send_response(self._response(200, "OK", headers), "tx 200 CANCEL")
+            if self.state in ("incoming", "ringing"):
+                self._incoming_response = self._response(487, "Request Terminated", invite)
+                self._send_response(self._incoming_response, "tx 487 INVITE")
                 self.state = "closed"
                 self.events.append("rx CANCEL")
             return
@@ -1239,6 +1322,10 @@ class SipSession:
         """
         if self.closed:
             return
+        if self.direction == 'inbound' and self.state in ('incoming', 'ringing'):
+            # We are the INVITE server: decline it. Sending CANCEL here would
+            # try to cancel an outbound transaction that never existed.
+            self.reject_incoming()
         try:
             if self.state == "connected":
                 self.cseq += 1
@@ -1253,6 +1340,7 @@ class SipSession:
                 self.events.append(f"tx CANCEL cseq={self._invite_cseq}")
         except OSError:
             pass
+        self._remember_incoming_invite()
         self.state = "idle"
         self.direction = ""
         self.remote_target = ""

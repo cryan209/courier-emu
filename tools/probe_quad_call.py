@@ -17,6 +17,7 @@ from courier_emu.nvram import CourierNvram, IDSDL403_NVRAM
 from courier_emu.quad_board import QuadBoard
 from courier_emu.quad_c50 import QuadC50Endpoint
 from courier_emu.quad_image import QuadImage
+from courier_emu.quad_terminal import QF_DTE_RATES
 from tools.probe_imodem_pair import connect_result
 from courier_emu.dte_framing import DTE_FRAMINGS
 from tools.quad_traffic import QuadTraffic
@@ -74,6 +75,8 @@ def main():
     send.add_argument("--send-hex", type=bytes.fromhex, help="binary DTE payload after CONNECT")
     send.add_argument('--send-file', type=Path, help='binary DTE file after CONNECT')
     parser.add_argument('--serial-output', type=Path, help='capture all raw UART output, including boot')
+    parser.add_argument('--quad-attention-baud', type=int, choices=QF_DTE_RATES,
+                        help='supply the QF autobaud result at attention only')
     parser.add_argument("--online-byte-interval", type=int, default=100_000,
                         help="instruction spacing for online DTE bytes; command timing is unchanged")
     parser.add_argument("--traffic-seconds", type=float, default=0)
@@ -164,6 +167,7 @@ def main():
                                     0x81f8, 0x9cb3, 0x9ca6, 0x8311, 0x82f7,
                                     0x878a, 0xb4b5, 0xa863)})
     machine.quad_terminal.online_interval = args.online_byte_interval
+    machine.quad_terminal.attention_baud = args.quad_attention_baud
     # Independent host sequence starts at zero; no reading/modifying guest
     # sequence state. Arm, configure operating mode (2 -> firmware value 4),
     # and parameter 0042 (retain its startup profile value by default).
@@ -186,6 +190,7 @@ def main():
     receive_callback_counts = Counter()
     next_snapshot = 4_000_000
     payload_sent_at = None
+    initial_ring_drops = None
     payload_progress = []
     next_terminal_poll = 10_000_000
     initialization_completed_at = None
@@ -198,6 +203,10 @@ def main():
                                  tuple(int(a, 16) for a in args.snapshot_read_range.split(":"))
                                  if args.snapshot_read_range else None)
 
+    def ring_drops():
+        # c4bbc increments this dword when the next RX write would hit the reader.
+        return int.from_bytes(machine.uc.mem_read(0x858e, 4), 'little')
+
     def sample_payload():
         if payload_sent_at is None or not args.line_socket:
             return
@@ -208,7 +217,7 @@ def main():
 
     def observe(pc):
         nonlocal sequence, next_frame, answer_sent, next_snapshot, payload_sent_at, next_terminal_poll
-        nonlocal initialization_completed_at, next_init_poll, next_traffic_poll
+        nonlocal initialization_completed_at, next_init_poll, next_traffic_poll, initial_ring_drops
         if args.line_frames is not None and peer.frames >= args.line_frames:
             machine.request_stop()
             return
@@ -245,6 +254,7 @@ def main():
                 output_start = machine.quad_terminal.output_start or 0
                 text = bytes(byte & 127 for byte in machine.serial[output_start:]).decode("ascii")
                 if connect_result(text) is not None:
+                    initial_ring_drops = ring_drops()
                     machine.serial_rx.extend(payload)
                     payload_sent_at = machine.instructions
             sample_payload()
@@ -332,6 +342,7 @@ def main():
                   "line_mode": args.line_mode, "line_probes": line_probes,
                   "line_kind_input": line_kind, "enable_v8": args.enable_v8,
                   "terminal_init": args.terminal_init,
+                  "attention_baud": args.quad_attention_baud,
                   "initialization_completed_at": initialization_completed_at,
                   "feature_mask_input": args.feature_mask,
                   "working_s_registers": {
@@ -359,6 +370,10 @@ def main():
                   "online_byte_interval": args.online_byte_interval,
                   "host_serial": machine.uart.status(),
                   "terminal_bytes_received": terminal.received,
+                  "terminal_cts_pauses": terminal.cts_pauses,
+                  "terminal_latch_92": machine.output_latches.get(0x92),
+                  "terminal_ring_drops": ((ring_drops() - initial_ring_drops) & 0xffffffff
+                                          if initial_ring_drops is not None else None),
                   "serial_truncated": machine.serial_truncated,
                   "serial_bytes_total": machine.serial_bytes_total,
                   "terminal_offset": terminal.output_start or 0,

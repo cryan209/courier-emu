@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+import pytest
+
 from courier_emu.cli import _link_side, _worker_command, build_parser
 
 
@@ -49,6 +51,22 @@ def test_link_holds_answer_until_ring_for_a_dialed_pair():
     answer = _link_side(args, args.b_at, listen=False)
 
     assert "--serial-input-on-ring" in answer
+
+
+def test_sip_low_latency_reaches_worker_only_for_a_sip_exchange(monkeypatch):
+    monkeypatch.setattr('courier_emu.cli.load_image',
+                        lambda *a, **kw: SimpleNamespace(path='firmware.rom'))
+    base = ['run', 'firmware.rom']
+    sip = ['--exchange', '--sip-server', 'localhost']
+    parse = build_parser().parse_args
+    assert '--sip-low-latency' not in _worker_command(parse(base + sip))
+    assert '--sip-low-latency' in _worker_command(parse(base + sip + ['--sip-low-latency']))
+    tuning = ['--sip-line-attenuation-db', '5.61', '5.79']
+    command = _worker_command(parse(base + sip + tuning))
+    index = command.index(tuning[0])
+    assert command[index:index+3] == tuning
+    with pytest.raises(ValueError, match='requires --exchange and --sip-server'):
+        _worker_command(parse(base + ['--exchange', '--sip-low-latency']))
 
 
 def test_link_can_override_the_8n1_default_for_both_sides():

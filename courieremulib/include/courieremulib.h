@@ -18,6 +18,8 @@ typedef struct courier_modem courier_t;
 #define COURIER_ROM_SIZE      0x80000u
 #define COURIER_DSP_ROM_SIZE  0x4000u
 #define COURIER_V92_ROM_SIZE     0x100000u /* the whole flash */
+/* 3453B/C and C. Early 3453B (2.1.1, 2.2.05) needs its own mask ROM
+ * of COURIER_DSP_ROM_SIZE bytes, not the 403's ROM of the same size. */
 #define COURIER_V92_DSP_ROM_SIZE 0x2000u
 #define COURIER_SETTINGS_SIZE 512u
 #define COURIER_V92_SETTINGS_SIZE 0x4000u /* a part of that flash */

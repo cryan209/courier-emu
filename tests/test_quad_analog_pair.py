@@ -76,6 +76,16 @@ def test_higher_load_preserves_payload_and_short_last_burst():
     assert faster.line_frames == 3100
 
 
+def test_fast_host_budget_allows_slower_upstream_drain():
+    args = parse_args(['--output', 'unused', '--binary-blocks', '1000', '--load-factor', '16',
+                       '--analog-online-baud', '38400', '--quad-attention-baud', '115200', '--quad-fixed-dte'])
+    assert args.line_frames == 12250
+    assert args.quad_fixed_dte and args.quad_attention_baud == 115200
+    slow = parse_args(['--output', 'unused', '--binary-blocks', '1000', '--load-factor', '16',
+                       '--analog-online-baud', '38400', '--quad-fixed-dte', '--quad-hardware-flow'])
+    assert slow.quad_hardware_flow and slow.line_frames == 31350
+
+
 def block_reports():
     args = parse_args(['--output', 'unused', '--binary-blocks', '2'])
     chunks, downstream, _ = payloads(args)
@@ -177,7 +187,41 @@ def test_paced_activity_excludes_connect_header_and_idle_tail():
     assert window['downstream']['payload_bps'] == round(768 * 8000 / 3020)
 
 
-@pytest.mark.parametrize('fault', ['no_samples', 'late', 'incomplete', 'stall'])
+def test_rate_bins_exclude_partial_tail_and_include_empty_buckets():
+    args, analog, quad, upstream, downstream = block_reports()
+    args.frame_ms = 100
+    window = summarize(args, analog, quad, upstream, downstream)['receiver_window']
+    # Frames 110..209 exclude the first upstream byte and frame 210 onward.
+    assert window['ten_second_rates'] == [dict(first_frame=110, downstream_bps=205, upstream_bps=409)]
+
+
+def test_ring_overflow_is_distinct_from_a_uart_overrun():
+    args, analog, quad, upstream, downstream = block_reports()
+    quad.update(terminal_ring_drops=0, terminal_cts_pauses=2)
+    result = summarize(args, analog, quad, upstream, downstream)
+    assert result['x2_data_verified'] and result['quad_cts_pauses'] == 2
+    quad['terminal_ring_drops'] = 2267
+    result = summarize(args, analog, quad, upstream, downstream)
+    assert result['x2_negotiated'] and not result['x2_data_verified']
+    assert 'dropped 2267 DTE bytes' in result['verification_failure']
+
+
+def test_corrupt_tail_reports_prefix_only_and_never_passes():
+    args, analog, quad, upstream, downstream = block_reports()
+    raw = bytearray.fromhex(analog['serial_hex'])
+    raw[-100] ^= 1
+    analog['serial_hex'] = raw.hex()
+    result = summarize(args, analog, quad, upstream, downstream)
+    assert not result['x2_data_verified'] and result['receiver_window'] is None
+    assert result['matched_prefix_window']['downstream']['bytes'] == 768
+    raw[-600] ^= 1
+    analog['serial_hex'] = raw.hex()
+    result = summarize(args, analog, quad, upstream, downstream)
+    assert result['matched_prefix_window']['downstream']['bytes'] == 424
+    assert result['matched_prefix_window']['last_frame'] == 210
+
+
+@pytest.mark.parametrize('fault', ['no_samples', 'late', 'incomplete', 'stall', 'backwards', 'regression'])
 def test_sender_progress_cannot_substitute_for_receiving_terminal(fault):
     args, analog, quad, upstream, downstream = block_reports()
     samples = analog['serial_frame_progress']
@@ -188,6 +232,10 @@ def test_sender_progress_cannot_substitute_for_receiving_terminal(fault):
             row[0] += 200
     elif fault == 'stall':
         samples[-1][0] += 300
+    elif fault == 'backwards':
+        samples[2][0] = samples[1][0] - 1
+    elif fault == 'regression':
+        samples[2][1] = samples[1][1] - 1
     else:
         samples.pop()
     result = summarize(args, analog, quad, upstream, downstream)

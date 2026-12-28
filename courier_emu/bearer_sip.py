@@ -63,6 +63,10 @@ class BearerSipLine:
         self.session.set_codewords(True)
         if hasattr(self.session, 'enable_media_clock'):
             self.session.enable_media_clock(buffer_samples=transmit_buffer_samples)
+        # A configured routing override persists across calls; modem-dialled
+        # digits belong only to the current call. Do not turn the first dial
+        # into a permanent override (or suppress later incoming calls).
+        self._configured_target = target
         self.target = target
         self.dialled = ""
         self.record = record
@@ -100,8 +104,7 @@ class BearerSipLine:
         somewhere other than where the modem pointed it should get that.
         """
         self.dialled = number
-        if not self.target:
-            self.target = number
+        self.target = self._configured_target or number
         # Ring the far end now. The switch holds the modem's CONNECT until it
         # answers (awaits_answer), as a real one does; connecting at once had
         # the modem's first frames - X.75's SABM - go out before Asterisk's
@@ -171,6 +174,7 @@ class BearerSipLine:
         self._answer_pending = False
         self._answer_audio.clear()
         self.session.hangup()
+        self.target = self._configured_target
         self._receive_octets.clear()
         self._receive_started = False
         self._receive_ever_started = False

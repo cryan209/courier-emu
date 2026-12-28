@@ -142,6 +142,8 @@ def main() -> int:
     parser.add_argument("--sip-local-port", type=_number, default=0)
     parser.add_argument("--rtp-local-port", type=_number, default=0)
     parser.add_argument("--sip-codec", choices=("pcmu", "pcma"), default="pcmu")
+    parser.add_argument("--sip-low-latency", action="store_true")
+    parser.add_argument("--sip-line-attenuation-db", type=float, nargs=2)
     parser.add_argument("--exchange-line-peer")
     parser.add_argument("--dsp-rx-pcm")
     parser.add_argument("--dsp-tx-pcm")
@@ -214,6 +216,9 @@ def main() -> int:
     args = parser.parse_args()
     if args.serial_frame_progress and not (args.line_link and args.line_frames and args.line_frames > 0):
         parser.error('--serial-frame-progress requires --line-link and positive --line-frames')
+    if (args.sip_low_latency or args.sip_line_attenuation_db is not None) and (
+            not args.sip_server or not args.exchange or args.exchange_line_peer):
+        parser.error("SIP line tuning requires --exchange and --sip-server for a SIP call")
 
     console = None
     if args.serial_fd is not None:
@@ -258,6 +263,9 @@ def main() -> int:
                 local_port=args.sip_local_port,
                 rtp_port=args.rtp_local_port,
                 codec=args.sip_codec,
+                receive_delay_samples=160 if args.sip_low_latency else 480,
+                analog_low_latency=args.sip_low_latency,
+                analog_attenuation_db=tuple(args.sip_line_attenuation_db or (0.0, 0.0)),
             )
         )
 

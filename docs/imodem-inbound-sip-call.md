@@ -25,6 +25,98 @@ Incoming calls can be repeated in the same process after call clearing. The
 incoming-call check uses the current idle call state, independently of the
 one-shot guard for `--bri-call-at`. Clearing also resets the ringing flag and
 answer/receive buffers, including when a caller cancels before answer.
+Modem-dialled SIP destinations are also cleared: after an outgoing call ends
+or fails, the next dial uses its new digits and inbound calls can be offered
+again. An explicit `--bri-sip-target` remains a persistent routing override.
+Regression coverage in `tests/test_bearer_sip_playout.py` checks redial after
+success/failure, fixed-target reuse, and outgoing-to-incoming transitions;
+these are local lifecycle tests, not live-network qualification.
+
+The shared RTP receive path also fixes two waveform-corruption cases in
+`courier_emu/rtp.py`:
+
+- A partially late datagram now loses only its expired prefix; its still-timely
+  tail retains the original G.711 bytes and timestamp positions. A deterministic
+  160-byte packet arriving one sample late previously produced **160 missing
+  samples**; it now produces **one**, preserving the other 159 bytes exactly.
+  Already elapsed samples are never revived or overwritten.
+- Rejecting an earlier overlapping packet during priming no longer rebases the
+  accepted stream. Previously that rejected packet could shift buffered data
+  and insert **80 idle samples** in the reproduced case. Rebase validation is
+  now atomic: rejection leaves the accepted samples and time base untouched.
+
+The playout delay, sample deadlines, capacity, stream ownership and idle-fill
+policy are unchanged. `rtp_receive.playout.late_samples` counts expired **packet
+payload** samples, including repeated arrivals, not unique lost audio;
+`late_tail_samples` counts still-timely suffix samples accepted from partially
+late datagrams. `missing_samples` remains the count of actual playout idle fill.
+These counters are cumulative like the existing packet counters.
+
+Regression coverage includes partial arrival before/after drain, timestamp
+wrap, PCMU/PCMA idle octets, binary tails, conflicting overlaps and bounded
+consumer failure. Tests through `SipSession.poll()` exercise both raw codewords
+and decoded audio. This is an offline-tested production receive-path repair,
+**not a live-network qualification or a fix for the local virtual-pair native
+startup-rate/LAPM pause**; that pair does not use RTP.
+
+### Media negotiation integrity
+
+`courier_emu/sdp.py` selects the configured encoding at **8000 Hz, one channel**
+on a supported unicast IPv4/DNS **UDP RTP/AVP** endpoint. PCMU/PCMA retain their
+static payload numbers; dynamic payloads (96–127), including CLEARMODE, require
+an explicit matching `rtpmap`. Wrong clocks/channels, contradictory mappings,
+invalid payload/port numbers and unsupported transports are rejected rather
+than interpreted as the modem's byte-exact bearer.
+
+Selection is media-scoped: a video section's address or `rtpmap` cannot supply
+or replace audio negotiation. It chooses the first compatible active audio
+section; a disabled or incompatible section does not poison another candidate.
+An invalid explicit media address does not fall back to a different session
+address. Multicast, IPv6 and hold addresses are unsupported by this endpoint.
+This selector is not a complete multimedia SDP offer/answer or hold engine.
+
+Parsing has no call-state side effects. Only a complete valid selection commits
+the payload number and endpoint together under the media lock. A rejected
+incoming or provisional offer cannot change them and break a subsequent valid
+static-PCMU call/final answer. New outgoing calls also restore the configured
+payload-number default rather than inheriting a previous peer's dynamic mapping.
+No codec conversion, sample-rate adjustment, or traffic threshold change was
+introduced. `tests/test_sip_sdp.py` and the SIP-handler regressions cover these
+repairs offline; physical/live-network qualification is still outstanding.
+
+### Signalling retransmissions and call clearing
+
+INVITE responses now have to match the current outbound Call-ID and INVITE
+CSeq. Responses from a previous call or authentication attempt cannot connect
+its successor. Compact RFC 3261 headers (`i`, `t`, `m`, `v`, `f`, etc.) are
+normalized before matching, so valid compact Contact/To fields still route ACK
+correctly.
+
+After accepting a successful response, retransmitted success is ACKed without
+reparsing SDP or resetting the RTP send deadline. Delayed provisional/error
+responses cannot regress an established call to ringing, trying, or failed.
+The deterministic sender regression previously sent the second 20-ms packet
+at **15 ms** after a retransmitted 200 OK; it now keeps the original **20-ms**
+deadline and original codewords/timestamps. ACKs retain the INVITE CSeq, and
+non-2xx ACKs reuse its transaction branch.
+
+Inbound CANCEL must match the pending INVITE's Call-ID, CSeq, Via branch and
+sent-by, request URI, From, and To. An unmatched/stale CANCEL gets **481**, not
+a cleared BRI call. A matching cancellation caches **487** as the INVITE's final
+reply rather than replaying the previous ringing response. Clearing an
+unanswered inbound call locally sends **480**, not an outbound CANCEL.
+
+Final incoming INVITE replies survive local call clearing in a cache capped at
+**16 transactions / 32 seconds** (64 times the initial 500-ms SIP retransmission
+interval). A retry gets the original reply and To tag without creating another
+incoming call, including while a successor call is pending. Retries do not
+extend cache expiry. This is SIP transaction retention, not a changed modem,
+LAPM, or media timer.
+
+`tests/test_sip_invite_responses.py` covers these cases using real request/
+response parsing, ACK serialization and the actual RTP sender with deterministic
+clocks. These are offline regressions, not new physical/live-SIP qualification
+or a claim of complete SIP forking/re-INVITE support.
 
 Create an artifact directory, then run the emulator in terminal mode so it
 stays available while the physical Courier originates:

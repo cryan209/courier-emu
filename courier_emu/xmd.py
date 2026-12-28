@@ -64,8 +64,13 @@ def _table(key: int) -> bytes:
 
 
 def decode(data: bytes, first_key: int = FIRST_KEY) -> bytes:
-    """Undo the chained XOR. Each block's key is the previous block's last byte."""
+    """Return the flash body from an XMD or a pre-decoded SV20 archive image."""
     body = data[HEADER_SIZE:]
+    # D-Modem's SV20 .bin files retain the decoded 128-byte update header.
+    # Check both its signature and the reset stub, never the filename alone.
+    if (len(data) == EXPECTED_SIZE and data.startswith(bytes.fromhex('fdba f8b7 92a7 f6f7 0155'))
+            and body[-16:-7] == bytes.fromhex('faba a4ff b800 80ef ea')):
+        return body
     out = bytearray()
     key = first_key
     for start in range(0, len(body), BLOCK_SIZE):

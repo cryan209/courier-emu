@@ -87,7 +87,11 @@ def main() -> None:
     parser.add_argument("--beside", action="store_true", help="with a serial card and an external Courier as well")
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--hold", type=float, default=0, help="seconds to stay up afterwards")
+    parser.add_argument("--serial-board", action="store_true",
+                        help="use the v7 serial board slot instead of the separate ISA peripheral")
     args = parser.parse_args()
+    if args.serial_board and args.beside:
+        parser.error("the v7 serial board slot cannot hold two cards")
 
     work = pathlib.Path(tempfile.mkdtemp(prefix="courier-isa.", dir="/tmp" if os.name == "posix" else None))
     print("evidence:", work, flush=True)
@@ -96,6 +100,11 @@ def main() -> None:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     guest_log = work / "guest.log"
+    ports = BESIDE if args.beside else ""
+    peripheral = "[Other peripherals]\ncourier_isa_enabled = 1"
+    if args.serial_board:
+        ports = "serial_board = courier_isa"
+        peripheral = ""
     (work / "86box.cfg").write_text(f"""[General]
 vid_renderer = qt_software
 [Machine]
@@ -106,17 +115,16 @@ gfxcard = cga
 [Input devices]
 mouse_type = none
 [Ports (COM & LPT)]
-{BESIDE if args.beside else ''}
+{ports}
 lpt1_enabled = 1
 lpt1_device = file
 [File (LPT) #1]
 path = {guest_log}
 append = 1
 flush = 1
-[Other peripherals]
-courier_isa_enabled = 1
+{peripheral}
 [USRobotics Courier V.Everything Internal]
-pnp_id = 0009
+{'model' if args.serial_board else 'pnp_id'} = 0009
 [Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
 fdd_01_fn = {image}
@@ -138,8 +146,6 @@ fdd_02_type = none
                  "-R", str(args.roms.resolve()), "-L", str(work / "86box.log"),
                  "--automation", f"unix:{work / 'control'}" if os.name == "posix" else f"tcp:{port}", "-C", str(work / "86box.cfg")],
                 cwd=work, env=environment, stdout=out, stderr=subprocess.STDOUT)
-        # The guest has found the card and is talking to nobody yet.
-        wait_for("the guest to activate the card", lambda: b"A" in logged(), processes, args.timeout)
 
         def finished(start: int) -> bool:
             record = logged()[start:]

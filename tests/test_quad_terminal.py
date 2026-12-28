@@ -26,7 +26,7 @@ def machine(state=0x91a1, carrier=4):
     delivered = []
     return SimpleNamespace(uc=Memory(state, carrier), instructions=50_000_000,
                            _accept_dte_attention=lambda uc: None,
-                           serial_rx=deque(b'DATA'), serial=bytearray(),
+                           serial_rx=deque(b'DATA'), serial=bytearray(), output_latches={},
                            uart=SimpleNamespace(pending=False, receive_available=True, receive_enabled=True,
                                                 async_frame_instructions=0,
                                                 deliver=delivered.append),
@@ -37,6 +37,28 @@ def machine(state=0x91a1, carrier=4):
 def test_terminal_byte_intervals_must_be_positive(kwargs):
     with pytest.raises(ValueError, match='positive'):
         QuadTerminal(**kwargs)
+
+
+def test_quad_online_cts_stops_before_dequeue_and_resumes_in_order():
+    current = machine()
+    terminal = QuadTerminal(online_interval=100)
+    current.output_latches[0x92] = 0xff
+    for _ in range(3):
+        terminal.service(current, True)
+        current.instructions += 1000
+    assert terminal.cts_pauses == 1 and terminal.cts_blocked
+    assert bytes(current.serial_rx) == b'DATA'
+    current.output_latches[0x92] = 0xfb
+    terminal.service(current, True)
+    assert current.delivered == [ord('D')] and not terminal.cts_blocked
+    current.instructions = terminal.next_byte
+    current.output_latches[0x92] = 4
+    terminal.service(current, True)
+    assert terminal.cts_pauses == 2 and bytes(current.serial_rx) == b'ATA'
+    current.output_latches[0x92] = 0
+    terminal.service(current, True)
+    assert current.delivered == list(b'DA')
+    assert not current.uc.writes
 
 
 def test_fast_terminal_cannot_outrun_a_full_configured_uart_frame():
@@ -203,16 +225,42 @@ def test_quad_firmware_reports_framing_and_transmits_raw_result(framing, setting
     image = QuadImage.modem(flash.read_bytes(), ram.read_bytes())
     guest = CourierMachine(image, quad_terminal=True, tick_ms=5, dte_framing=framing,
                            serial_input=b'ATQ0V1\rATI4\r')
+    if framing == '8N1':
+        guest.quad_terminal.attention_baud = 115200
     assert guest.run(8_000_000).error is None
     raw = guest.serial[guest.quad_terminal.output_start:]
     assert raw.startswith(bytes.fromhex(ok))
-    assert settings in bytes(b & 127 for b in raw)
+    text = bytes(b & 127 for b in raw)
+    assert settings in text
+    assert (b'BAUD=115200' if framing == '8N1' else b'BAUD=9600 ') in text
+
+
+@pytest.mark.parametrize('baud,index', [(None, 6), (38400, 8), (57600, 9), (115200, 10)])
+def test_quad_baud_detection_only_at_command_opening(baud, index):
+    terminal = QuadTerminal(attention_baud=baud)
+    current = machine(state=0x91e6, carrier=0)
+    current.timers = SimpleNamespace(write=lambda *args: None)
+    current.uc.bytes[0xa889] = 6
+    current.uart.baud_compare = 0x8015
+    terminal.service(current, True)
+    assert current.uc.bytes[0xa889] == index
+    assert current.uart.baud_compare == 0x8015
+    # Guest changes speed in data mode. Never undo its choice.
+    current.uc.bytes.update({0x81f8: 0xa1, 0x8311: 4, 0xa889: 8})
+    current.uart.baud_compare = 0x8040
+    current.instructions = terminal.next_byte
+    current.uc.writes.clear()
+    terminal.service(current, True)
+    assert current.delivered == list(b'DA')
+    assert not current.uc.writes
+    assert current.uart.baud_compare == 0x8040
 
 
 def test_command_autobaud_adapter_still_opens_at_attention_boundary():
     terminal = QuadTerminal()
     current = machine(state=0x91e6, carrier=0)
     current.timers = SimpleNamespace(write=lambda *args: None)
+    current.output_latches[0x92] = 4  # Data flow gating must not block AT.
     terminal.service(current, True)
     assert terminal.opened == 1
     assert current.delivered == [ord('D')]

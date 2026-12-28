@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 
+from courier_emu.quad_terminal import QF_DTE_RATES
 from tools.probe_imodem_pair import connect_result, stop_worker
 from tools.quad_directional_link import inspect_directional_link
 
@@ -70,8 +71,8 @@ def dte_activity(quad, frame_ms):
     return activity
 
 
-def receiver_window(analog, quad, frame_ms):
-    """Count delivered bytes in common media-frame buckets, not bytes offered by a sender."""
+def receiver_window(analog, quad, frame_ms, *, prefix_lengths=None):
+    """Measure common delivery buckets, optionally limited to the first mismatch per stream."""
     streams = {
         'downstream': (analog['serial_hex'], analog.get('serial_frame_progress', [])),
         'upstream': (quad['terminal_hex'], ((s['frame'], s['terminal_bytes'])
@@ -81,12 +82,17 @@ def receiver_window(analog, quad, frame_ms):
     for direction, (capture, samples) in streams.items():
         raw = bytes.fromhex(capture)
         # A result and the first data bytes can arrive in the same frame.
-        previous = len(raw) - len(online_bytes(raw))
+        header = len(raw) - len(online_bytes(raw))
+        limit = len(raw) if prefix_lengths is None else header + prefix_lengths[direction]
+        previous = last_frame = 0
         frames = {}
         for frame, total in samples:
-            if total > previous:
-                frames[frame] = frames.get(frame, 0) + total - previous
-                previous = total
+            if frame < last_frame or total < previous or total > len(raw):
+                return None
+            count = min(total, limit) - max(header, previous)
+            if count > 0:
+                frames[frame] = frames.get(frame, 0) + count
+            previous, last_frame = total, frame
         if not frames or previous != len(raw):
             return None
         deliveries[direction] = frames
@@ -102,6 +108,17 @@ def receiver_window(analog, quad, frame_ms):
         gap = max((b - a for a, b in pairwise(frames)), default=0)
         window[direction] = {'bytes': count, 'payload_bps': round(count * 8000 / duration),
                              'max_gap_ms': gap * frame_ms}
+    # Split the shared interval into complete ten-second periods. Do not
+    # compare a short drain fragment with full periods, or skip idle frames.
+    period = 10_000 // frame_ms
+    if end - start + 1 >= period:
+        bins = [{'first_frame': f} for f in range(start, end - period + 2, period)]
+        for direction, frames in deliveries.items():
+            for row in bins:
+                first = row['first_frame']
+                count = sum(frames.get(f, 0) for f in range(first, first + period))
+                row[direction + '_bps'] = round(count * 8 / 10)
+        window['ten_second_rates'] = bins
     return window
 
 
@@ -120,6 +137,8 @@ def check_asymmetric(summary, analog, quad):
         raise AssertionError(failure)
     if analog["error"] or analog["dsp_bridge"]["error"] or quad["error"]:
         raise AssertionError("CPU/DSP execution failed")
+    if quad.get('terminal_ring_drops'):
+        raise AssertionError(f"Quad firmware dropped {quad['terminal_ring_drops']} DTE bytes at the receive ring")
     if not all(summary["payload_checks"].values()):
         raise AssertionError("bidirectional payloads were not delivered")
     if not int(quad["peek"]["8311"], 16) & 4 or not analog["online_mode"]:
@@ -169,6 +188,12 @@ def parse_args(argv=None):
     parser.add_argument('--analog-tx-level', choices=['stored', *map(str, range(1, 30))],
                         help='set S39 via AT (default 8 for paced blocks on the supplied 403, stored otherwise)')
     parser.add_argument('--trace-data-lanes', action='store_true')
+    parser.add_argument('--quad-attention-baud', type=int, choices=QF_DTE_RATES,
+                        help='supply the QF autobaud result at attention only')
+    parser.add_argument('--quad-hardware-flow', action='store_true',
+                        help='enable the Quad firmware CTS output with &H1')
+    parser.add_argument('--quad-fixed-dte', action='store_true',
+                        help='ask QF to retain the command DTE rate (&B1 instead of &B0)')
     parser.add_argument('--min-receiver-seconds', type=int, default=0,
                         help='require this much shared receiver activity with --binary-blocks')
     parser.add_argument("--analog-send")
@@ -202,8 +227,14 @@ def parse_args(argv=None):
         # analog terminal wire: allow ten bits/byte plus polling headroom.
         blocks = args.binary_blocks or 0
         bursts = math.ceil(blocks / args.load_factor)
-        wire_seconds = math.ceil(blocks * BLOCK_SIZE * 11 / args.analog_online_baud)
-        seconds = max(60, 40 + 2 * bursts, 40 + wire_seconds)
+        host_baud = args.analog_online_baud
+        if args.quad_fixed_dte:
+            host_baud = min(host_baud, args.quad_attention_baud or 9600)
+        wire_seconds = math.ceil(blocks * BLOCK_SIZE * 11 / host_baud)
+        # A fast DTE can enqueue data faster than V.34 drains it. Budget
+        # 20 kbps upstream (measured ~21.5 kbps), not just host wire time.
+        upstream_seconds = math.ceil(blocks * BLOCK_SIZE * 8 / 20_000)
+        seconds = max(60, 40 + 2 * bursts, 40 + wire_seconds, 40 + upstream_seconds)
         args.line_frames = seconds * 1000 // args.frame_ms if blocks else 3000
     if args.line_frames <= 0:
         parser.error("line frame limit must be positive")
@@ -271,7 +302,8 @@ def main():
              "--at", f"AT{tx_level}X1S27=1S58=48&M5&K0DT5551234", "--serial-input-after", "5000000",
              "--summary"],
             [sys.executable, str(ROOT / "tools/probe_quad_call.py"), "--answer", "--enable-v8",
-             "--line-socket", socket, "--line-frames", str(args.line_frames), "--terminal-init", "Q0V1&A3&B0S76=133S81=32",
+             "--line-socket", socket, "--line-frames", str(args.line_frames), "--terminal-init",
+             f"Q0V1&A3&B{int(args.quad_fixed_dte)}{'&H1' if args.quad_hardware_flow else ''}S76=133S81=32",
              "--feature-mask", "0x20", "--dte-framing", "8N1",
              "--online-byte-interval", str(interval), "--trace-negotiation",
              "--instructions", str(args.quad_instructions), "--output", str(output / "quad")],
@@ -294,6 +326,8 @@ def main():
         else:
             commands[0].extend(['--send-after-connect-hex', analog_data.hex()])
             commands[1].extend(['--send-hex', quad_data.hex()])
+        if args.quad_attention_baud:
+            commands[1].extend(['--quad-attention-baud', str(args.quad_attention_baud)])
         if args.trace_data_lanes:
             commands[1].append('--trace-data-lanes')
         workers = []
@@ -337,6 +371,13 @@ def summarize(args, analog, quad, analog_data, quad_data):
                "load_factor": args.load_factor,
                "min_receiver_seconds": args.min_receiver_seconds,
                "analog_online_baud": args.analog_online_baud,
+               "quad_fixed_dte": args.quad_fixed_dte,
+               "quad_hardware_flow": args.quad_hardware_flow,
+               "quad_cts_pauses": quad.get('terminal_cts_pauses'),
+               "quad_ring_drops": quad.get('terminal_ring_drops'),
+               "quad_attention_baud": args.quad_attention_baud,
+               "quad_baud_compare": quad['host_serial'].get('baud_compare'),
+               "quad_rate_index": quad['x2_status_inputs'].get('a889'),
                "analog_tx_level": args.analog_tx_level,
                "expected_bytes": {"quad": len(analog_data), "analog": len(quad_data)},
                "received_bytes": {"quad": len(received_quad), "analog": len(received_analog)},
@@ -346,8 +387,17 @@ def summarize(args, analog, quad, analog_data, quad_data):
         summary['first_difference'] = {'analog_to_quad': first_difference(analog_data, received_quad),
                                        'quad_to_analog': first_difference(quad_data, received_analog)}
         summary['quad_dte'] = dte_activity(quad, args.frame_ms)
-        summary['receiver_window'] = (receiver_window(analog, quad, args.frame_ms)
-                                      if all(summary['payload_checks'].values()) else None)
+        if all(summary['payload_checks'].values()):
+            summary['receiver_window'] = receiver_window(analog, quad, args.frame_ms)
+        else:
+            summary['receiver_window'] = None
+            # Preserve diagnostic rates up to (not through) a loss or timeout.
+            # Never report this as the successful transfer's receiver_window.
+            differences = summary['first_difference']
+            down, up = differences['quad_to_analog'], differences['analog_to_quad']
+            summary['matched_prefix_window'] = receiver_window(analog, quad, args.frame_ms,
+                prefix_lengths={'downstream': len(quad_data) if down is None else down,
+                                'upstream': len(analog_data) if up is None else up})
         # Large binary streams belong in the workers' raw captures, not the text summary.
         summary['analog_terminal'] = terminal[:len(terminal) - len(received_analog)]
         summary['quad_terminal'] = quad['terminal'][:len(quad['terminal_hex']) // 2 - len(received_quad)]

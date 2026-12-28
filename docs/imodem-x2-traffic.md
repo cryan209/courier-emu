@@ -65,6 +65,11 @@ and at readiness. The five-second x2 traffic regression still passes after
 this change (`artifacts/imodem-pair-x2-handoff-control/`). See
 [the Quad data evidence](../artifacts/quad-v34-lapm-online-handoff/README.md).
 
+The analog-pair probe (`tools/probe_imodem_analog_pair.py`) now applies the same
+read-only readiness condition to one-shot I-modem markers, not just sustained
+traffic. Its `imodem_dte_handoff` field records the first complete CONNECT and
+first data-ready state; it does not use a fixed delay or force a guest callback.
+
 ## 64-KB live-output bug
 
 The first two-minute control held carrier but stopped delivering terminal
@@ -101,3 +106,27 @@ Evidence directories:
 These are **digital symmetric x2** calls between two I-modems. They do not
 establish analogue Courier/server interoperability, a complete proprietary
 PCM constellation reconstruction or full-rate application throughput.
+
+## Analog Courier / I-modem controls
+
+For `tools/probe_imodem_analog_pair.py`, the explicit `--no-data-compression`
+flag appends `&K0` to both endpoints after the other guest settings. LAPM, the
+rate settings and the five-second traffic gate remain unchanged; the default
+still requests no compression override. Three 90-second local data controls
+pass. The latest also verifies both ATI6 reports and return CONNECTs, with
+actual rate **52000/31200**, compression NONE, and maximum receive gaps of
+**1.3 / 1.5 seconds**. This is not the symmetric 64000/64000 case above.
+
+Unlike the symmetric pair probe, the analog-pair probe supports **post-window**
+ATI6 via `--link-diagnostics --analog-link-diagnostics`. It freezes the traffic
+verdict before escaping. `traffic_verified` remains independent of
+`diagnostics_verified`; failed requested diagnostics now produce a nonzero
+exit even if traffic passed. The I-modem must emit a new complete CONNECT
+following ATO before its diagnostics count as done. This prevents an analog
+query timeout in the first 90-second control from being mislabeled as full
+diagnostic success. No firmware recovery timer was shortened.
+
+See [the startup-rate pause investigation](imodem-x2-lapm-pause.md) for the
+retained commands/results, limitations, and still-failing compression-enabled
+control. These virtual-pair results do not establish live-SIP/hardware
+reliability or full-rate application throughput.

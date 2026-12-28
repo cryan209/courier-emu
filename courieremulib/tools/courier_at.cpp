@@ -46,7 +46,8 @@ int main(int argc, char **argv) {
             step(text);
             if (text.size() != length) { length = text.size(); heard = seconds; }
         }
-        std::fputs(text.c_str(), stdout);
+        // A blank 3453 serial number can include NUL bytes before the final OK.
+        std::fwrite(text.data(), 1, text.size(), stdout);
         if (text.find("\nOK\r\n") == std::string::npos) { std::fprintf(stderr, "[no OK to %s]\n", argv[i]); ++bad; }
         for (int ms = 0; ms < 200; ++ms) step(text);
     }

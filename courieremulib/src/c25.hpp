@@ -24,6 +24,13 @@ public:
     bool idle = false;
     uint64_t cycles = 0, faults = 0;
     uint16_t fault_pc = 0;
+    // Optional serial codec receive callback. A bare CPU continues to
+    // expose its mapped DRR register, including during instruction tests.
+    uint16_t (*drr_read)(void*, uint16_t) = nullptr;
+    void* drr_context = nullptr;
+    // The disabled timer mode is a comparison control for legacy cores,
+    // not an accurate C25 board configuration.
+    bool timer_enabled = true;
 
     explicit C25(Board &board) : board_(board) {}
 
@@ -39,6 +46,7 @@ public:
 
     uint16_t read(uint16_t a) const {
         if (a >= 0x200 && a < 0x300 && !cnf) return b0_[a - 0x200];
+        if (a == DRR && drr_read) return drr_read(drr_context, data[a]);
         return a == IMR ? data[a] & 0x3f : data[a];
     }
     void write(uint16_t a, uint16_t v) {
@@ -56,7 +64,7 @@ public:
         const uint64_t before = cycles;
         if (idle) ++cycles;
         else instruction();
-        tick(unsigned(cycles - before));
+        if (timer_enabled) tick(unsigned(cycles - before));
     }
 
 private:

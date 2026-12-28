@@ -148,5 +148,11 @@ def test_saved_reordering_regression_if_capture_available():
                    '10.69.220.8_62620--192.168.88.122_14366--a4496513.json')
     if not path.exists():
         pytest.skip('optional saved hardware capture not installed')
-    assert replay(path)['playout_missing_samples_in_span'] == 320
+    result = replay(path)
+    # The partially late packet still contributes its timely 80-sample tail;
+    # the expired 240 samples remain real holes, not shifted or concealed.
+    assert result['playout_missing_samples_in_span'] == 240
+    assert result['captured_sample_mismatches'] == 240
+    assert result['playout']['late_tail_samples'] == 80
+    assert not result['captured_samples_preserved']
     assert replay(path, delay_ms=200)['captured_samples_preserved']

@@ -191,3 +191,23 @@ def test_speaker_follows_the_firmware_latch():
         panel.observe_write(0x12, value, 0, 0)
         levels.append(panel.speaker_gain)
     assert levels == sorted(levels[:4]) + [0.0] and levels[3] == 1.0
+
+
+def test_disconnect_drains_complete_records_before_dropping_lines():
+    cable, address = _listening()
+    try:
+        with socket.create_connection(address, timeout=5) as client:
+            client.sendall(b'\x01\x03\x00A\x00B\x01\x01\x00C\x00')
+        import time
+        deadline = time.monotonic() + 5
+        observed = []
+        while time.monotonic() < deadline:
+            data = cable.poll(1)
+            if data:
+                observed.append((data, cable.control))
+            if cable.connections and cable.fd is None:
+                break
+        assert observed == [(b'A', 3), (b'B', 3), (b'C', 1)]
+        assert cable.fd is None and cable.control == 0
+    finally:
+        cable.close()

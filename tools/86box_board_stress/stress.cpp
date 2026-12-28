@@ -51,7 +51,13 @@ struct Modem {
     {
         char name[32];
         std::snprintf(name, sizeof(name), "stress%d.nvr", port);
-        board = courier_board_open((std::string("roms/modem/courier/") + firmware).c_str(), name, 0, COURIER_SWITCHES_DEFAULT | COURIER_SWITCH_DTR_OVERRIDE, &line);
+        const std::string path = std::string("roms/modem/courier/") + firmware;
+        const unsigned switches = COURIER_SWITCHES_DEFAULT | COURIER_SWITCH_DTR_OVERRIDE;
+#ifdef COURIER_ROM_DSP_V92
+        board = courier_board_open(path.c_str(), COURIER_ROM_DSP, name, 0, switches, &line);
+#else
+        board = courier_board_open(path.c_str(), name, 0, switches, &line);
+#endif
         if (!board) { std::printf("no ROMs\n"); std::exit(2); }
         const uint8_t start[] = { 9, 3, 2, 8, 3, 0, 4, 1, 5, 0x80, 6, 0x25, 7, 0, 8, 0, 1, 3 };
         courier_board_send(board, start, sizeof(start));
@@ -64,7 +70,11 @@ struct Modem {
     {
         uint8_t data[8192];
         courier_board_tick(board);
+#ifdef COURIER_ROM_DSP_V92
         const size_t len = courier_board_receive(board, data, sizeof(data), 0);
+#else
+        const size_t len = courier_board_receive(board, data, sizeof(data));
+#endif
         for (size_t i = 0; i < len; i += 2) {
             if (data[i] == 0) text += char(data[i + 1]);
             if (data[i] == 1) {
@@ -213,7 +223,10 @@ int main(int argc, char **argv)
     if (how == "noise") {
         Modem a, b;
         courier_line_t la {}, lb {};
-        la.number = "100"; lb.number = "200"; lb.russian = 1;
+        la.number = "100"; lb.number = "200";
+#ifdef COURIER_ROM_DSP_V92
+        lb.russian = 1;
+#endif
         lb.others = COURIER_OTHERS_NETWORK; lb.hosts = ""; lb.direct = 1;
         la.sip_server = pb.c_str(); la.sip_user = "a"; la.sip_password = "p"; la.sip_port = port;
         std::thread one(bad_caller, 1), two(bad_caller, 2), three(bad_server, port + 1, port, 3);
@@ -237,7 +250,10 @@ int main(int argc, char **argv)
     do {
         Modem a, b;
         courier_line_t la {}, lb {};
-        la.number = "100"; lb.number = "200"; lb.russian = 1;
+        la.number = "100"; lb.number = "200";
+#ifdef COURIER_ROM_DSP_V92
+        lb.russian = 1;
+#endif
         std::string number = "200";
         if (how == "sip") {
             la.sip_server = pb.c_str(); la.sip_user = ""; la.sip_password = ""; la.sip_port = port;
@@ -247,9 +263,9 @@ int main(int argc, char **argv)
             la.others = lb.others = COURIER_OTHERS_NETWORK;
             la.hosts = lb.hosts = "no-such-host.invalid, 127.0.0.1 nor-this.invalid";
             number = (calls & 1) ? "300" : "200";
-        } else if (how == "direct")
+        } else if (how == "direct" || how == "escape")
             la.direct = lb.direct = 1;
-        a.open(1, la, "courier403.bin"); b.open(2, lb, "courier7314_25.bin");
+        a.open(1, la, "courier403.bin"); b.open(2, lb, how == "escape" ? "courier403.bin" : "courier7314_25.bin");
         const auto fast = [&](int ms) { /* with trouble, and at most twice as fast as it is if others have their own time */
             if (std::rand() % 4000 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(std::rand() % 1200));
             if ((how == "sip") || (how == "hosts")) std::this_thread::sleep_for(std::chrono::microseconds(500)); };
@@ -272,6 +288,30 @@ int main(int argc, char **argv)
             const int most = (calls == 0) ? 60 : std::rand() % 20;
             const bool up = until(a, b, most, [&] { return (has(a, "CONNECT") && has(b, "CONNECT")) || (Clock::now() > end); }, fast);
             connected += up && has(a, "CONNECT");
+            if (how == "escape") {
+                if (!up || !has(a, "CONNECT") || !has(b, "CONNECT")) return 3;
+                auto advance = [&](int seconds) { until(a, b, seconds, [] { return false; }); };
+                advance(5);
+                a.text.clear();
+                b.text.clear();
+                for (const char *literal : { "++x", "++++", "++" }) {
+                    a.say(literal);
+                    advance(2);
+                }
+                if (b.text != "++x++++++") {
+                    std::printf("FAIL: changed literal plus signs (%zu bytes)\n", b.text.size());
+                    return 4;
+                }
+                b.text.clear();
+                a.say("+++");
+                advance(5);
+                /* The 403 firmware forwards the guarded sequence once. */
+                const bool ok = has(a, "OK") && b.text == "+++";
+                std::printf("%s: guarded escape, peer received %zu bytes\n", ok ? "PASS" : "FAIL", b.text.size());
+                a.close();
+                b.close();
+                return ok ? 0 : 5;
+            }
             if (up && has(a, "CONNECT")) { a.say(std::string(2000, 'x')); until(a, b, 5, [&] { return false; }, fast); }
             std::printf("  call %d: rang, %s\n", calls, up ? "connected" : "cut off");
         }

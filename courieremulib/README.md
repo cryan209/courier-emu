@@ -41,10 +41,142 @@ which has a different codec that is not modelled. With the same version of the
 signal processor's program the latter gets the same speed at x2, but 46666 instead
 of 50666 at V.90. Whether that is the codec has not been checked.
 
+## 1990–91 HST controller probe
+
+`courier_hst` runs the original 64 KiB 80188 supervisor ROM for the 1990
+HST/V.32 U15 or 1991 Dual Standard SUP0305. It is a separate boot probe, not
+an AT modem or a model accepted by `courier_new()`. Use the controller file,
+not the DSP image, from [D-Modem/firmware](https://github.com/D-Modem/firmware/tree/447a5b3975b3694fb6027c6264e76ec1beb22d58/usr).
+
+    cmake -S . -B build -DCOURIER_HST_ROM=/path/to/supervisor.rom
+    cmake --build build --target courier_hst
+    ctest --test-dir build -R hst-
+    build/courier_hst /path/to/supervisor.rom
+    build/courier_hst /path/to/supervisor.rom 4096
+
+The probe runs from reset with 8 KiB (U15) or 32 KiB (SUP0305) of RAM,
+the 80188 peripheral block and a minimal host-port model at 80h/81h. It
+acknowledges command 01h and returns erased data for 34h and 38h. Other
+external inputs float high. A successful reset test means that the supervisor
+relocated its peripheral registers, serviced interrupts and read at least
+eight host bytes without a CPU fault in two million steps. It does not mean
+the firmware finished initialization.
+
+The optional argument supplies a synthetic INT0 period in CPU clocks. The
+12-clock instruction timing and external clock are experimental. With 4096,
+U15 also reads its 128-byte profile. Without the DSP, SUP0305 reaches
+diagnostic 0Fh: the routine at 1375h sends command 01h and times out waiting
+for RAM byte 00EFh to change. The probe stops there with status 1.
+
+### Coupled SUP0305 and DSP0529 (1991 only)
+
+`tools/hst_pair.py` uses the Python C25 core from a separate checkout of
+[D-Modem/modem-emu](https://github.com/D-Modem/modem-emu/tree/635dae9b67538b9497550bc93dd9e0ad2868846f).
+Use Python 3.10+ and the interleaved big-endian DSP image, not the HI/LO halves.
+From `courieremulib/`, with both upstream checkouts in `../.artifact-archives/`:
+
+    ROMS=../.artifact-archives/d-modem-firmware/usr/courier-dual-standard-sup0305/rom
+    PYTHONPATH=../.artifact-archives/modem-emu python3 tools/hst_pair.py build/courier_hst \
+        "$ROMS/courier-dual-standard-SUP0305-80188.rom" \
+        "$ROMS/courier-dual-DSP0529-tms320c25-words-be.bin" --send ATI7
+
+The DSP copies its interrupt handlers through shared data/program RAM at
+E000h. The bridge shifts commands into DSP port 6 and replies out of port 5,
+13 bits per frame. The original programs exchange the ID and both checksum
+words: the supervisor reads `0a`, `c8be` and `7adf` and proceeds to read the
+512-byte profile. The two sums are independently checked in `tests/test_hst_pair.py`.
+
+`--send` accepts one AT command per boot. The modeled serial front end sends
+control 30h for the AT prefix, the body and a NUL as data, then acknowledges
+output drains with control 33h. The supervisor parses the body and produces
+the text. `AT` returned `OK`; `ATI7` returned `Configuration Profile...`,
+`External`, `HST`, a 10.0 MHz clock, 32 KiB RAM, supervisor 3.0 (03/05/91),
+DSP revision 10 (05/29/91), and `OK`. The I/O processor itself is **not**
+emulated: its version and date still read `F.F` and `FF/FF/FF`.
+
+Run the opt-in coupled firmware regression from the repository root:
+
+    PYTHONPATH=.artifact-archives/modem-emu COURIER_HST_PROBE=courieremulib/build/courier_hst \
+        python3 -m pytest -q tests/test_hst_pair.py
+
+For the experimental signed 9.6 kHz codec WAV path, optional native C25
+backend and genuine V.21 two-board CONNECT, see
+[1991 HST codec bring-up](../docs/hst-1991-codec.md). The duplex harness verifies
+byte-exact V.21 traffic in both directions with `--v21-check`. For 9600 bps HST, use
+[the variable-rate binary transfer](../docs/hst-1991-binary-duplex.md).
+
+This is a board probe, not real-time emulation. It approximates the serial
+interrupt timing, uses erased configuration storage, and has no complete telephone
+line model. The 1990 U15 image is not paired with the 1991 DSP.
+
+### Standalone native HST pair
+
+`courier_hst_pair` links the original SUP0305 80188 and DSP0529 C25 cores,
+codec callbacks and delayed PCM line in a single C++ process. It alternates
+boards at host-frame boundaries, without Python, pipes, or worker threads.
+It writes board logs and signed 9600 Hz PCM WAVs to a new trace directory.
+The probe uses erased settings; the full I/O processor and normal modem
+library API are still separate work.
+
+    cmake --build build --target courier_hst_pair
+    build/courier_hst_pair SUP0305.rom DSP0529.bin trace \
+        --caller-setup ATS27=1 --answerer-setup ATS27=1
+    build/courier_hst_pair SUP0305.rom DSP0529.bin trace-data \
+        --tail-steps 24000000 --v21-check 'Calling Courier' 'Answering Courier'
+
+The first command reproduces the older native DSP/Python coordinator's audio
+byte-for-byte. The second uses the fixed serial-edge clock (`--clock-serial`)
+and verifies actual V.21 UART bytes at both controllers; it never feeds the
+expected text to the receiving UART. Both modes fail on PCM underrun. A muted
+line (`--gain 0`) must fail the call. Tests supplied with the original ROMs:
+
+    COURIER_HST_NATIVE_PAIR="$PWD/build/courier_hst_pair" \
+        python3 -m pytest ../tests/test_hst_inprocess.py -q
+
+Three original-ROM calls produced identical PCM to the prior coordinator,
+137,928 and 138,233 samples respectively. The serial-clock variant transferred
+128 ASCII characters in both directions with no byte errors or PCM underruns.
+
+### High-speed HST over PCM
+
+`courier_hst_variable_pair` verified 4096 binary bytes each way over
+14400 bps HST with the 1991 ROMs, a 20 ms AC-coupled line and hardware
+flow control. Use `--require-hst-rate 14400` to reject fallback.
+See [reproduction commands and data checks for 14400 and 9600](../docs/hst-1991-binary-duplex.md)
+and [codec timing](../docs/hst-1991-native-variable-codec.md).
+
 ## The 3453, the V.92 model
 
 `tools/flash_3453.py` puts its 1 MB flash image and its C52's ROM together from the
-dumps. It starts at the reset vector, through its own loader and CRC check. What
+dumps. With just an output directory it writes `3453c.flash`, `3453bc.flash`
+and `c52.bin`. To use a 3453C release instead, supply `--xmf` once per image:
+
+    python3 tools/flash_3453.py build --xmf ../MAIN_2.3.12.XMF --xmf ../2_3_33.XMF
+    build/courier_at build/3453c-2.3.12.flash build/c52.bin - 115200 AT ATI3 ATI7
+
+This needs only the C bootmodem and C52 dumps. The tool identifies releases by
+content. Versions 2.3.12, 2.3.15, 2.3.31 and 2.3.33 booted and answered all three
+commands. Each also connected to another copy of itself at 33600 with V.34,
+LAPM and V.42bis, and transferred 100,000 correct bytes each way.
+
+The **early 3453B** uses a different 16 KiB [DSP mask ROM](https://github.com/D-Modem/firmware/tree/447a5b3975b3694fb6027c6264e76ec1beb22d58/usr/courier-3453b-dsp-mask-rom),
+read from a 2.1.1 board. Neither the 403 ROM nor the C52 ROM works in its place.
+Supply the file with `--b-dsp` or put the firmware checkout under
+`../.artifact-archives/d-modem-firmware/`. The tool verifies its SHA-256.
+
+    python3 tools/flash_3453.py build --xmf ../main211.xmf --xmf ../main2205.XMF \
+        --b-dsp /path/to/3453b-dsp-mask-rom-0000-1fff.bin
+    build/courier_at build/3453b-2.1.1.flash build/3453b-dsp.bin - 115200 AT ATI3 ATI7
+    build/courier_pair build/3453b-2.2.05.flash build/3453b-dsp.bin - 90 100000 -
+
+Both B releases use the captured B/C bootmodem for emulation, not hardware
+updates. Their C51-class DSP loads its resident at `8000`. The model drives BIO
+from the host's reset-time NMI pulse, inferred from the loader's two BIO tests,
+not a measured pin connection. Both versions answered the commands above and
+connected to another copy at 33600 (V.34/LAPM/V.42bis), transferring 100,000
+correct bytes each way. The hybrid 2.2.09 still uses the C52 and low RAM.
+
+The modem starts at the reset vector, through its own loader and CRC check. What
 differs from the 403's board, and is modelled:
 
 - One flash holds both programs and the settings, and the firmware erases and

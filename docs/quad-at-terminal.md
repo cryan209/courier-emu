@@ -100,6 +100,8 @@ seen at QF `0xe51be` and `0xcfc5f`:
 - receive vector `c041:0da0` (physical `0xc11b0`);
 - attention callback `[0x81f4]=0xf85d` (physical `0xcfc6d`);
 - byte-receive mode `[0x8988]=2`, `S0CON=0x21`;
+- optionally, the detected rate index `[0xa889]` at the same attention
+  boundary as the active framing (QF `e572d`);
 - masked INT1 and disabled autobaud timers 1 and 2.
 
 It delivers input through `EbSerial` and the firmware-installed interrupt
@@ -108,6 +110,16 @@ forces the command scheduler idle, and waits while the previous command is
 processing. The firmware owns collection, dispatch, command effects and UART
 output. The mode is off by default and rejects unsupported layouts, including
 QR; it must not be confused with a verified hardware register-only bring-up.
+
+`tools/probe_quad_at.py --quad-attention-baud 115200 --dte-framing 8N1
+--command 'ATQ0V1&B1' --command ATI4 --output /tmp/quad-rate.json` tests
+this input without a call. Without an explicit speed the captured modem
+reports `BAUD=9600` (index 6) even though `B0CMP` is `8015` at attention.
+`ATI4` identifies indices 8, 9 and 10 as 38400, 57600 and 115200. The QF
+routine at `e51f9` indexes its table at `e5946` by `2 * (10 - index)`;
+the corresponding `B0CMP` values are `8040`, `802b` and `8015`. The
+adapter supplies only the speed index, not a UART register write. A command
+speed label is **not** evidence of the online divisor or data rate.
 
 DSP mailbox execution, physical baud timing, Quad DIP/DTR/NIC wiring, and
 simultaneous operation of the four modem CPUs remain incomplete. Existing

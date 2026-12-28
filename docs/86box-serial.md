@@ -152,10 +152,12 @@ than 123%.
 
 The modems stop at the same sample and before they have been given any data, so
 they can go on as if no time had passed, and do for the rest of the call on
-`+++`, a change of DTR, a break or the end of the call. What differs from *all the
-time*: call timers and the inactivity timer (S19) stand still, the other end gets
-the `+++` twice, `ATI6` counts only what the modems carried, and XON/XOFF (`&I`)
-is passed on and not acted upon. The modems carry the call themselves if carrier
+`+++`, a change of DTR, a break or the end of the call. The accelerated path
+holds possible escape characters until the guard time expires. The firmware
+then handles the escape once. A literal `+` or `++` after an idle interval can
+therefore wait up to 900 ms. While the modems are stopped, call timers and the
+inactivity timer (S19) stand still, `ATI6` counts only what the modems carried,
+and XON/XOFF (`&I`) passes through as data. The modems carry the call themselves if carrier
 detect was already on (`AT&C0`) or, between two Couriers, unless both have the
 option. A fax is always carried by the modems, as only one end has carrier at a time.
 
@@ -249,8 +251,16 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
 - `tools/86box_call_smoke/run.py`: an 8088 guest dials from a Courier on COM1 to
   one on COM2, and 2000 bytes each way arrive intact over V.34 and LAPM. With
   `--outside` it calls a TCP server with tones or pulses, is called over TCP, or
-  gets a busy number. The guest's port is at 9600, so these are V.34.
+  gets a busy number. The XT guest defaults to 9600. For faster ports, use
+  `--at /path/to/325ax.nvr` with the CMOS configuration described in `--help`.
+  With `--port-speed 115200 --count 32768`, the 325AX guest exchanged 32 KiB
+  each way at 33600/ARQ/V34/LAPM/V42BIS with and without `--direct`.
+  The XT lost characters at that port speed even during the CONNECT report.
 - Both programs in `tools/86box_*_smoke`, with all the kinds of call above, on Linux.
+- On the rebuilt v7 fork with direct mode enabled, Windows 95 Dial-Up Networking
+  connected over V.90 at 53333 down and 31200 up. A Winsock client fetched
+  16 KiB and 64 KiB of random data from a local HTTP server over PPP. Both
+  files matched the originals byte for byte and `RasHangUpA` returned success.
 - Windows 95 dials the internet with the internal card: 53333/V.90, PPP, and a
   200,000-byte download from the host intact at 6.2 KB/s, or 11 KB/s with
   *Processor use: Low*.
@@ -562,11 +572,15 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   sanitizer: nothing found.
 - `tools/86box_isa_smoke/run.py`: an 8088 guest isolates the internal card, runs `AT`,
   `ATI3`, `ATI4` and `ATI7` on it across a move from COM3 to COM4, and does it again
-  after a hard reset. With `--beside` there is a serial card with an external Courier too.
+  after a hard reset. Use `--serial-board` on `courier-modem-v7`. Builds with
+  a separate internal modem can use `--beside` to add an external Courier too.
 - On Windows 11, 27 December 2026, a build with Qt 6 and AUTOMATION=ON: the internal card
   alone and with `--beside`; `services.py` with PPP (no login, CHAP, MS-CHAPv2 and a wrong
   password), SLIP, CSLIP, Telnet both ways and `tcp-close`; and `sip_pause.py` with a
   machine paused for 20 s and with `--slow`. All passed. The guest's COM2 is a named pipe there.
+- `HOW=escape zsh tools/86box_board_stress/run.sh` uses two 403 modems to check
+  literal plus signs and a guarded escape. The caller must get `OK` and the
+  peer must get exactly three plus signs.
 - `tools/86box_board_stress/run.sh`, 27 December 2026: the modem's thread, exchange and
   SIP line without 86Box, under the thread, address and undefined-behaviour sanitizers,
   with a machine that stalls, calls cut off at any moment and malformed network input.
@@ -590,6 +604,8 @@ Run by CourierEmu:
 
 - `tools/86box_serial_smoke/run_pnp.py`: a guest reads the firmware's 61-byte
   serial PnP identifier by sequencing DTR and RTS on COM1. No AT command is sent.
+  The probe checks the external connection and accepts the recorded identifiers
+  for IDSDL302 (`USR0100`) and 403 (`USR0054`).
 - Windows 95 OSR2.5 found the card by itself, installed its own *Standard Modem*
   driver on COM3 and listed it as `ISAPNP\USR0101`; Phone Dialer then dialled
   into `--exchange` and the call was heard through 86Box. In Modems > More Info
