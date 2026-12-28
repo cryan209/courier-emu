@@ -4,16 +4,19 @@
 // addresses below are flash page:address, or a plain address in program RAM.
 //
 // Program 0000-7fff is RAM, and 8000-ffff the flash page that port 806f holds.
-// The processor's own mask ROM (0000-0fff, once PMST's MP/MC is cleared) is not
-// in the flash and has not been dumped. Without it the core fetches the RAM there.
-// Commands then need only its vectors, of which the firmware puts a copy in that
-// RAM (the Courier's ROM has nearly the same ones). Calls need its routines.
+// Data space reaches the same RAM: 1:8002 copies code to data 1000 and jumps to
+// program 1000, and the echo canceller's filters are written and run that way.
+// The processor's own mask ROM shows at 0000-0fff once PMST's MP/MC is cleared.
+// The card's has not been dumped, but the early 3453B Courier's is its library:
+// each routine that the card's firmware calls there starts at that very address.
 #pragma once
 
 #include "c5x_core.h"
+#include "dsp.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <deque>
 #include <stdexcept>
@@ -29,11 +32,21 @@ public:
     static constexpr uint32_t CLOCK_HZ = 46'080'000;
 
     std::deque<uint8_t> from_host, to_host;
+    std::deque<int16_t> line_in, line_out; // 8 kHz, as SignalProcessor's
 
-    explicit Megahertz(std::vector<uint16_t> flash) : flash_(std::move(flash)), core_(courier::C5xCore::Model::C52) {
+    // `rom` is the 3453B's, of which this takes the first 4K words. Without it
+    // the core fetches the RAM there, where the firmware keeps a copy of the
+    // vectors. That does for commands but not for calls.
+    explicit Megahertz(std::vector<uint16_t> flash, const std::vector<uint16_t> &rom = {})
+        : flash_(std::move(flash)), core_(courier::C5xCore::Model::C52) {
         if (flash_.size() != PAGE * PAGES) throw std::invalid_argument("the flash is 512 KB");
+        if (!rom.empty()) {
+            if (rom.size() < 0x1000) throw std::invalid_argument("the mask ROM is 4K words");
+            core_.load_rom(rom.data(), 0x1000);
+        }
         core_.configure_rom_codec(true);
         core_.set_mpmc_pin(1);
+        core_.set_shared_window(0x0800, 0x7fff); // below it data is on the chip
         core_.set_io_callbacks([this](uint16_t port) { return read(port); },
                                [this](uint16_t port, uint16_t v) { write(port, v); });
         reset();
@@ -45,6 +58,10 @@ public:
         interrupt_ = false;
         core_.reset();
         core_.configure_line_frame_interrupt(5, 0xffff);
+        core_.set_line_input_rate(LINE_RATE * COURIER_CYCLE, 4, false);
+        core_.clear_line_tx();
+        transmit_ = {};
+        next_line_ = CYCLES_PER_LINE / 2;
         select(0);
         // Page 0's first instructions clear 0000-7fff, so they run up here.
         core_.set_pc(0x8000);
@@ -71,10 +88,14 @@ public:
                 core_.interrupt(INT2);
             }
             core_.run_cycles(std::min<uint64_t>(target - core_.cycle_count(), SLICE));
-            core_.clear_line_tx();
+            collect();
+            while (core_.cycle_count() >= next_line_) line_sample();
         }
     }
 
+    bool clear_to_send() const { return uart_.modem & 0x02; } // the firmware's RTS is the PC's CTS
+    bool off_hook() const { return !(latch_[9] & 0x08); } // port 8059, low to close the relay
+    double sample_rate() const { return double(core_.codec_sample_rate_millihz()) / 1000 / COURIER_CYCLE; }
     const courier::C5xCore &core() const { return core_; }
     unsigned page() const { return page_; }
 
@@ -82,6 +103,11 @@ private:
     static constexpr unsigned INT2 = 1; // its bit in IFR and IMR
     static constexpr unsigned SLICE = 500;
     static constexpr size_t FIFO = 16;
+    static constexpr unsigned CYCLES_PER_LINE = CLOCK_HZ / LINE_RATE;
+    // The core's codec and the resampler reckon in the Courier's 40.32 MHz.
+    static constexpr double COURIER_CYCLE = 40'320'000.0 / CLOCK_HZ;
+    // The Courier's, which has the same codec; the card's has not been measured.
+    static constexpr double TRANSMIT_LOSS = 0.2692;
     // Port 805b, as the handler takes its bits apart (114e-11bb).
     enum : uint16_t { EVENT_RECEIVED = 0x01, EVENT_SENT = 0x02, EVENT_LINES = 0x08 };
     // Port 8056: RTS and DTR arrive as a 16550's CTS and DCD, their changes in
@@ -104,6 +130,31 @@ private:
     std::array<uint16_t, 0x20> latch_{}; // ports 8050-806f
     unsigned page_ = 0;
     bool interrupt_ = false;
+    Resampler transmit_;
+    uint64_t next_line_ = 0;
+    double spacing_ = courier::AC01_POWERUP_FRAME_PERIOD_CYCLES;
+
+    void collect() {
+        const auto &sent = core_.line_tx_samples();
+        if (sent.empty()) return;
+        const auto codec = core_.codec_state();
+        spacing_ = codec.frame_period;
+        const double latest = double(codec.line_frame_next_cycle) - spacing_;
+        for (size_t i = 0; i < sent.size(); ++i)
+            transmit_.put((latest - spacing_ * double(sent.size() - 1 - i)) * COURIER_CYCLE, int16_t(sent[i]));
+        core_.clear_line_tx();
+    }
+    void line_sample() {
+        next_line_ += CYCLES_PER_LINE;
+        const int16_t sent = transmit_.take(spacing_ * COURIER_CYCLE);
+        line_out.push_back(off_hook() ? int16_t(std::lround(sent * TRANSMIT_LOSS)) : int16_t(0));
+        if (line_out.size() > LINE_RATE) line_out.pop_front();
+        int16_t in = 0;
+        if (!line_in.empty()) { in = line_in.front(); line_in.pop_front(); }
+        core_.set_hybrid_return(off_hook() ? 26 : 256, 0); // as the Courier's
+        const uint16_t word = uint16_t(in);
+        core_.queue_line_rx(&word, 1);
+    }
 
     void select(unsigned page) {
         page_ = page % PAGES;
