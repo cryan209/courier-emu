@@ -50,7 +50,7 @@ def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> path
 
 def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str, second: str = "") -> subprocess.Popen:
     """A machine with one Courier or two, and the lines of their configurations."""
-    if args.at or args.settings or args.flash:
+    if args.at or args.settings or args.called_settings or args.flash:
         (work / "nvr").mkdir()
     if args.flash:
         model, _, version = args.firmware.rpartition("v")  # "25_v403" is of courier403_25.bin
@@ -59,6 +59,9 @@ def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str
     if args.settings:
         board = "_imodem" if args.firmware.startswith("imodem") else "_v92" if args.settings.stat().st_size > 512 else ""
         shutil.copy(args.settings, work / "nvr" / f"courier_com1{board}.nvr")
+    if args.called_settings and second:
+        board = "_imodem" if (args.called_firmware or args.firmware).startswith("imodem") else ""
+        shutil.copy(args.called_settings, work / "nvr" / f"courier_com2{board}.nvr")
     if args.at:
         shutil.copy(args.at, work / "nvr" / "325ax.nvr")
         with (work / "hd.img").open("wb") as disk:
@@ -130,6 +133,7 @@ def main() -> None:
     parser.add_argument("--setup", default="", help="commands for the modems before the call, without AT, such as B1 for HST")
     parser.add_argument("--flash", type=pathlib.Path, help="what COM1's modem has updated its firmware to")
     parser.add_argument("--settings", type=pathlib.Path, help="what the first modem has stored, as 86Box's settings window exports it")
+    parser.add_argument("--called-settings", type=pathlib.Path, help="the second modem's, in the same machine")
     parser.add_argument("--called-setup", help="the second modem's, if it has others")
     parser.add_argument("--connect", default="", help="what CONNECT has to say, such as 16800/ARQ/HST")
     parser.add_argument("--port-speed", type=int, default=9600, help="of the guest's ports; a modem connects no faster")
