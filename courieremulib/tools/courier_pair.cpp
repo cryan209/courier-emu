@@ -1,7 +1,7 @@
 // Two Couriers and a telephone network: one dials, the other answers, and once
 // they connect each sends the other a block of data.
-//   courier_pair ROM[,ANSWERER_ROM] DSP_ROM[,ANSWERER_DSP_ROM] SETTINGS|- SECONDS BYTES RECORDING|- [CALLER_INIT [ANSWERER_INIT [LOSS_DB]]]
-// The recording is what the caller's speaker plays.
+//   courier_pair ROM[,ANSWERER_ROM] DSP_ROM[,ANSWERER_DSP_ROM] SETTINGS|- SECONDS BYTES RECORDING|- [CALLER_INIT [ANSWERER_INIT [LOSS_DB [CABLE]]]]
+// CABLE, one of COURIER_CABLE_*, puts the caller on a cellular telephone. The recording is what the caller's speaker plays.
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -51,7 +51,7 @@ struct End {
 };
 
 int main(int argc, char **argv) {
-    if (argc < 7) { std::fprintf(stderr, "usage: courier_pair ROM[,ANSWERER_ROM] DSP_ROM SETTINGS|- SECONDS BYTES RECORDING|- [CALLER_INIT [ANSWERER_INIT [LOSS_DB]]]\n"); return 2; }
+    if (argc < 7) { std::fprintf(stderr, "usage: courier_pair ROM[,ANSWERER_ROM] DSP_ROM SETTINGS|- SECONDS BYTES RECORDING|- [CALLER_INIT [ANSWERER_INIT [LOSS_DB [CABLE]]]]\n"); return 2; }
     const auto one_or_two = [](const std::string &names) {
         const size_t comma = names.find(',');
         const auto first = load(names.substr(0, comma).c_str());
@@ -77,6 +77,8 @@ int main(int argc, char **argv) {
     std::vector<int16_t> tape;
     Exchange exchange;
     exchange.outcome = Exchange::RING;
+    const int cable = argc > 10 ? std::atoi(argv[10]) : COURIER_CABLE_NONE;
+    if (courier_set_cable(a.modem, cable)) { std::fprintf(stderr, "no socket for that cable\n"); return 2; }
     bool up = false;
     double connected = 0, finished = 0;
     const int length = std::atoi(argv[4]) * 1000;
@@ -90,12 +92,12 @@ int main(int argc, char **argv) {
         other.join();
         a.listen(now);
         b.listen(now);
-        const bool a_up = courier_off_hook(a.modem), b_up = courier_off_hook(b.modem);
+        const bool a_up = courier_off_hook(a.modem) || (cable && ms >= 0), b_up = courier_off_hook(b.modem);
         const bool called = a_up && exchange.dialed.size() >= 7 && !up;
         // The answerer is rung while the caller hears ringing.
         courier_set_ring(b.modem, called && (ms % 6000) < 2000);
         if (called && b_up) { up = true; std::printf("%7.3f  the exchange joins them\n", now); }
-        if (called && !b_up && courier_off_hook(a.modem) && ms % 6000 == 0) b.say("ATA");
+        if (called && !b_up && ms % 6000 == 0) b.say("ATA");
         for (int i = 0; i < 8; ++i) {
             const int16_t tone = exchange.step(a_up, a.out[i]);
             a.in[i] = up ? int16_t(b.out[i] * gain) : tone;

@@ -1,5 +1,6 @@
 // The Megahertz card through the library's interface: commands at several speeds,
-// and settings that AT&W saves and a new modem starts with.
+// settings that AT&W saves and a new
+// modem starts with, and the cables to a cellular telephone.
 //   megahertz_test FLASH
 #include <algorithm>
 #include <cstdio>
@@ -90,6 +91,28 @@ int main(int argc, char **argv) {
     m = start(later.data(), 115200);
     CHECK(has(command(m, "ATS0?"), "003")); // 39 % 9
     CHECK(has(command(m, "ATS7?"), "045"));
+    courier_free(m);
+    m = start(nullptr, 57600);
+    if (model == COURIER_MODEL_XJ1560) {
+        CHECK(courier_set_cable(m, COURIER_CABLE_NOKIA) == -1 && courier_set_cable(m, COURIER_CABLE_NONE) == 0);
+    } else {
+        const struct { int cable; const char *says, *line; } cables[] = {
+            {COURIER_CABLE_MOTOROLA, "Motorola Cable", "LINE=MOTOROLA CELLULAR"}, {COURIER_CABLE_NOKIA, "Nokia Cable", "LINE=NOKIA CELLULAR"},
+            {COURIER_CABLE_ERICSSON, "Ericsson Cable", "LINE=ERICSSON CELLULAR"}, {COURIER_CABLE_TEST, "Test Cable", "LINE=LAND LINE"}};
+        CHECK(courier_set_cable(m, COURIER_CABLE_TEST + 1) == -1);
+        for (const auto &c : cables) {
+            CHECK(courier_set_cable(m, c.cable) == 0);
+            CHECK(has(run(m, 3000, false), c.says));
+            CHECK(has(command(m, "ATI4"), c.line));
+            CHECK(courier_set_cable(m, COURIER_CABLE_NONE) == 0);
+            CHECK(has(run(m, 3000, false), "Removed"));
+            CHECK(has(command(m, "ATI4"), "LINE=LAND LINE"));
+        }
+        // One that is in when the modem starts.
+        courier_set_cable(m, COURIER_CABLE_NOKIA);
+        courier_reset(m);
+        CHECK(has(run(m, 3000, false), "Nokia Cable"));
+    }
     courier_free(m);
     std::printf(failures ? "%d failed\n" : "all passed\n", failures);
     return failures != 0;

@@ -32,6 +32,7 @@ EOF
 copy "$here/include/courieremulib.h"     "the interface of the library that runs it"
 copy "$here/src/courier.cpp"             "its board"
 copy "$here/src/amd_flash.hpp"           "the Megahertz cards' flash"
+copy "$here/src/phone_cable.hpp"         "the Megahertz card's cable to a cellular telephone"
 copy "$here/src/boot_block_flash.hpp"    "the 20 and 25 MHz models' flash"
 copy "$here/src/dsp.hpp"                 "the signal processor's half of the board"
 copy "$here/src/eb186.hpp"               "the 80C186EB's own peripherals"
