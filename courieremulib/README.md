@@ -48,10 +48,15 @@ two DSP chips as one 128 KiB file, a byte of LO, a byte of HI, and so on. The mo
 80451 has the serial port, switches, relays and settings; its program has never been
 read, so `hst_board.hpp` does what the 80188's program needs of it.
 
-Calls between two of these connect at HST 14400, 9600 and 4800, 2400, 1200 and 300
-(Bell 103 and V.21), and every byte arrives. **V.32 does not connect yet:** the caller
-hears the answer tone and never sends V.32's reply, and both then stop at the V.22bis
-handshake. So use `B1` for the high speeds.
+Calls between two of these connect with HST and with V.32bis at 14400, 9600 and 4800,
+and at 2400, 1200 and 300 (Bell 103 and V.21), and every byte arrives. So they do both
+ways with a 403, in V.32bis and in HST. As on the modem, `B0` is V.32 and `B1` is HST,
+and with `&B0` its port follows the line's speed after `CONNECT`.
+
+Some V.32 calls train badly: of 54 line delays tried nine did not reach 14400, or not
+at the first go. Most were within a millisecond of each other, where the answerer
+reads the caller's rates a moment before it has judged the line itself. That looks
+like the firmware's own doing, but no real modem has been asked.
 
     cmake -S . -B build -DHST_ROM=sup0305.bin -DHST_DSP_ROM=dsp0529.bin
     cmake --build build

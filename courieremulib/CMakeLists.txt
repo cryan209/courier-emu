@@ -84,7 +84,8 @@ if(HST_ROM AND HST_DSP_ROM)
     add_test(NAME hst-answer COMMAND courier_dial ${roms} ATS0=2 9 answer incoming)
     set_tests_properties(hst-answer PROPERTIES PASS_REGULAR_EXPRESSION "RING.*RING.*off hook")
     # These pass only if every byte arrives, both ways.
-    foreach(mode "14400=B1&N8" "9600=B1&N6" "4800=B1&N4" "2400=&N3" "1200=&N2" "300=&N1" "V21=&N1S27=1" "plain=&N3&M0")
+    foreach(mode "14400=B1&N8" "9600=B1&N6" "4800=B1&N4" "2400=&N3" "1200=&N2" "300=&N1" "V21=&N1S27=1" "plain=&N3&M0"
+                 "V32-14400=B0&N8" "V32-9600=B0&N6" "V32-4800=B0&N4" "V32-plain=B0&M0")
         string(REPLACE "=" ";" part "${mode}")
         list(POP_FRONT part name)
         string(REPLACE ";" "=" setting "${part}")

@@ -15,6 +15,12 @@ public:
     std::array<uint16_t, 0x10000> program{}, data{};
     // From here up the board decodes one RAM in both spaces. 0 is none.
     uint32_t shared_from = 0;
+    // RAM of the board's own in the data addresses [ram_from, ram_to), which another processor
+    // may share. With ram_program it answers the program addresses too, all of them.
+    uint16_t *ram = nullptr;
+    uint32_t ram_from = 0, ram_to = 0;
+    uint16_t ram_mask = 0;
+    bool ram_program = false;
     std::array<uint16_t, 8> ar{}, stack{}; // stack[0] is the top
     int32_t acc = 0, p = 0;
     uint16_t t = 0, pc = 0, dp = 0, ifr = 0;
@@ -46,15 +52,20 @@ public:
 
     uint16_t read(uint16_t a) const {
         if (a >= 0x200 && a < 0x300 && !cnf) return b0_[a - 0x200];
+        if (in_ram(a)) return ram[a & ram_mask];
         if (a == DRR && drr_read) return drr_read(drr_context, data[a]);
         return a == IMR ? data[a] & 0x3f : data[a];
     }
     void write(uint16_t a, uint16_t v) {
         if (a >= 0x200 && a < 0x300 && !cnf) { b0_[a - 0x200] = v; return; }
+        if (in_ram(a)) { ram[a & ram_mask] = v; return; }
         data[a] = v;
         if (shared_from && a >= shared_from) program[a] = v;
     }
-    uint16_t fetch(uint16_t a) const { return cnf && a >= 0xff00 ? b0_[a - 0xff00] : program[a]; }
+    uint16_t fetch(uint16_t a) const {
+        if (cnf && a >= 0xff00) return b0_[a - 0xff00];
+        return ram_program ? ram[a & ram_mask] : program[a];
+    }
 
     void request(uint16_t interrupt) { ifr |= interrupt; }
 
@@ -71,6 +82,8 @@ private:
     Board &board_;
     std::array<uint16_t, 256> b0_{};
     unsigned repeat_ = 0;
+
+    bool in_ram(uint16_t a) const { return a >= ram_from && a < ram_to; }
 
     void accept() {
         const uint16_t due = ifr & data[IMR] & 0x3f;
@@ -203,6 +216,7 @@ private:
                 const uint16_t a = address(op);
                 if (high == 0x58) write(a, fetch(from));
                 else if (!(cnf && from >= 0xff00)) {
+                    if (ram_program) { ram[from & ram_mask] = read(a); continue; }
                     program[from] = read(a);
                     if (shared_from && from >= shared_from) data[from] = program[from];
                 } else b0_[from - 0xff00] = read(a);

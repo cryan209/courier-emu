@@ -2,9 +2,38 @@
 
 **Later result** — [Verified 4096 bytes each way over 9600 bps HST](hst-1991-binary-duplex.md) with 40 ms delay. Earlier experiments below describe the bring-up process.
 
+**Corrected 2026-12-29** — the DSP runs at 8.064 MHz, not 10.08, and there are two of
+them; see the next section. What follows was measured with the DSP at 10.08 MHz.
+
 Companion to [hst-1991-codec.md](hst-1991-codec.md), for the same SUP0305
 controller and DSP0529 programs. The native core used here is
 `courieremulib/src/c25.hpp`; it is not connected to the probe yet.
+
+## The DSP's clock, its link and the second C25
+
+**8.064 MHz, the codec's master clock.** In a call the DSP loads PRD with 0D1Fh and
+exchanges one word with the 80188 at each timer interrupt. It trims PRD by one count
+to keep its queue of received symbols level, and does not check for an empty queue, so
+the timer must run at the symbol rate: 3360 cycles in 1/2400 s. At rest it exchanges
+2400 words a second from the codec's clock instead. At 10.08 MHz the timer gave 3000,
+reports piled up between the two chips, and V.32 lost its data.
+
+The DSP starts each exchange, and the end of it is the 80188's INT0. Report 36h asks
+the 80188 to leave out a word: one more is taken, and the one after it is skipped. So
+the two have to stay in step to the word.
+
+**The second C25** makes V.32's transmit symbols and cancels the echo; HST does without
+it. The first copies its program at boot from ROM 49FFh (17EDh words) to data 6000h.
+
+| First C25 | Second C25 |
+| --- | --- |
+| data 6000h-7FFFh | program and data 0000h-1FFFh, one 8K RAM (its data 0-3FFh is internal) |
+| page 0FFh | page 03Fh, for commands: word 70h is the command, 75h-77h the rate word, 7Ch the round trip |
+| XF low asks for the RAM | held |
+| BIO high | says that it is held |
+
+Both hear the codec. The first skips the copy if BIO stays low, which must be a modem
+with HST only. That the second waits in reset for the first hold is inferred.
 
 ## Faults in modem-emu's C25 core
 
@@ -14,7 +43,7 @@ controller and DSP0529 programs. The native core used here is
   `s16(d) << 16`, carry rules unchanged.
 - **There is no timer.** DSP0529 loads PRD and TIM with 1F7Fh at about 00D3h and
   enables TINT, whose handler is at E05Fh. The period is PRD + 1 = 8064 cycles:
-  1250 Hz if CLKOUT1 is 10.08 MHz (inferred, not measured).
+  1000 Hz at 8.064 MHz.
 
 With ADDH and SUBH corrected and the timer held off, both cores agree on
 160,000 random instructions and about 520,000 steps of DSP0529 in each of
@@ -64,8 +93,7 @@ only if the messages come at 2400 a second (240, 192 and 150 counts). A faster
 controller also gets option bits in 054Eh (08h for 12.5, 20h for 16) and more
 wait states. The 1990 U15 ROM knows only 10.0 and 12.5.
 
-The DSP side does not change: 10.08 MHz and 8.064 MHz are 40.32 MHz divided by 4
-and 5, and 10.08 MHz makes its timer exactly 1250 Hz. The probe confirmed the
+The DSP side does not change. The probe confirmed the
 reported speed by varying the message period.
 
 Pairs with 10, 12.5 and 16 MHz controllers all connect at 14400 HST, as do mixed

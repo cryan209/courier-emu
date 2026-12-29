@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(not os.getenv('COURIER_HST_VARIABLE_PAIR') or no
 def test_hst_native_payload(tmp_path, size, gain):
     trace=tmp_path/'payload'
     result=subprocess.run([os.environ['COURIER_HST_VARIABLE_PAIR'],SUP,DSP,trace,
-                           '--legacy-frame-clock','--delay-ms','40','--highpass-hz','0','--tail-steps','50000000' if size>256 else '24000000',
+                           '--legacy-frame-clock','--delay-ms','40','--tail-steps','50000000' if size>256 else '24000000',
                            '--gain',gain,'--payload-size',str(size)],capture_output=True,text=True,timeout=120)
     assert result.returncode==int(gain=='0'),result.stdout+result.stderr
     assert result.stdout.count('faults 0 wire underruns 0')==2

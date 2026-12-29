@@ -7,8 +7,8 @@ This is the native continuation of the [codec and handshake research](hst-1991-t
 ## Model
 
 - `src/hst_codec.hpp`: independent RX/TX clocks from the TLC3204x secondary words; rates 9600, 7200, 4800, and 3000 Hz; one-shot timing adjustments in master-clock units; 24-tap interpolation between timestamped sample streams; receive/transmit interrupts and end-of-transmit INT1.
-- `tools/courier_hst_variable_pair.cpp`: alternates supervisor host frames (4167 clocks) with 4200 DSP cycles, 20 ms delayed bidirectional line by default, records WAVs and actual original ROM text. Caller dial tone is removed only on its original 0D3F command.
-- The reconstruction uses a 10.08 MHz C25 clock and 8.064 MHz codec master clock, inferred from original register programming. Timing remains a model, not confirmed scope measurements.
+- `tools/courier_hst_variable_pair.cpp`: alternates supervisor host frames (4167 clocks) with 1/2400 s of the DSP, 20 ms delayed bidirectional line by default, records WAVs and actual original ROM text. Caller dial tone is removed only on its original 0D3F command.
+- The reconstruction used a 10.08 MHz C25 clock for the results below; it is [8.064 MHz](hst-1991-timer-and-handshake.md), the codec's master clock, inferred from the program. Timing remains a model, not confirmed scope measurements.
 
 ## Reproduce
 

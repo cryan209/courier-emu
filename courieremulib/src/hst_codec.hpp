@@ -14,7 +14,7 @@ namespace courier_hst {
 class VariableDsp {
     using Core = courier_board::C25<VariableDsp>;
     static constexpr double pi = 3.14159265358979323846;
-    static constexpr double divisor = 2.5; // 2 * DSP clock / codec master clock
+    static constexpr double divisor = 2; // the codec runs on the DSP's own clock
     struct Trace {
         std::vector<double> time;
         std::vector<float> sample;
@@ -46,6 +46,24 @@ class VariableDsp {
         }
     } tx, line;
     Core c{*this};
+    // The Dual Standard's second C25, which works out V.32's transmit symbols and cancels the
+    // echo. Its program and data are one 8K RAM, 6000h of the first one's data. The first holds
+    // it with XF to use that RAM, and sees on BIO that it has stopped; it loads its program at
+    // the start. That it waits in reset for the first hold is worked out from that program.
+    struct Second {
+        uint16_t in(unsigned) { return 0xffff; }
+        void out(unsigned, uint16_t) {}
+        bool bio_low() { return false; }
+    } second_board;
+    courier_board::C25<Second> echo{second_board};
+    std::array<uint16_t,0x2000> shared{};
+    bool echo_started=false;
+    double echo_now=0;
+    void run_echo() {
+        if(!c.xf && !echo_started) { echo.reset();echo_started=true; }
+        if(!c.xf || !echo_started) { echo_now=std::max(echo_now,now);return; }
+        while(echo_now<now) { const auto before=echo.cycles;echo.step();echo_now+=double(echo.cycles-before); }
+    }
     const Trace* far=nullptr;
     size_t line_hint=0;
     size_t hint=0;
@@ -54,8 +72,8 @@ class VariableDsp {
     bool second=false;
     bool legacy_frame_clock=false;
     double deadline=0, max_lag=0;
-    // What is said is 5 ms old: at() looks at 12 samples to come, and the slowest are 3000 a second.
-    double line_period=0,line_at=0,line_said=-0.005*clock;
+    // What is said is 4.1 ms old: at() looks at 12 samples to come, and the slowest are 3000 a second.
+    double line_period=0,line_at=0,line_said=-0.0041*clock;
     double next_tx=26000,next_rx=26000,delay=0,gain=0,now=0;
     std::deque<unsigned> cmd,rep;
     unsigned in_=0,left=0,out_=0,sent=0;
@@ -96,9 +114,14 @@ class VariableDsp {
         if(tone) s+=2400*(std::sin(2*pi*350*now/clock)+std::sin(2*pi*440*now/clock));
         c.data[Core::DRR]=uint16_t(int(std::lround(std::clamp(s,-32768.,32767.))))&0xfffc;
         c.request(Core::RINT);
+        echo.data[Core::DRR]=c.data[Core::DRR];
+        echo.request(Core::RINT);
     }
+    // What the DSP did with its link to the controller, where run_to_exchange() paces it.
+    bool paced=false,given=false,sent_word=false;
+    bool wants_word() const { return paced && !left && !given && (c.fetch(c.pc)&0xff00)==0x8600; } // IN *,6
 public:
-    static constexpr double clock=10.08e6;
+    static constexpr double clock=8.064e6;
     static constexpr double output_rate=9600.;
     VariableDsp()=default;
     VariableDsp(const VariableDsp&)=delete;
@@ -107,6 +130,9 @@ public:
         log=output;
         for(size_t i=0;i<65536;++i) c.program[i]=uint16_t(image[2*i]<<8)|image[2*i+1];
         c.shared_from=0xe000; c.reset();
+        c.ram=echo.ram=shared.data();c.ram_mask=echo.ram_mask=0x1fff;
+        c.ram_from=0x6000;c.ram_to=0x8000;
+        echo.ram_from=0x400;echo.ram_to=0x10000;echo.ram_program=true;
     }
     void join(VariableDsp& peer,double delay_seconds,double attenuation) { far=&peer.tx;delay=delay_seconds*clock;gain=attenuation; }
     // Instead of join(): a line of so many samples a second, each way in its turn. The
@@ -122,8 +148,8 @@ public:
     bool line_due() const { return line_at<=now; }
     // The board's reset line, which stops the DSP and gives the codec its first rates.
     void reset() {
-        c.reset();cmd.clear();rep.clear();in_=left=out_=sent=0;
-        ta=ra=15;tb=rb=28;tp=rp=0;control=0;second=false;failed=false;
+        c.reset();echo_started=false;cmd.clear();rep.clear();in_=left=out_=sent=0;
+        ta=ra=15;tb=rb=28;tp=rp=0;control=0;second=false;failed=false;given=sent_word=false;
     }
     void highpass(double hz){hp=hz;}
     void dialtone(bool enable) { tone=enable; }
@@ -132,6 +158,7 @@ public:
         if(!left) {
             unsigned w=0x7f3f;
             if(!cmd.empty()) {w=cmd.front();cmd.pop_front();}
+            given=false;
             in_=(w>>8&127)<<6|(w&63);left=13;
         }
         return uint16_t((in_>>--left&1)<<15);
@@ -139,9 +166,9 @@ public:
     void out(unsigned p,uint16_t v) {
         if(p!=5)return;
         out_=(out_<<1)|(v>>15);
-        if(++sent==13) {rep.push_back((out_>>7&63)<<8|(out_&127));out_=sent=0;}
+        if(++sent==13) {rep.push_back((out_>>7&63)<<8|(out_&127));out_=sent=0;sent_word=true;}
     }
-    bool bio_low(){return false;}
+    bool bio_low(){return c.xf || echo_now>now;}
     void use_legacy_frame_clock(bool enabled) { legacy_frame_clock=enabled; }
     double max_frame_overrun() const { return max_lag; }
     void run(double cycles) {
@@ -152,6 +179,7 @@ public:
         while(now<end && !failed && !c.faults) {
             const double stop=std::min(end,std::min(next_tx,next_rx));
             while(now<stop && !c.faults) {
+                if(wants_word())return;
                 const uint64_t before=c.cycles;
                 if(c.pc==0xf96b && !c.read(uint16_t((c.dp<<7)+14)) && log) {
                     auto base=uint16_t(c.dp<<7);
@@ -162,6 +190,7 @@ public:
                 const auto ip=c.pc;
                 if(now>60e6)recent[recent_n++%32]={ip,c.fetch(ip),c.dp,c.stack[0],c.ar[c.arp],c.acc};
                 c.step(); now+=double(c.cycles-before);
+                run_echo();
                 const auto v301=c.data[0x301];
                 if(v301!=last_301){last_301=v301;last_301_writer=ip;last_301_time=now;}
                 const auto target=c.data[0x30e];
@@ -178,6 +207,7 @@ public:
                     if(log)std::fprintf(log,"%.6f DSP restarted at PC 0000\n",now/clock);
                 }
                 if(c.cycles==before){failed=true;break;}
+                if(paced && sent_word)return;
             }
             if(now>=next_tx) {
                 const uint16_t w=c.data[Core::DXR]; c.request(Core::XINT|Core::INT1);
@@ -196,9 +226,23 @@ public:
         }
         max_lag=std::max(max_lag,now-deadline);
     }
+    // The DSP starts every exchange with the controller, 2400 a second at rest and 3000 in a
+    // call. This runs it until it is about to read a word, which give() has for it, or has sent
+    // one, which take() has; or for as many cycles, if it does neither.
+    enum class Link { quiet, reads, sent };
+    Link run_to_exchange(double cycles) {
+        paced=true;sent_word=false;deadline=now;
+        run(cycles);
+        return sent_word?Link::sent:wants_word()?Link::reads:Link::quiet;
+    }
+    void give(uint16_t word) { cmd.assign(1,word);given=true; }
+    uint16_t take() {
+        if(rep.empty())return 0x3f7f;
+        const auto r=rep.front();rep.pop_front();return uint16_t(r);
+    }
     int exchange(uint16_t word) {
         if(word!=0x7f3f)cmd.push_back(word);
-        run(4200.);
+        run(clock/2400);
         if(failed||c.faults) return -2;
         if(rep.empty())return 0x3f7f;
         const auto r=rep.front();rep.pop_front();return r;
@@ -206,7 +250,7 @@ public:
     double seconds() const{return now/clock;}
     unsigned resets() const{return restarts;}
     uint64_t gaps() const{return underruns;}
-    uint64_t faults() const{return c.faults+unsigned(failed);}
+    uint64_t faults() const{return c.faults+echo.faults+unsigned(failed);}
     uint16_t program_counter() const{return c.pc;}
     uint64_t cycles() const{return c.cycles;}
     std::pair<double,double> rates() const {return {clock/tx_period(),clock/(sync()?tx_period():rx_period())};}

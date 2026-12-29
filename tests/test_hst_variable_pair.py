@@ -53,10 +53,10 @@ def test_variable_clock_line_passing_dc_restarts_the_caller(tmp_path):
 
 
 def test_variable_clock_40ms_9600_hst_carrier(tmp_path):
-    """Reproduce the historical 40 ms DC control with its original clock."""
+    """The historical 40 ms call, with its original frame clock."""
     trace=tmp_path/'native-variable-40ms'
     result=subprocess.run([os.environ['COURIER_HST_VARIABLE_PAIR'],SUP,DSP,trace,
-                           '--legacy-frame-clock','--delay-ms','40','--highpass-hz','0','--tail-steps','40000000'],
+                           '--legacy-frame-clock','--delay-ms','40','--tail-steps','40000000'],
                           capture_output=True,text=True,timeout=120)
     # Carrier hold is not the same as a validated DTE payload.
     assert result.returncode==1,result.stdout+result.stderr

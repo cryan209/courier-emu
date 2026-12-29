@@ -104,7 +104,7 @@ int main(int argc,char**argv){
     unsigned drained=0;
     while(!board[0].finished()||!board[1].finished()){
         for(unsigned i=0;i<2;++i){
-            if(board[i].finished())d[i].run(4200);
+            if(board[i].finished())d[i].run(courier_hst::VariableDsp::clock/2400);
             else board[i].advance();
         }
         if(!benchmark)continue;

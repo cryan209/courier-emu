@@ -338,7 +338,7 @@ public:
             iop_.write(uint8_t(v), timers_.read(0x36) & Timers::RIU);
             // The DSP's reset line is the 80451's.
             if (!iop_.pin(2, 4)) resetting_ = true;
-            else if (resetting_) { resetting_ = false; dsp_.reset(); }
+            else if (resetting_) { resetting_ = false; link_ = Link::quiet; dsp_.reset(); }
         }
     }
 
@@ -349,7 +349,8 @@ public:
         mapped_ = resetting_ = false;
         to_dsp_ = 0x7f3f;
         from_dsp_ = 0x3f7f;
-        next_frame_ = cycles_ + CLOCK / 2400;
+        next_frame_ = double(cycles_) + CLOCK / 2400.0;
+        link_ = Link::quiet;
         interrupts_.reset();
         timers_.reset(cycles_);
         iop_.reset();
@@ -366,7 +367,7 @@ public:
         for (; cycles_ < end; cycles_ += CYCLES_PER_INSTRUCTION) {
             const unsigned events = timers_.advance(cycles_);
             for (int i = 0; i < 3; ++i) if (events >> i & 1) interrupts_.timer(i);
-            if (cycles_ >= next_frame_) frame();
+            if (double(cycles_) >= next_frame_) frame();
             if (interrupts_.pending() && (cpu_.f & cpu_.IF) && !cpu_.shadow) {
                 const unsigned vector = interrupts_.acknowledge();
                 ++taken_[vector & 31];
@@ -421,7 +422,7 @@ private:
     IoProcessor iop_;
     courier_hst::VariableDsp dsp_;
     uint16_t to_dsp_ = 0x7f3f, from_dsp_ = 0x3f7f;
-    uint64_t cycles_ = 0, due_ = 0, part_ = 0, next_frame_ = 0, instructions_ = 0, taken_[32]{};
+    uint64_t cycles_ = 0, due_ = 0, part_ = 0, instructions_ = 0, taken_[32]{};
     unsigned signals_ = 0, switches_ = COURIER_SWITCHES_DEFAULT;
     bool mapped_ = false, resetting_ = false, has_dsp_ = false;
 
@@ -453,18 +454,23 @@ private:
         iop_.input(5, 7, !closed(COURIER_SWITCH_QUIET_ANSWER));
         iop_.dtr(signals_ & COURIER_DTR);
     }
-    // 2400 times a second: a word each way with the DSP, and INT0.
+    // What the DSP came to on its link: it reads a word, and then sends one, which is INT0.
     void frame() {
-        next_frame_ += frames_++ % 3 ? 4167 : 4166;
-        iop_.advance(1 / 2400.0);
         strobe();
-        if (!mapped_) return;
-        const uint16_t word = to_dsp_;
-        to_dsp_ = 0x7f3f;
-        if (has_dsp_) {
-            const int reply = dsp_.exchange(resetting_ ? 0x7f3f : word);
-            from_dsp_ = reply < 0 || resetting_ ? 0x3f7f : uint16_t(reply);
+        const bool dsp = mapped_ && has_dsp_ && !dsp_.faults();
+        if (link_ == Link::reads) {
+            dsp_.give(resetting_ ? 0x7f3f : to_dsp_);
+            to_dsp_ = 0x7f3f;
+        } else if (link_ == Link::sent || (mapped_ && !dsp)) {
+            from_dsp_ = !dsp || resetting_ ? 0x3f7f : dsp_.take();
+            interrupts_.pin(Interrupts::INT0, false);
+            interrupts_.pin(Interrupts::INT0, true);
         }
+        const double from = dsp_.seconds();
+        link_ = dsp ? dsp_.run_to_exchange(courier_hst::VariableDsp::clock / 2400) : Link::quiet;
+        const double seconds = dsp ? dsp_.seconds() - from : 1 / 2400.0;
+        next_frame_ += seconds * CLOCK;
+        iop_.advance(seconds);
         while (dsp_.line_due()) {
             int16_t heard = 0;
             if (!line_in.empty()) { heard = line_in.front(); line_in.pop_front(); }
@@ -475,10 +481,10 @@ private:
             const double sound = iop_.pin(1, 6) ? 0 : said + (off_hook() ? heard : 0);
             push(speaker_out, int16_t(std::lround(std::clamp(sound, -32768.0, 32767.0))));
         }
-        interrupts_.pin(Interrupts::INT0, false);
-        interrupts_.pin(Interrupts::INT0, true);
     }
-    uint64_t frames_ = 0;
+    using Link = courier_hst::VariableDsp::Link;
+    Link link_ = Link::quiet;
+    double next_frame_ = 0;
     static constexpr double TRANSMIT_LOSS = 0.2692;
     static void push(std::deque<int16_t> &q, int16_t v) {
         q.push_back(v);
