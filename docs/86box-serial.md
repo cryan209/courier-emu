@@ -201,9 +201,12 @@ seconds to boot, and ignores what is typed before that.
 
 ## Lamps and sound
 
-**Lamps** are in the status bar. AA, CD, OH, MR, CS, SYN and ARQ are the
-firmware's latches; TR, RS, RD and SD are the cable. HS is missing because the
-output that drives it is not known.
+**Lamps** are in the status bar. HS, AA, CD, OH, MR, CS, SYN and ARQ are the
+firmware's latches; TR, RS, RD and SD are the cable. HS is lit from 4800 up. It
+is set as a call connects and by nothing else, so it stays as the last call was.
+The I-modem has its own row, B1 B2 AA CD NS RD SD TR MR RS CS ARQ, without its
+SYN, which is not known. The outputs of the 1991 HST are the ones that its lamp
+test, `ATY5`, goes through.
 
 **Sound** is a device of its own under Tools > Sound > Sound gain. It is the signal at
 the codec's analogue input, which has both directions of the line in it, and it

@@ -39,8 +39,8 @@ MAX_PANEL_EVENTS = 512
 # Scott read the release sweep off the board and it names eight of the nine:
 #
 #   idx  port  bit    lamp
-#    0   0x12  0x10   (read as HS, but it is the speaker gate - see below)
-#    1   0x14  0x40   - no lamp: this is the front-panel button line -
+#    0   0x12  0x10   - no lamp: the speaker gate -
+#    1   0x14  0x40   HS          (the button is on the same bit's input)
 #    2   0x14  0x10   AA          (driven directly)
 #    3   0x14  0x01   CD          (driven directly)
 #    4   0x10  0x01   OH, and the relay clicks with it
@@ -72,11 +72,9 @@ MAX_PANEL_EVENTS = 512
 #
 # All nine now account for themselves. Four are measured by driving the bit and
 # watching (0x01 CD, 0x10 AA, 0x80 SYN, and 0x02 CS by dropping when released);
-# the rest follow from the release order Scott read off the board. The step
-# nothing was ever seen at is index 1, 0x14 bit 0x40 - which is the front-panel
-# button, so there is no lamp on it to see. That the one silent step lands
-# exactly on the one line already known to be an input is the check on the
-# whole alignment.
+# the rest follow from the release order Scott read off the board. The silent
+# step is the speaker's. HS is confirmed by the firmware, which drives the bit as
+# a call at 4800 or more connects.
 #
 # The strap-scan names below describe one use of a line, not the line: the
 # board-ID scan at 0x5bfc6 drives the same latches.
@@ -185,12 +183,10 @@ ACTIVE_LOW: frozenset[tuple[int, int]] = frozenset(
 # The nine-step self test sweep above is also the front panel's lamp list, so
 # it is the one place the board names its own indicators. Restating it as a
 # table lets a run report which lamps are lit rather than which latch bits are
-# low - index 1 is left out because it is the front-panel button, not a lamp.
+# low.
 #
-# HS is not in the table. Index 0 was read as HS from the sweep order, but
-# the 302 firmware drives that bit as the speaker gate (ATM; see "speaker-on"
-# above), and a real HS lamp does not light on ATH1. Which bit carries HS is
-# not established.
+# HS, 0x14 bit 0x40, is not in the table yet: the native console and the GUI
+# count on its order.
 #
 # Polarity: the sweep releases a port by writing 0xff and drives a lamp by
 # pulling its bit low, so the 0x12 and 0x14 lamps are active low - CS

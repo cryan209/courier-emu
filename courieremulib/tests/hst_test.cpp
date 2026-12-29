@@ -97,7 +97,25 @@ int main(int argc, char **argv) {
         courier_free(m);
     }
 
-    courier_t *m = start(settings.data(), 19200);
+    // The lamp test: all on, and then off from left to right.
+    courier_t *m = start(nullptr, 19200);
+    CHECK((courier_lamps(m) & (COURIER_LAMP_HS | COURIER_LAMP_MR | COURIER_LAMP_SYN | COURIER_LAMP_ARQ)) == COURIER_LAMP_MR);
+    say(m, "ATY5\r");
+    int lit[4] = {}; // milliseconds
+    const unsigned order[4] = {COURIER_LAMP_HS, COURIER_LAMP_MR, COURIER_LAMP_SYN, COURIER_LAMP_ARQ};
+    bool started = false, all = false;
+    for (int ms = 0; ms < 6000; ++ms) {
+        courier_run(m, 1000);
+        const unsigned lamps = courier_lamps(m);
+        started = started || (lamps & COURIER_LAMP_HS);
+        all = all || !(~lamps & (order[0] | order[1] | order[2] | order[3]));
+        if (started) for (int i = 0; i < 4; ++i) if (lit[i] >= 0) lit[i] = lamps & order[i] ? lit[i] + 1 : lit[i] ? -lit[i] : 0; // as it goes out
+    }
+    CHECK(all && lit[0] < -100 && lit[1] < lit[0] - 100 && lit[2] < lit[1] - 100 && lit[3] < lit[2] - 100);
+    CHECK((courier_lamps(m) & (COURIER_LAMP_HS | COURIER_LAMP_MR | COURIER_LAMP_SYN | COURIER_LAMP_ARQ)) == COURIER_LAMP_MR); // MR comes back
+    courier_free(m);
+
+    m = start(settings.data(), 19200);
     CHECK(has(command(m, "ATS0?"), "001"));
     CHECK(has(command(m, "ATS0=3S7=45S10=9&W"), "OK"));
     std::memcpy(settings.data(), courier_settings(m), settings.size());
@@ -127,7 +145,7 @@ int main(int argc, char **argv) {
     say(p.m[1], "ATA\r");
     CHECK(p.pass(40000, "CONNECT", "CONNECT"));
     p.pass(2500);
-    for (courier_t *e : p.m) CHECK(courier_lamps(e) & COURIER_LAMP_CD);
+    for (courier_t *e : p.m) CHECK((courier_lamps(e) & COURIER_LAMP_CD) && (courier_lamps(e) & COURIER_LAMP_ARQ) && (courier_lamps(e) & COURIER_LAMP_HS) && !(courier_lamps(e) & COURIER_LAMP_SYN));
     say(p.m[0], "+++");
     CHECK(p.pass(4000, "OK\r\n"));
     p.pass(200);
@@ -174,6 +192,8 @@ int main(int argc, char **argv) {
     command(p.m[0], "ATZ");
     CHECK(has(command(p.m[0], "ATI4"), "&C1  &D2") && has(command(p.m[0], "ATS0?"), "001"));
     CHECK(!courier_off_hook(p.m[0]) && !courier_off_hook(p.m[1]));
+    // HS is set as a call connects and by nothing else, so it stays as the last call was.
+    for (courier_t *e : p.m) CHECK((courier_lamps(e) & (COURIER_LAMP_HS | COURIER_LAMP_MR | COURIER_LAMP_ARQ)) == (COURIER_LAMP_HS | COURIER_LAMP_MR));
     for (courier_t *e : p.m) {
         courier_stats_t s;
         courier_stats(e, &s);
