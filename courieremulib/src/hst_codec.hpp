@@ -41,6 +41,8 @@ class VariableDsp {
     int ta=15,ra=15,tb=28,rb=28,tp=0,rp=0;
     unsigned control=0;
     bool second=false;
+    bool legacy_frame_clock=false;
+    double deadline=0, max_lag=0;
     double next_tx=26000,next_rx=26000,delay=0,gain=0,now=0;
     std::deque<unsigned> cmd,rep;
     unsigned in_=0,left=0,out_=0,sent=0;
@@ -111,8 +113,13 @@ public:
         if(++sent==13) {rep.push_back((out_>>7&63)<<8|(out_&127));out_=sent=0;}
     }
     bool bio_low(){return false;}
+    void use_legacy_frame_clock(bool enabled) { legacy_frame_clock=enabled; }
+    double max_frame_overrun() const { return max_lag; }
     void run(double cycles) {
-        const double end=now+cycles;
+        // Carry instruction overshoot into the next host frame. Resetting the
+        // deadline to now would slowly outrun the 2400 Hz serial interface.
+        deadline+=cycles;
+        const double end=legacy_frame_clock ? now+cycles : deadline;
         while(now<end && !failed && !c.faults) {
             const double stop=std::min(end,std::min(next_tx,next_rx));
             while(now<stop && !c.faults) {
@@ -158,6 +165,7 @@ public:
             }
             if(now>=next_rx){if(sync())next_rx=now+rx_period();else{receive();next_rx+=rx_period();}}
         }
+        max_lag=std::max(max_lag,now-deadline);
     }
     int exchange(uint16_t word) {
         if(word!=0x7f3f)cmd.push_back(word);

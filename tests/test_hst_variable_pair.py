@@ -1,5 +1,6 @@
 """Original HST calls through the native variable-rate codec."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import pytest
@@ -25,6 +26,10 @@ def test_variable_clock_hst_call_is_stable(tmp_path,settings,rate):
         log=(trace/f'board-{i}.log').read_text()
         assert 'DSP restarted' not in log
         assert 'NO CARRIER' not in log
+        # Even a repeated C25 instruction must not accumulate an entire
+        # 4200-cycle host word of drift over a call.
+        timing = re.search(r'DSP frame clock cumulative, maximum overrun (\d+) cycles', log)
+        assert timing and int(timing[1]) < 4200
 
 
 def test_variable_clock_muted_line_does_not_connect(tmp_path):
@@ -48,10 +53,10 @@ def test_variable_clock_line_passing_dc_restarts_the_caller(tmp_path):
 
 
 def test_variable_clock_40ms_9600_hst_carrier(tmp_path):
-    """A known-timing call holds both HST codec rates for an extended run."""
+    """Reproduce the historical 40 ms DC control with its original clock."""
     trace=tmp_path/'native-variable-40ms'
     result=subprocess.run([os.environ['COURIER_HST_VARIABLE_PAIR'],SUP,DSP,trace,
-                           '--delay-ms','40','--highpass-hz','0','--tail-steps','40000000'],
+                           '--legacy-frame-clock','--delay-ms','40','--highpass-hz','0','--tail-steps','40000000'],
                           capture_output=True,text=True,timeout=120)
     # Carrier hold is not the same as a validated DTE payload.
     assert result.returncode==1,result.stdout+result.stderr
@@ -63,6 +68,8 @@ def test_variable_clock_40ms_9600_hst_carrier(tmp_path):
         log=(trace/f'board-{i}.log').read_text()
         assert 'DSP restarted' not in log
         assert 'NO CARRIER' not in log
+        timing = re.search(r'DSP frame clock legacy, maximum overrun (\d+) cycles', log)
+        assert timing and int(timing[1]) > 4200
 
 
 @pytest.mark.parametrize('muted', [False, True])
@@ -189,3 +196,27 @@ def test_hst_benchmark(tmp_path, senders):
         assert float(fields['bps']) == pytest.approx(8192 / seconds, abs=0.005)
     elapsed = (max(ends) - min(starts)) * 12 / 10_000_000
     assert f'aggregate seconds={elapsed:.7f} bps={8192 * len(senders) / elapsed:.2f}' in result.stdout
+
+
+@pytest.mark.parametrize('sender', [0, 1])
+def test_hst_sustained_one_way(tmp_path, sender):
+    """A continuously fed high-speed channel must progress without clock slips."""
+    import random
+
+    trace = tmp_path / 'sustained'
+    src = tmp_path / 'input.bin'
+    src.write_bytes(random.Random(14400 + sender).randbytes(32768))
+    inputs = ['-', '-']
+    inputs[sender] = src
+    settings = 'ATX4&A3&N8&H1'
+    result = subprocess.run([
+        os.environ['COURIER_HST_VARIABLE_PAIR'], SUP, DSP, trace,
+        '--benchmark', '--require-hst-rate', '14400', '--dte-baud', '19200',
+        '--caller-setup', settings, '--answerer-setup', settings,
+        '--tail-steps', '60000000', '--hst-check', *inputs,
+    ], capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (trace / f'board-{1-sender}.rx').read_bytes() == src.read_bytes()
+    assert (trace / f'board-{sender}.rx').read_bytes() == b''
+    rate = re.search(r'aggregate seconds=[0-9.]+ bps=([0-9.]+)', result.stdout)
+    assert rate and float(rate[1]) > 9500, result.stdout

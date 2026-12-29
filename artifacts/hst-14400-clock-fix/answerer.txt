@@ -1,0 +1,6 @@
+side 0: CONNECT 14400/ARQ/HST/HST/V42BIS; status 0; 89.62 s; DSP resets 0 faults 0 wire underruns 0; tx/rx 3000.0/7200.0 Hz
+side 0 DTE sent 0/0 received 131072/131072 byte-exact
+side 1: CONNECT 14400/ARQ/HST/HST/V42BIS; status 0; 89.62 s; DSP resets 0 faults 0 wire underruns 0; tx/rx 7200.0/3000.0 Hz
+side 1 DTE sent 131072/131072 received 0/0 byte-exact
+DTE 1->0 first_tx_step=6323441 last_rx_step=73024343 bytes=131072 seconds=80.0410824 bps=13100.47
+aggregate seconds=80.0410824 bps=13100.47

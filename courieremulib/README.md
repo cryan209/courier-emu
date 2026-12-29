@@ -139,6 +139,10 @@ Three original-ROM calls produced identical PCM to the prior coordinator,
 
 ### High-speed HST over PCM
 
+For timed transfers use `--benchmark` with `--hst-check`. A dash in either
+file position makes that modem receive only. The [large-file measurements](../docs/hst-14400-throughput.md)
+cover 128 KiB one-way and simultaneous 64 KiB files at 14,400 bps.
+
 `courier_hst_variable_pair` verified 4096 binary bytes each way over
 14400 bps HST with the 1991 ROMs, a 20 ms AC-coupled line and hardware
 flow control. Use `--require-hst-rate 14400` to reject fallback.

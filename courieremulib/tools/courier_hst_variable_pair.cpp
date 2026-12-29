@@ -18,13 +18,14 @@ bool wave(const std::filesystem::path& p,const std::vector<int16_t>& x){
 }
 }
 int main(int argc,char**argv){
-    if(argc<4){std::fprintf(stderr,"usage: courier_hst_variable_pair SUP-ROM DSP-ROM TRACE-DIR [--hst-check CALLER-FILE ANSWERER-FILE] [--benchmark] [--require-hst-rate BPS] [--delay-ms MS] [--gain G] [--highpass-hz HZ] [--tail-steps N] [--payload-size N] [--dte-baud N] [--caller-mhz 10|12.5|16] [--answerer-mhz 10|12.5|16] [--caller-setup AT...] [--answerer-setup AT...]\n");return 2;}
-    bool benchmark=false, files=false;
+    if(argc<4){std::fprintf(stderr,"usage: courier_hst_variable_pair SUP-ROM DSP-ROM TRACE-DIR [--hst-check CALLER-FILE ANSWERER-FILE] [--benchmark] [--legacy-frame-clock] [--require-hst-rate BPS] [--delay-ms MS] [--gain G] [--highpass-hz HZ] [--tail-steps N] [--payload-size N] [--dte-baud N] [--caller-mhz 10|12.5|16] [--answerer-mhz 10|12.5|16] [--caller-setup AT...] [--answerer-setup AT...]\n");return 2;}
+    bool benchmark=false, files=false, legacy=false;
     unsigned required_rate=0,controller_hz[2]={10000000,10000000};
     unsigned tail=14000000,payload_size=0,baud=4800;double gain=.5,delay=.02,hp=100;
     std::vector<std::string> setup[2];
     std::string payload[2];
     for(int j=4;j<argc;++j){const std::string arg=argv[j];
+        if(arg=="--legacy-frame-clock"){legacy=true;continue;}
         if(arg=="--benchmark"){benchmark=true;continue;}
         if(j+1>=argc)return 2;
         if(arg=="--hst-check"){
@@ -84,7 +85,10 @@ int main(int argc,char**argv){
     courier_hst::VariableDsp d[2];std::array<uint8_t,512> profile;profile.fill(255);
     std::vector<char*> cmds[2];
     for(unsigned i=0;i<2;++i){if(!logs[i])return 2;d[i].init(rom,logs[i].get());d[i].join(d[1-i],delay,gain);d[i].dialtone(i==0);d[i].highpass(hp);}
-    for(auto& x:d)x.run(26000);
+    for(auto& x:d){
+        x.use_legacy_frame_clock(legacy);
+        x.run(26000);
+    }
     int last[2]={-1,-1};
     for(unsigned i=0;i<2;++i){for(auto& c:setup[i])cmds[i].push_back(c.data());
         board[i].set_hst_payload(payload[i],baud,files && payload[i].empty());
@@ -117,6 +121,8 @@ int main(int argc,char**argv){
     bool stable=true;
     for(unsigned i=0;i<2;++i){auto rate=d[i].rates();const auto result=board[i].connect_result();
         std::printf("side %u: %s; status %d; %.2f s; DSP resets %u faults %llu wire underruns %llu; tx/rx %.1f/%.1f Hz\n",i,result.empty()?"NO CONNECT":result.c_str(),board[i].status(),d[i].seconds(),d[i].resets(),(unsigned long long)d[i].faults(),(unsigned long long)d[i].gaps(),rate.first,rate.second);
+        std::fprintf(logs[i].get(),"DSP frame clock %s, maximum overrun %.0f cycles\n",
+                     legacy?"legacy":"cumulative",d[i].max_frame_overrun());
         stable &= !result.empty() && board[i].connected() && board[i].status()==0 && !d[i].resets() && !d[i].faults() && !d[i].gaps();
         // Check the ROM's report independently of the requested &N profile.
         if(required_rate && (result.rfind("CONNECT "+std::to_string(required_rate)+"/",0)!=0 ||
