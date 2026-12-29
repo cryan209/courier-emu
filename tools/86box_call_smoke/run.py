@@ -29,6 +29,7 @@ hdc_1 = ide_isa
 hdd_01_fn = hd.img
 hdd_01_ide_channel = 0:0
 hdd_01_parameters = 63, 16, 130, 0, ide"""  # the CMOS file has it, and the BIOS waits for it
+DEVICES = (("courier", "USRobotics Courier V.Everything"), ("courier_hst", "USRobotics Courier HST Dual Standard (1991)"))
 OUTSIDE = {None: 0, "tone": 1, "busy": 1, "pulse": 2, "incoming": 3}  # as in call.S
 
 
@@ -66,7 +67,10 @@ def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str
         shutil.copy(args.at, work / "nvr" / "325ax.nvr")
         with (work / "hd.img").open("wb") as disk:
             disk.truncate(63 * 16 * 130 * 512)
+    names = [DEVICES[version == "hst"] for version in (args.firmware, args.called_firmware or args.firmware)]
+    versions = ["sup0305" if version == "hst" else version for version in (args.firmware, args.called_firmware or args.firmware)]
     (work / "86box.cfg").write_text(f"""[General]
+sound_muted = 1
 vid_renderer = qt_software
 [Machine]
 {'''machine = 325ax
@@ -80,22 +84,22 @@ gfxcard = {'vga' if args.at else 'cga'}
 [Ports (COM & LPT)]
 serial_board = isa_serial_16550
 serial1_enabled = 1
-serial1_device = courier
+serial1_device = {names[0][0]}
 {"serial2_enabled = 1" if second else ""}
-{"serial2_device = courier" if second else ""}
+{"serial2_device = " + names[1][0] if second else ""}
 lpt1_enabled = 1
 lpt1_device = file
 [File (LPT) #1]
 path = {work / 'guest.log'}
 append = 1
 flush = 1
-[USRobotics Courier V.Everything #1]
+[{names[0][1]} #1]
 direct = {int(args.direct)}
-firmware = {args.firmware}
+firmware = {versions[0]}
 {first}
-[USRobotics Courier V.Everything #2]
+[{names[1][1]} #2]
 direct = {int(args.direct)}
-firmware = {args.called_firmware or args.firmware}
+firmware = {versions[1]}
 {second}
 {DISK if args.at else ''}
 [Floppy and CD-ROM drives]
@@ -128,7 +132,7 @@ def main() -> None:
     parser.add_argument("--machines", action="store_true", help="call from one machine to another")
     parser.add_argument("--direct", action="store_true", help="stop the modems once they have connected")
     parser.add_argument("--standard", choices=("v92", "v90", "x2", "v34"), default="v90")
-    parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767 or v92_3453c")
+    parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767 or v92_3453c, or hst for the modem of 1991")
     parser.add_argument("--called-firmware", help="the second modem's, if it has another")
     parser.add_argument("--setup", default="", help="commands for the modems before the call, without AT, such as B1 for HST")
     parser.add_argument("--flash", type=pathlib.Path, help="what COM1's modem has updated its firmware to")

@@ -47,7 +47,9 @@ int main(int argc, char **argv) {
 
     courier_t *m = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, COURIER_BOARD_INTERNAL);
     if (!m) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
-    courier_set_line(m, 115200, 8, 'N', 1);
+    // The HST of 1991 has no faster port, and its speed is that of the call but for &B1.
+    const bool hst = courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_HST;
+    courier_set_line(m, hst ? 38400 : 115200, 8, 'N', 1);
     courier_set_signals(m, COURIER_DTR | COURIER_RTS);
 
     const bool trace = std::getenv("PCM_CALL_TRACE") != nullptr; // the progress, to stderr
@@ -78,7 +80,7 @@ int main(int argc, char **argv) {
     const auto say = [&](const char *s) { courier_write(m, reinterpret_cast<const uint8_t *>(s), std::strlen(s)); };
 
     for (; ms < start + limit && !lost; ++ms) {
-        if (ms == start - 1000) say("AT\r");
+        if (ms == start - 1000) say(hst ? "AT&B1&H1\r" : "AT\r");
         if (ms == start && !incoming) say("ATDT5551234\r");
         if (ms == start && incoming) say("ATA\r");
         courier_line_write(m, in, 8);
@@ -116,7 +118,7 @@ int main(int argc, char **argv) {
         if (online && !received.empty() && received[0] == '\n' && !sent_down) received.erase(0, 1);
         if (online && far.up && ms > connected + 1000) {
             if (sent_up < bytes && (courier_lamps(m) & COURIER_LAMP_CS))
-                sent_up += courier_write(m, reinterpret_cast<const uint8_t *>(up.data()) + sent_up, std::min<size_t>(bytes - sent_up, 8));
+                sent_up += courier_write(m, reinterpret_cast<const uint8_t *>(up.data()) + sent_up, std::min<size_t>(bytes - sent_up, hst ? 3 : 8)); // as its port has time for
             const int room = std::min(v90m_put_space(), 64);
             if (sent_down < bytes && room > 0)
                 sent_down += size_t(v90m_put_data(reinterpret_cast<const uint8_t *>(down.data()) + sent_down, int(std::min<size_t>(bytes - sent_down, size_t(room)))));

@@ -94,8 +94,7 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
 #define COURIER_MODEL_XJ1560 5
 /* The Courier HST Dual Standard of 1991, an external modem: HST and V.32bis to 14400,
  * the older ones. It finds the computer's speed up to 38400 and no higher. It has no
- * board_id, does not follow RTS (&R2), and of its settings the library knows only the
- * factory's. */
+ * board_id, and of its settings the library knows only the factory's. */
 #define COURIER_MODEL_HST 6
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 /* Whether an I-modem's firmware agrees with the CRC at its end. After an update that

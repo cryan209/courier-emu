@@ -98,19 +98,25 @@ int main(int argc, char **argv) {
     }
 
     courier_t *m = start(settings.data(), 19200);
-    CHECK(has(command(m, "ATS0?"), "000"));
-    CHECK(has(command(m, "ATS7=45S10=9&W"), "OK"));
+    CHECK(has(command(m, "ATS0?"), "001"));
+    CHECK(has(command(m, "ATS0=3S7=45S10=9&W"), "OK"));
     std::memcpy(settings.data(), courier_settings(m), settings.size());
     CHECK(has(command(m, "ATE0"), "ATE0"));
     CHECK(!has(command(m, "ATE1"), "ATE1"));
     CHECK(has(command(m, "ATQ1"), "") && !has(command(m, "AT"), "OK"));
     courier_free(m);
     m = start(settings.data(), 19200);
-    CHECK(has(command(m, "ATS7?"), "045") && has(command(m, "ATS10?"), "009"));
+    CHECK(has(command(m, "ATS7?"), "045") && has(command(m, "ATS10?"), "009")); // S0 is not stored: the switch sets it
+    CHECK(has(command(m, "ATS0?"), "001"));
+    courier_free(m);
+    m = start(settings.data(), 19200, 8, 'N', COURIER_SWITCHES_DEFAULT | COURIER_SWITCH_NO_AUTO_ANSWER);
+    CHECK(has(command(m, "ATS0?"), "000") && has(command(m, "ATS7?"), "045"));
     courier_free(m);
     m = start(settings.data(), 19200, 8, 'N', COURIER_SWITCHES_DEFAULT | COURIER_SWITCH_NUMERIC | COURIER_SWITCH_NO_ECHO | COURIER_SWITCH_FACTORY);
     CHECK(command(m, "AT") == "0\r");
     CHECK(!has(command(m, "ATS7?"), "045"));
+    command(m, "ATZ");
+    CHECK(command(m, "AT") == "0\r"); // it asks for the switches again
     courier_free(m);
 
     // A call, left for commands with +++, returned to, and ended by DTR.
@@ -131,8 +137,42 @@ int main(int argc, char **argv) {
     p.pass(1500);
     say(p.m[0], "back again");
     CHECK(p.pass(5000, nullptr, "back again"));
+    // With &R2 it waits for RTS, has the other one wait meanwhile, and loses nothing.
+    for (const char *r : {"&R1", "&R2"}) {
+        say(p.m[1], "+++");
+        CHECK(p.pass(4000, nullptr, "OK\r\n"));
+        p.pass(200);
+        say(p.m[1], std::string("AT") + r + "O\r");
+        CHECK(p.pass(10000, nullptr, "CONNECT"));
+        p.pass(1500);
+        courier_set_signals(p.m[1], COURIER_DTR);
+        std::string sent;
+        for (int i = 0; i < 600; ++i) sent += "line " + std::to_string(i) + "\r\n";
+        size_t given = 0;
+        std::string early;
+        for (int ms = 0; ms < 8000; ms += 10) {
+            if (given < sent.size() && (courier_status(p.m[0]) & COURIER_CTS)) {
+                given += courier_write(p.m[0], reinterpret_cast<const uint8_t *>(sent.data()) + given, std::min<size_t>(19, sent.size() - given));
+            }
+            p.pass(10);
+            early += p.text[1];
+        }
+        CHECK(early.empty() == !std::strcmp(r, "&R2"));
+        courier_set_signals(p.m[1], COURIER_DTR | COURIER_RTS);
+        for (int ms = 0; ms < 30000 && early.size() < sent.size(); ms += 10) {
+            if (given < sent.size() && (courier_status(p.m[0]) & COURIER_CTS))
+                given += courier_write(p.m[0], reinterpret_cast<const uint8_t *>(sent.data()) + given, std::min<size_t>(19, sent.size() - given));
+            p.pass(10);
+            early += p.text[1];
+        }
+        CHECK(early == sent);
+    }
     courier_set_signals(p.m[0], COURIER_RTS);
     CHECK(p.pass(15000, nullptr, "NO CARRIER"));
+    courier_set_signals(p.m[0], COURIER_DTR | COURIER_RTS);
+    p.pass(500);
+    command(p.m[0], "ATZ");
+    CHECK(has(command(p.m[0], "ATI4"), "&C1  &D2") && has(command(p.m[0], "ATS0?"), "001"));
     CHECK(!courier_off_hook(p.m[0]) && !courier_off_hook(p.m[1]));
     for (courier_t *e : p.m) {
         courier_stats_t s;

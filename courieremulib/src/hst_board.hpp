@@ -33,17 +33,14 @@ public:
 
     IoProcessor() { settings.fill(0xff); }
 
-    // Its pins. What the 80188 believes of them before it is told (0:043e).
     void reset() {
-        static constexpr uint8_t FIRST[] = {0x45, 0x7f, 0xff, 0xff, 0xbf, 0xff, 0xff};
-        std::copy(std::begin(FIRST), std::end(FIRST), told_);
         std::fill(std::begin(out_), std::end(out_), uint8_t(0xff));
         up_.clear();
         out_line_.clear();
         mode_ = 0;
         found_ = 0;
         writing_ = 0;
-        paused_ = drain_ = drained_ = started_ = dtr_told_ = false;
+        paused_ = drain_ = drained_ = started_ = dtr_told_ = follows_rts_ = false;
         escape_ = 0;
     }
     // --- The 80188's side ---
@@ -70,17 +67,22 @@ public:
             return;
         }
         switch (v) {
-        case 0x01:
+        case 0x01: { // The 80188 has started, as it also does for ATZ. What it believes of the pins before it is told (0:043e):
+            static constexpr uint8_t FIRST[] = {0x45, 0x7f, 0xff, 0xff, 0xbf, 0xff, 0xff};
+            std::copy(std::begin(FIRST), std::end(FIRST), told_);
             started_ = true;
+            dtr_told_ = false;
             for (int port = 0; port < 7; ++port) for (int bit = 0; bit < 8; ++bit) report(port, bit);
             dtr(dtr_);
             say(0x01);
             break;
+        }
         case 0x0c: case 0x0d: case 0x0e: case 0x0f: line_.data = v & 3 ? 7 : 8; line_.parity = "NMOE"[v & 3]; break;
         case 0x20: case 0x21: case 0x22: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27: argument_ = v; break;
         case 0x34: for (size_t i = 0; i < SETTINGS; ++i) say(settings[i], true); break;
         case 0x35: writing_ = SETTINGS; break;
         case 0x38: for (size_t i = SETTINGS; i < settings.size(); ++i) say(settings[i], true); break;
+        case 0x74: case 0x75: follows_rts_ = v & 1; break; // &R2
         case 0x76: drain_ = true; break;
         case 0x7f: say(ringing_ || ring_seen_ ? 0x3f : 0x3e); ring_seen_ = false; break; // was that a ring?
         case 0x78: case 0x79: case 0x7a: case 0x7b: case 0x7c: flow_ = v; break;
@@ -103,6 +105,7 @@ public:
         dtr_ = on;
         if (started_ && on != dtr_told_) { dtr_told_ = on; say(on ? 0x21 : 0x20); }
     }
+    void rts(bool on) { rts_ = on; }
     void ring(bool on) {
         if (on == ringing_) return;
         ringing_ = on;
@@ -115,7 +118,8 @@ public:
     void advance(double seconds) {
         time_ += seconds;
         // To the computer, at the speed that the 80188 has set or that was found.
-        if (!out_line_.empty() && !paused_ && time_ >= sent_until_) {
+        const bool held = paused_ || (follows_rts_ && !rts_ && (mode_ == 0x33 || mode_ == 0x3c));
+        while (!out_line_.empty() && !held && time_ >= sent_until_) {
             sent_until_ = std::max(sent_until_, time_ - seconds) + frame(line_);
             const int heard = through(out_line_.front(), line_, host);
             out_line_.pop_front();
@@ -126,7 +130,9 @@ public:
             if (drain_) { drain_ = false; say(0x3a); }
         }
         if (mode_ == 0x37) return;
-        if (!from_host.empty() && time_ >= heard_until_ && up_.size() < 4) {
+        // From it. Bytes do not wait on the line, or a computer that stops for CTS would
+        // have stopped too late; more than one can come between two of the DSP's words.
+        while (!from_host.empty() && time_ >= heard_until_) {
             heard_until_ = std::max(heard_until_, time_ - seconds) + frame(host);
             const uint8_t c = from_host.front();
             from_host.pop_front();
@@ -150,6 +156,7 @@ private:
     int found_ = 0, escape_ = 0;
     size_t writing_ = 0;
     bool paused_ = false, drain_ = false, drained_ = false, started_ = false, dtr_ = false, dtr_told_ = false, ringing_ = false, ring_seen_ = false;
+    bool rts_ = false, follows_rts_ = false;
     double time_ = 0, sent_until_ = 0, heard_until_ = 0, last_ = 0;
     // The line's own bits, for a call without a protocol.
     int sending_bits_ = 0, sending_at_ = 0, hearing_at_ = -1;
@@ -380,6 +387,7 @@ public:
     void set_signals(unsigned signals) override {
         signals_ = signals;
         iop_.dtr(signals & COURIER_DTR);
+        iop_.rts(signals & COURIER_RTS);
     }
     void set_switches(unsigned closed) override { switches_ = closed; }
     void ring(bool on) override { iop_.ring(on); }
@@ -446,6 +454,7 @@ private:
         iop_.input(0, 0, !closed(COURIER_SWITCH_NUMERIC));
         iop_.input(0, 1, !closed(COURIER_SWITCH_RESULT_CODES));
         iop_.input(0, 2, !closed(COURIER_SWITCH_NO_ECHO));
+        iop_.input(0, 3, !closed(COURIER_SWITCH_NO_AUTO_ANSWER));
         iop_.input(0, 4, !closed(COURIER_SWITCH_COMMANDS));
         iop_.input(0, 5, closed(COURIER_SWITCH_ESCAPE));
         iop_.input(0, 6, !closed(COURIER_SWITCH_FACTORY));

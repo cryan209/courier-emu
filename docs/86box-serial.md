@@ -336,6 +336,10 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
 - Each version of the firmware, 26 December 2026, on a Mac: `run.py --firmware`, between
   two external modems. Outside 86Box, each called itself and called and was called by
   403 at 33600/V.34 with exact data.
+- The Courier HST of 1991 (`courier_hst`), 29 December 2026: `run.py --firmware hst`, with itself,
+  both ways with a 403, in two machines, with `--direct`, and both ways with 86Box's modem. V.32bis
+  and HST connect at 14400 with a 38400 port, 20,000 bytes each way exact. Its ROMs are
+  `modem/courier/sup0305.bin`, `dsp0529_lo.bin` and `dsp0529_hi.bin`; `AT&W` goes to `courier_com1_hst.nvr`.
 - HST and V.FC, 27 December 2026, with 86Box's `version/next` at 4a42524d4: `run.py --setup`,
   between two modems at 16800/HST and 28800/V.FC, in one machine and in two, with and
   without `--direct`, 6.5.4 calling the 25 MHz model, HST at 4800, and an HST modem falling

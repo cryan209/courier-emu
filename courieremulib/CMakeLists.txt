@@ -91,7 +91,9 @@ if(HST_ROM AND HST_DSP_ROM)
         string(REPLACE ";" "=" setting "${part}")
         set(at "ATX4&A3&H1&B1${setting}")
         set(bytes 1000)
-        if(name MATCHES "14400|9600|4800|V32") # more than its buffer holds, so that flow control counts
+        if(name MATCHES "14400") # more than its buffers hold, so that flow control counts
+            set(bytes 20000)
+        elseif(name MATCHES "9600|4800|V32")
             set(bytes 5000)
         endif()
         add_test(NAME hst-call-${name} COMMAND courier_pair ${roms} 60 ${bytes} - ${at} ${at} 10)
