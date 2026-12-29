@@ -34,15 +34,28 @@ class VariableDsp {
             }
             return sum;
         }
-    } tx;
+        void add(double t, float s) { time.push_back(t); sample.push_back(s); }
+        // Forgets what is long past, where nobody will ask for all of it.
+        void trim(size_t& hint) {
+            constexpr size_t KEPT=4096;
+            if (time.size()<2*KEPT) return;
+            const size_t n=time.size()-KEPT;
+            time.erase(time.begin(),time.begin()+long(n));
+            sample.erase(sample.begin(),sample.begin()+long(n));
+            hint=hint>n?hint-n:0;
+        }
+    } tx, line;
     Core c{*this};
-    VariableDsp* far=nullptr;
+    const Trace* far=nullptr;
+    size_t line_hint=0;
     size_t hint=0;
     int ta=15,ra=15,tb=28,rb=28,tp=0,rp=0;
     unsigned control=0;
     bool second=false;
     bool legacy_frame_clock=false;
     double deadline=0, max_lag=0;
+    // What is said is 5 ms old: at() looks at 12 samples to come, and the slowest are 3000 a second.
+    double line_period=0,line_at=0,line_said=-0.005*clock;
     double next_tx=26000,next_rx=26000,delay=0,gain=0,now=0;
     std::deque<unsigned> cmd,rep;
     unsigned in_=0,left=0,out_=0,sent=0;
@@ -71,8 +84,8 @@ class VariableDsp {
     }
     void receive() {
         const double time=now-delay;
-        if(far && time>=26000 && (far->tx.time.empty() || time>=far->tx.time.back())) ++underruns;
-        double s=far?gain*far->tx.at(time,hint):0;
+        if(far && time>=26000 && (far->time.empty() || time>=far->time.back())) ++underruns;
+        double s=far?gain*far->at(time,hint):0;
         // Telephone transformers/AC coupling remove standing codec DC.
         // Use elapsed receiver time because RX can change sample rate.
         if(hp>0){
@@ -95,7 +108,23 @@ public:
         for(size_t i=0;i<65536;++i) c.program[i]=uint16_t(image[2*i]<<8)|image[2*i+1];
         c.shared_from=0xe000; c.reset();
     }
-    void join(VariableDsp& peer,double delay_seconds,double attenuation) { far=&peer;delay=delay_seconds*clock;gain=attenuation; }
+    void join(VariableDsp& peer,double delay_seconds,double attenuation) { far=&peer.tx;delay=delay_seconds*clock;gain=attenuation; }
+    // Instead of join(): a line of so many samples a second, each way in its turn. The
+    // delay is what the interpolation needs of the samples after.
+    void use_line(double rate) { far=&line;line_period=clock/rate;delay=14*line_period;gain=1;hp=100; }
+    void hear(int16_t sample) { line.add(line_at,sample);line_at+=line_period;line.trim(hint); }
+    double say() {
+        const double s=tx.at(line_said,line_hint);
+        line_said+=line_period;tx.trim(line_hint);
+        return s;
+    }
+    // How far the line's own time is from the DSP's: hear() and say() at this pace.
+    bool line_due() const { return line_at<=now; }
+    // The board's reset line, which stops the DSP and gives the codec its first rates.
+    void reset() {
+        c.reset();cmd.clear();rep.clear();in_=left=out_=sent=0;
+        ta=ra=15;tb=rb=28;tp=rp=0;control=0;second=false;failed=false;
+    }
     void highpass(double hz){hp=hz;}
     void dialtone(bool enable) { tone=enable; }
     uint16_t in(unsigned p) {
@@ -154,7 +183,7 @@ public:
                 const uint16_t w=c.data[Core::DXR]; c.request(Core::XINT|Core::INT1);
                 if(second){second=false;secondary(w);next_tx+=tx_period()/2;}
                 else {
-                    tx.time.push_back(next_tx);tx.sample.push_back((w&3)==3?0.f:float(int16_t(w&0xfffc)));
+                    tx.add(next_tx,(w&3)==3?0.f:float(int16_t(w&0xfffc)));
                     const int k=(w&3)==1?1:(w&3)==2?-1:0;
                     if(k>0)++plus; if(k<0)++minus;
                     if(k && !sync())next_rx+=divisor*k*rp;
@@ -178,6 +207,8 @@ public:
     unsigned resets() const{return restarts;}
     uint64_t gaps() const{return underruns;}
     uint64_t faults() const{return c.faults+unsigned(failed);}
+    uint16_t program_counter() const{return c.pc;}
+    uint64_t cycles() const{return c.cycles;}
     std::pair<double,double> rates() const {return {clock/tx_period(),clock/(sync()?tx_period():rx_period())};}
     std::vector<int16_t> waveform() const {
         size_t p=0; const size_t n=size_t(now/(clock/output_rate));

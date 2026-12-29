@@ -55,6 +55,8 @@ struct Modem {
         const unsigned switches = COURIER_SWITCHES_DEFAULT | COURIER_SWITCH_DTR_OVERRIDE;
 #ifdef COURIER_ROM_DSP_V92
         board = courier_board_open(path.c_str(), COURIER_ROM_DSP, name, 0, switches, &line);
+#elif defined(COURIER_CONFIG_CABLE)
+        board = courier_board_open(path.c_str(), name, 0, switches, 0, &line);
 #else
         board = courier_board_open(path.c_str(), name, 0, switches, &line);
 #endif
@@ -70,7 +72,7 @@ struct Modem {
     {
         uint8_t data[8192];
         courier_board_tick(board);
-#ifdef COURIER_ROM_DSP_V92
+#if defined(COURIER_ROM_DSP_V92) || defined(COURIER_CONFIG_CABLE)
         const size_t len = courier_board_receive(board, data, sizeof(data), 0);
 #else
         const size_t len = courier_board_receive(board, data, sizeof(data));

@@ -41,11 +41,27 @@ which has a different codec that is not modelled. With the same version of the
 signal processor's program the latter gets the same speed at x2, but 46666 instead
 of 50666 at V.90. Whether that is the codec has not been checked.
 
+## The 1991 Courier HST Dual Standard
+
+`courier_new()` also runs SUP0305 with its DSP program DSP0529. The library wants the
+two DSP chips as one 128 KiB file, a byte of LO, a byte of HI, and so on. The modem's
+80451 has the serial port, switches, relays and settings; its program has never been
+read, so `hst_board.hpp` does what the 80188's program needs of it.
+
+Calls between two of these connect at HST 14400, 9600 and 4800, 2400, 1200 and 300
+(Bell 103 and V.21), and every byte arrives. **V.32 does not connect yet:** the caller
+hears the answer tone and never sends V.32's reply, and both then stop at the V.22bis
+handshake. So use `B1` for the high speeds.
+
+    cmake -S . -B build -DHST_ROM=sup0305.bin -DHST_DSP_ROM=dsp0529.bin
+    cmake --build build
+    ctest --test-dir build -R hst- -j8
+
 ## 1990–91 HST controller probe
 
 `courier_hst` runs the original 64 KiB 80188 supervisor ROM for the 1990
 HST/V.32 U15 or 1991 Dual Standard SUP0305. It is a separate boot probe, not
-an AT modem or a model accepted by `courier_new()`. Use the controller file,
+an AT modem. Use the controller file,
 not the DSP image, from [D-Modem/firmware](https://github.com/D-Modem/firmware/tree/447a5b3975b3694fb6027c6264e76ec1beb22d58/usr).
 
     cmake -S . -B build -DCOURIER_HST_ROM=/path/to/supervisor.rom

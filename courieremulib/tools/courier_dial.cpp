@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
     const std::string mode = argc > 7 ? argv[7] : "busy";
     Exchange exchange;
     exchange.outcome = mode == "ring" ? Exchange::RING : Exchange::BUSY;
-    courier_set_line(m, 115200, 8, 'N', 1);
+    courier_set_line(m, courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_HST ? 38400 : 115200, 8, 'N', 1);
     courier_set_signals(m, COURIER_DTR | COURIER_RTS);
 
     std::vector<int16_t> line, speaker;

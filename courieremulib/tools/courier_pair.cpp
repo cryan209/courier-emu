@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
         e->modem = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(),
                                settings.size() == courier_settings_size(courier_rom_model(rom.data(), rom.size())) ? settings.data() : nullptr, COURIER_BOARD_INTERNAL);
         if (!e->modem) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
-        courier_set_line(e->modem, 115200, 8, 'N', 1);
+        courier_set_line(e->modem, courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_HST ? 38400 : 115200, 8, 'N', 1);
         courier_set_signals(e->modem, COURIER_DTR | COURIER_RTS);
         uint32_t x = e == &a ? 12345 : 67890;
         for (int i = 0; i < std::atoi(argv[5]); ++i) { x = x * 1103515245 + 12345; e->to_send += char(x >> 16); }
