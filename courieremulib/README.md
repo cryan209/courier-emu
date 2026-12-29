@@ -50,13 +50,18 @@ read, so `hst_board.hpp` does what the 80188's program needs of it.
 
 Calls between two of these connect with HST and with V.32bis at 14400, 9600 and 4800,
 and at 2400, 1200 and 300 (Bell 103 and V.21), and every byte arrives. So they do both
-ways with a 403, in V.32bis and in HST. As on the modem, `B0` is V.32 and `B1` is HST,
-and with `&B0` its port follows the line's speed after `CONNECT`.
+ways in V.32bis with a 403, 7.1.4, 7.3.14 and 7.4.16, the 3453s and the Megahertz cards,
+and in HST with a 403. As on the modem, `B0` is V.32 and `B1` is HST, and with `&B0` its
+port follows the line's speed after `CONNECT`.
 
-Some V.32 calls train badly: of 54 line delays tried nine did not reach 14400, or not
-at the first go. Most were within a millisecond of each other, where the answerer
-reads the caller's rates a moment before it has judged the line itself. That looks
-like the firmware's own doing, but no real modem has been asked.
+V.32 needs the modem to hear 20 dB of its own signal back from the line circuit, as the
+later boards do: without that every sixth call or so between two trained badly. With it
+one of 35 line delays still does, 60 samples each way, and only on a line without any noise.
+On very long lines, 190 ms and more each way, most connect, but at 190 and 250 ms they did not
+reach 14400.
+
+Write to it no faster than its port, 38400 at most. It drops CTS when its buffer fills, but
+what already waits in the library still goes in, and is lost.
 
     cmake -S . -B build -DHST_ROM=sup0305.bin -DHST_DSP_ROM=dsp0529.bin
     cmake --build build

@@ -66,7 +66,8 @@ class VariableDsp {
     }
     const Trace* far=nullptr;
     size_t line_hint=0;
-    size_t hint=0;
+    size_t hint=0,own_hint=0;
+    double returned=0;
     int ta=15,ra=15,tb=28,rb=28,tp=0,rp=0;
     unsigned control=0;
     bool second=false;
@@ -104,6 +105,7 @@ class VariableDsp {
         const double time=now-delay;
         if(far && time>=26000 && (far->time.empty() || time>=far->time.back())) ++underruns;
         double s=far?gain*far->at(time,hint):0;
+        if(returned) s+=returned*tx.at(time,own_hint);
         // Telephone transformers/AC coupling remove standing codec DC.
         // Use elapsed receiver time because RX can change sample rate.
         if(hp>0){
@@ -144,6 +146,8 @@ public:
         line_said+=line_period;tx.trim(line_hint);
         return s;
     }
+    // How much of what it says the line circuit gives back to it.
+    void hybrid_return(double share) { returned=share; }
     // How far the line's own time is from the DSP's: hear() and say() at this pace.
     bool line_due() const { return line_at<=now; }
     // The board's reset line, which stops the DSP and gives the codec its first rates.

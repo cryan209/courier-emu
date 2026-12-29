@@ -25,6 +25,7 @@ struct End {
     const char *name = "";
     std::string text, received, connect, to_send;
     size_t sent = 0;
+    double baud = 115200, room = 0;
     int16_t out[8]{}, in[8]{};
     bool online = false;
 
@@ -67,7 +68,8 @@ int main(int argc, char **argv) {
         e->modem = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(),
                                settings.size() == courier_settings_size(courier_rom_model(rom.data(), rom.size())) ? settings.data() : nullptr, COURIER_BOARD_INTERNAL);
         if (!e->modem) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
-        courier_set_line(e->modem, courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_HST ? 38400 : 115200, 8, 'N', 1);
+        if (courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_HST) e->baud = 38400;
+        courier_set_line(e->modem, uint32_t(e->baud), 8, 'N', 1);
         courier_set_signals(e->modem, COURIER_DTR | COURIER_RTS);
         uint32_t x = e == &a ? 12345 : 67890;
         for (int i = 0; i < std::atoi(argv[5]); ++i) { x = x * 1103515245 + 12345; e->to_send += char(x >> 16); }
@@ -108,9 +110,14 @@ int main(int argc, char **argv) {
         tape.insert(tape.end(), heard, heard + count);
         if (a.online && b.online) {
             if (!connected) connected = now;
-            if (now > connected + 1) for (End *e : {&a, &b}) if (e->sent < e->to_send.size() && (courier_lamps(e->modem) & COURIER_LAMP_CS))
-                e->sent += courier_write(e->modem, reinterpret_cast<const uint8_t *>(e->to_send.data()) + e->sent,
-                                         std::min<size_t>(e->to_send.size() - e->sent, 8));
+            // No faster than the port, or what waits in it goes on after CTS has fallen.
+            if (now > connected + 1) for (End *e : {&a, &b}) if (e->sent < e->to_send.size() && (courier_lamps(e->modem) & COURIER_LAMP_CS)) {
+                e->room = std::min(8.0, e->room + e->baud / 10000);
+                const size_t n = courier_write(e->modem, reinterpret_cast<const uint8_t *>(e->to_send.data()) + e->sent,
+                                               std::min(e->to_send.size() - e->sent, size_t(e->room)));
+                e->sent += n;
+                e->room -= double(n);
+            }
             if (a.received.size() >= b.to_send.size() && b.received.size() >= a.to_send.size()) { finished = now; break; }
         }
         if (up && !a_up && !b_up) break;

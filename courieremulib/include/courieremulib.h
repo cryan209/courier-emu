@@ -140,7 +140,8 @@ void courier_set_signals(courier_t *modem, unsigned mask);
 #define COURIER_DSR 0x20
 #define COURIER_DCD 0x80
 unsigned courier_status(const courier_t *modem);
-/* Both return how many bytes were taken or given. */
+/* Both return how many bytes were taken or given. Give no more than the serial port has
+ * time for: what waits here goes on after the modem has dropped CTS, and can be lost. */
 size_t courier_write(courier_t *modem, const uint8_t *data, size_t size);
 size_t courier_read(courier_t *modem, uint8_t *data, size_t size);
 

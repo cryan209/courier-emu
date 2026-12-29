@@ -466,6 +466,7 @@ private:
             interrupts_.pin(Interrupts::INT0, false);
             interrupts_.pin(Interrupts::INT0, true);
         }
+        dsp_.hybrid_return(off_hook() ? TRANSMIT_LOSS * 26 / 256 : 0); // as on the later boards
         const double from = dsp_.seconds();
         link_ = dsp ? dsp_.run_to_exchange(courier_hst::VariableDsp::clock / 2400) : Link::quiet;
         const double seconds = dsp ? dsp_.seconds() - from : 1 / 2400.0;
