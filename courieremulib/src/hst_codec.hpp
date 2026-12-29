@@ -258,7 +258,11 @@ public:
     uint64_t faults() const{return c.faults+echo.faults+unsigned(failed);}
     uint16_t program_counter() const{return c.pc;}
     uint64_t cycles() const{return c.cycles;}
-    std::pair<double,double> rates() const {return {clock/tx_period(),clock/(sync()?tx_period():rx_period())};}
+    // None, 0, for a divisor of nothing, which only a damaged ROM sets.
+    std::pair<double,double> rates() const {
+        const auto rate=[](double period){return period>0?clock/period:0;};
+        return {rate(tx_period()),rate(sync()?tx_period():rx_period())};
+    }
     std::vector<int16_t> waveform() const {
         size_t p=0; const size_t n=size_t(now/(clock/output_rate));
         std::vector<int16_t> result;result.reserve(n);
