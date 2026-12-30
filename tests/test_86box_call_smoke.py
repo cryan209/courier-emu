@@ -1,11 +1,44 @@
-"""LPT1 records from the 86Box serial guest, without requiring a VM or ROMs."""
+"""Test the 86Box call harness without requiring a VM or ROMs."""
+from configparser import ConfigParser
 from pathlib import Path
 import runpy
 
 import pytest
 
 
-heard = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/86box_call_smoke/run.py"))["heard"]
+harness = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/86box_call_smoke/run.py"))
+heard = harness["heard"]
+modem_config = harness["modem_config"]
+
+
+@pytest.mark.parametrize("card_port,base,irq", [(1, "03f8", "4"), (2, "02f8", "3")])
+def test_sportster_replaces_guest_uart(card_port, base, irq):
+    peer = 3 - card_port
+    firmware = ("sportster", "hst") if card_port == 1 else ("hst", "sportster")
+    ports, devices = modem_config(firmware, "number = 5550101", "number = 5550102", True)
+    cfg = ConfigParser()
+    cfg.read_string(f"[Ports (COM & LPT)]\n{ports}\n{devices}")
+    serial = cfg["Ports (COM & LPT)"]
+    assert serial[f"serial{card_port}_enabled"] == "0"
+    assert f"serial{card_port}_device" not in serial
+    assert serial[f"serial{peer}_enabled"] == "1"
+    assert serial[f"serial{peer}_device"] == "courier_hst"
+    assert cfg["Other peripherals"]["courier_isa_enabled"] == "1"
+    assert dict(cfg["US Robotics Internal Modem"]) == {
+        "firmware": "sportster_v10", "base": base, "irq": irq, "number": f"555010{card_port}",
+    }
+    assert dict(cfg[f"USRobotics Courier HST Dual Standard (1991) #{peer}"]) == {
+        "firmware": "sup0305", "direct": "1", "number": f"555010{peer}",
+    }
+
+
+def test_only_one_internal_card_per_machine():
+    firmware = ("sportster", "sportster")
+    with pytest.raises(ValueError, match="use --machines"):
+        modem_config(firmware, "number = 5550101", "number = 5550102", False)
+    ports, devices = modem_config(firmware, "number = 5550101", "", False)
+    assert "serial2_enabled = 0" in ports
+    assert devices.count("[US Robotics Internal Modem]") == 1
 
 
 def test_status_tags_in_payload_and_incomplete_record(tmp_path):

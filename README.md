@@ -1864,3 +1864,23 @@ and `-DCOURIER_DSP_ROM=/absolute/path/to/c5x-onchip-rom-8k.bin`, build
 `sportster_test` and `courier_pair`, then run `ctest -R sportster-` in the
 build directory. The tests cover command replies, handset state, codec rate,
 PCM buffer cadence and the paired data call.
+
+For a guest-side test, use an 86Box build that offers `Sportster Vi 33600 DSVD`
+as firmware for its `US Robotics Internal Modem`. `tools/86box_roms.py` puts
+`vi33600.bin` under `modem/sportster/` and the modem DSP ROM under
+`modem/courier/`. Add these to the existing 86Box ROM directory, which also
+needs the guest machine's BIOS files. This checks a Courier calling a Sportster
+on COM2 and verifies 2,000 bytes in each direction:
+
+```sh
+python3 tools/86box_roms.py /path/to/roms
+python3 tools/86box_call_smoke/run.py --box /path/to/86Box --roms /path/to/roms \
+  --at /path/to/325ax.nvr --port-speed 38400 --connect 33600 \
+  --firmware v403 --called-firmware sportster --called-setup S0=1
+```
+
+Give the Sportster `S0=1` when it answers. To test an SVD data call between
+two Sportsters, use `--machines --firmware sportster --setup '&F1-SSE=1'
+--called-setup '&F1-SSE=1S0=1' --connect 33600/ARQ/V34/LAPM/SVD/V42BIS`
+in place of the firmware, setup and connect options above. This tests data,
+not handset audio.
