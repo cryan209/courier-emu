@@ -380,6 +380,16 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   - *`&T6` and `&T7`* are refused with `ERROR` above 2400 bps, by the firmware. `&T7` counts one
     error, after 4 s or 25 s alike.
   - *`+++` hangs up* unless `S14=0`; only 4.03 starts with that.
+  - *A call given up just before V.34 training spoils the next one.* The next call never
+    connects; the one after does. It takes a key, or DTR dropped, in the half second or so
+    between the end of V.8 and the loading of the DSP's V.34 code. The code to load is named in
+    RAM `d28h` (4.03), which giving up does not clear, so the idle loop (`892d5`) loads it
+    100 ms after the DSP was given its normal code again. Nothing outside the 80186's RAM has a
+    part in it. Seen in 4.03 and 7.4.16, and in calls from 7.1.4, 7.3.14 and 7.6.7 to 4.03.
+    In 4.03 `ATZ` before dialling prevents it; `ATH` and `AT&F1` do not.
+  - *V.32bis between two HSTs of 1991 can fail at 100 ms or more each way.* The caller looks for the
+    answerer's phase reversal in windows of 20 ms and misses one in the first 1.5 ms of a window,
+    7.5% of the time; both try again every 1.5 s. No failure was seen at 10 ms.
   - *The 3453s did not hear themselves* in `&T1` and `&T8`. Their firmware powers the line side of the
     Si3034 down for these, and then the chip sends SDI back on SDO, 0.9 dB down (its data sheet, 5.26).
     That is now modelled.
