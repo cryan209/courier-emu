@@ -273,6 +273,10 @@ public:
     void load_data(const uint16_t *words, std::size_t count, uint16_t origin = 0);
     void load_rom(const uint16_t *words, std::size_t count, uint16_t origin = 0);
     void set_mpmc_pin(uint16_t level);
+    // The even port of a pair which nothing but the program itself changes
+    // during one run_cycles call. Loops that wait for a bit there are skipped
+    // over in whole passes, with the same result.
+    void set_poll_ports(uint16_t even) { m_poll_port = even & 0xfffe; }
     void set_host_io_base(uint16_t base) { m_host_io_base = base; }
     void set_shared_window(uint16_t first, uint16_t last);
     MemoryMap memory_map() const;
@@ -618,6 +622,18 @@ private:
     uint16_t m_previous_pc = 0;
     // Where a threaded run stops: see C5xCore::threaded.
     uint64_t m_run_target = 0;
+    // For skip_port_poll: the pair of ports, where the current run_cycles
+    // began, and how things were when a short loop last branched back.
+    int m_poll_port = -1;
+    uint64_t m_run_start = 0;
+    struct Poll {
+        uint64_t cycle, instruction;
+        int32_t acc, accb;
+        uint16_t pc;
+        bool tc, c, ov;
+    } m_poll{};
+    int poll_length(uint16_t first, uint16_t branch) const;
+    void skip_port_poll();
     std::size_t m_run_pcm_size = 0;
     bool m_run_yield = false;
     uint8_t program_kind(uint16_t address) const;

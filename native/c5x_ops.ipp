@@ -1235,6 +1235,9 @@ void C5xCore::op_bcnd()
 		// clear overflow
 		if (m_op & 0x2)
 			m_st0.ov = 0;
+
+		if (uint16_t(m_previous_pc - pma) <= 12 && m_poll_port >= 0)
+			skip_port_poll();
 	}
 	else
 	{

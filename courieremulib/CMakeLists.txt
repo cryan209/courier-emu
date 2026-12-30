@@ -41,6 +41,12 @@ target_link_libraries(courier_fax courieremulib Threads::Threads)
 add_executable(courier_isdn tools/courier_isdn.cpp)
 target_link_libraries(courier_isdn courieremulib Threads::Threads)
 
+enable_testing()
+add_executable(poll_skip_test tests/poll_skip_test.cpp)
+target_include_directories(poll_skip_test PRIVATE ../native)
+target_link_libraries(poll_skip_test courieremulib)
+add_test(NAME poll-skip COMMAND poll_skip_test)
+
 # The firmware is not ours to ship, so the tests need to be told where it is.
 set(MEGAHERTZ_FLASH "" CACHE FILEPATH "A Megahertz PC Card's flash (TC110, TC204, TC206 or TB01R) to test with")
 set(MEGAHERTZ_DSP_ROM "" CACHE FILEPATH "The early 3453B's DSP ROM, which the card's calls need")

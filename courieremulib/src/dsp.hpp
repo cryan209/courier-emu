@@ -140,6 +140,7 @@ public:
             core_.configure_rom_codec(true);
         core_.load_rom(words.data(), size);
         core_.set_mpmc_pin(0);
+        core_.set_poll_ports(0x56); // the mailbox flags: advance() ends before the 80186 changes them
         core_.set_io_callbacks([this](uint16_t port) { return mailbox.dsp_read(port); },
                                [this](uint16_t port, uint16_t v) { mailbox.dsp_write(port, v); });
         restart();

@@ -97,6 +97,8 @@ void C5xCore::reset()
     if (m_board_lane_trace && m_board_lane_trace->armed) m_board_lane_trace->arm();
     m_delay_move_ignored = 0;
     m_delay_move_last_pc = m_delay_move_last_address = 0;
+    m_run_target = 0;
+    m_poll = {};
     m_pc = m_op = 0;
     m_acc = m_accb = m_preg = 0;
     m_treg0 = m_treg1 = m_treg2 = 0;
@@ -2407,8 +2409,54 @@ void C5xCore::run(uint64_t instruction_limit)
     for (uint64_t i = 0; i < instruction_limit; ++i) step_inline();
 }
 
+// The number of instructions in the loop from `first` to the BCND at `branch`,
+// if all it does is look at the poll ports: 0 if anything else is in it.
+int C5xCore::poll_length(uint16_t first, uint16_t branch) const
+{
+    int count = 1;
+    const auto poll_port = [this](uint16_t port) { return int(port & 0xfffe) == m_poll_port; };
+    const auto memory = [this](uint16_t op) { return !(op & 0x80) && uint16_t(m_st0.dp | (op & 0x7f)) >= 0x60; };
+    for (uint16_t pc = first; pc != branch; ++count) {
+        if (uint16_t(branch - pc) > 12) return 0;
+        const uint16_t op = program(pc++);
+        if ((op & 0xff00) == 0xaf00) {                                    // IN dma,port
+            if (!memory(op) || !poll_port(program(pc++))) return 0;
+        } else if ((op & 0xf000) == 0x4000) {                             // BIT dma,n
+            if (!memory(op)) return 0;
+        } else if ((op & 0xff80) == 0x0800) {                             // LAMM port
+            if (!poll_port(op & 0x7f)) return 0;
+        } else if ((op & 0xfff0) == 0xbfb0 || (op & 0xfff0) == 0xbfd0) {  // AND, XOR #lk
+            ++pc;
+        } else if (op != 0xbe1e && op != 0xbe12)                          // SACB, ANDB
+            return 0;
+    }
+    return count;
+}
+
+// A BCND has just gone a few words back. If the pass before it was all in this
+// run, without an interrupt, only looked at the poll ports and changed nothing,
+// then every further one is the same. Take as many as end before anything can
+// happen.
+void C5xCore::skip_port_poll()
+{
+    const Poll last = m_poll;
+    m_poll = {m_cycles, m_instructions, m_acc, m_accb, m_pc, bool(m_st1.tc), bool(m_st1.c), bool(m_st0.ov)};
+    const uint64_t pass = m_cycles - last.cycle, count = m_instructions - last.instruction;
+    const uint64_t end = std::min(m_run_target, m_event_deadline);
+    if (last.pc != m_poll.pc || last.cycle < m_run_start || m_cycles + pass >= end
+            || last.acc != m_poll.acc || last.accb != m_poll.accb || last.tc != m_poll.tc
+            || last.c != m_poll.c || last.ov != m_poll.ov
+            || count > 12 || !pass || m_repeat_active || step_is_rare()
+            || uint64_t(poll_length(m_pc, m_previous_pc)) != count)
+        return;
+    const uint64_t passes = (end - 1 - m_cycles) / pass;
+    m_poll.cycle = m_cycles += passes * pass;
+    m_poll.instruction = m_instructions += passes * count;
+}
+
 void C5xCore::run_cycles(uint64_t cycle_limit, bool yield_on_pcm_frame)
 {
+    m_run_start = m_cycles;
     const uint64_t target = m_cycles + cycle_limit;
     const std::size_t initial_pcm_size = m_g711_tx.size();
     while (m_cycles < target) {
