@@ -27,9 +27,6 @@ namespace {
 // By COURIER_MODEL_*. The signal processor's clock comes from an oscillator of
 // its own, and is the same on both.
 constexpr uint32_t CPU_CLOCKS[] = {20160000, 25804800, 25804800};
-// An average over the firmware rather than Intel's table of each instruction:
-// the 5.93 CourierEmu found against the codec's sample count. In 1/65536ths.
-constexpr uint32_t CYCLES_PER_INSTRUCTION = 388628;
 constexpr size_t BUFFER = 4096;
 // How far the signal processor may fall behind while the 80186 is not looking
 // at it: 25 microseconds, a fifth of a codec sample.
@@ -64,7 +61,7 @@ struct Board final : courier_modem {
     }
     uint16_t in(uint16_t port, int size) {
         if (registers_in_io && port >= registers_base) return register_read(port & 0xfe);
-        if (port >= 0x18 && port < 0x80) catch_up();
+        if (port >= 0x18 && (port < 0x80 || audio)) catch_up();
         const uint16_t v = port_read(port);
         return size == 1 ? v : uint16_t(v | port_read(uint16_t(port + 1)) << 8);
     }
@@ -73,6 +70,29 @@ struct Board final : courier_modem {
         port_write(port, uint8_t(v));
         if (size == 2) port_write(uint16_t(port + 1), uint8_t(v >> 8));
         schedule();
+    }
+
+    // A bus cycle is four clocks and the wait states of the chip select. Where
+    // several overlap the longest holds, or the shortest if one obeys READY.
+    int bus_clocks(uint32_t a, bool io) const {
+        if (io) return registers_in_io && a >= registers_base ? 4 : io_clocks[(a & 0xffff) >> 6];
+        return memory_clocks[a >> 10];
+    }
+    void time_bus() {
+        for (int io = 0; io < 2; ++io)
+            for (uint32_t i = 0; i < 0x400; ++i) {
+                int least = 15, most = 0;
+                bool any = false, ready = false;
+                for (unsigned reg = 0x80; reg < 0xa8; reg += 4) {
+                    const uint16_t start = other[reg / 2], stop = other[reg / 2 + 1];
+                    if (!(stop & 8) || !(stop & 2) != bool(io) || i < start >> 6 || (!(stop & 4) && i >= stop >> 6)) continue;
+                    any = true;
+                    ready |= stop & 1;
+                    least = std::min(least, start & 15);
+                    most = std::max(most, start & 15);
+                }
+                (io ? io_clocks : memory_clocks)[i] = uint8_t(4 + (!any ? 0 : ready ? least : most));
+            }
     }
 
     // --- Where the memory is ---
@@ -118,7 +138,12 @@ struct Board final : courier_modem {
         // Port 2: bit 5 is the receive line, bit 7 the EEPROM's data. Bits 0, 2,
         // 4 and 5 are inputs whatever the direction register says. Bit 6 is
         // option switch 1, the DTR override: high when it is off.
-        if (reg == 0x5a) return pins(0x58, uint8_t((switches & COURIER_SWITCH_DTR_OVERRIDE ? 0x1f : 0x5f) | (line.level() ? 0x20 : 0) | (eeprom.out() ? 0x80 : 0)), 0x35);
+        if (reg == 0x5a) {
+            // The Vi's autobaud ISR at 8175 samples bit 4 (RCL AL,4).
+            const unsigned rx = sportster ? 0x10 : 0x20;
+            const unsigned inputs = switches & COURIER_SWITCH_DTR_OVERRIDE ? 0x3f : 0x7f;
+            return pins(0x58, uint8_t((inputs & (line.level() ? 0xff : ~rx)) | (eeprom.out() ? 0x80 : 0)), 0x35);
+        }
         return other[reg / 2];
     }
     // A pin gives its latch if it is an output and its input if it is not.
@@ -135,13 +160,20 @@ struct Board final : courier_modem {
             if (byte >= 0 && from_modem.size() < BUFFER) from_modem.push_back(uint8_t(byte));
         } else {
             other[reg / 2] = v;
+            if (reg >= 0x80 && reg <= 0xa6) time_bus();
             if (v92 && reg >= 0x80 && reg <= 0xa6) map();
             if (reg == 0xa8) {
                 registers_in_io = !(v & 0x1000);
                 registers_base = registers_in_io ? (v & 0xffu) << 8 : (v & 0xfffu) << 8;
                 cpu.escape_trap = v & 0x8000;
             }
-            if (reg == 0x56 && dsp) { catch_up(); dsp->pins(!(v & 0x02), !(v & 0x08), !(v & 0x80)); }
+            if (reg == 0x56 && dsp) {
+                catch_up();
+                // Vi loader B7DB releases reset then pulses P1.2 for NMI.
+                // BE4F pulses P1.4 after writing the voice mailbox.
+                if (audio) audio->pins(!(v & 0x80), !(audio_control & 8), !(v & 0x10));
+                dsp->pins(!(v & 2), !(v & (sportster ? 4 : 8)), !sportster && !(v & 0x80));
+            }
             if (reg == 0x56 || reg == 0x5e)
                 eeprom.pins(other[0x56 / 2] & 0x20, other[0x56 / 2] & 0x04, other[0x5e / 2] & 0x80);
         }
@@ -151,6 +183,19 @@ struct Board final : courier_modem {
     // --- The board's ports ---
     void port_write(uint16_t port, uint8_t v) {
         if (dsp && Mailbox::cpu_port(port)) { catch_up(); dsp->mailbox.cpu_write(port, v); return; }
+        // The Vi audio loader at B81E uses the second mailbox at +80h
+        // and pulses bit 3 of port 92h after releasing P1.7.
+        if (audio && port == 0x92) {
+            catch_up();
+            audio_control = v;
+            audio->pins(!(other[0x56 / 2] & 0x80), !(v & 8), !(other[0x56 / 2] & 0x10));
+            return;
+        }
+        if (audio && port >= 0x80 && Mailbox::cpu_port(port - 0x80)) {
+            catch_up();
+            audio->mailbox.cpu_write(port - 0x80, v);
+            return;
+        }
         if (port >= sizeof latch) return;
         // The firmware pulses this bit at least every 0.4 s. The board
         // resets itself about 1.5 s after the pulses stop.
@@ -172,7 +217,10 @@ struct Board final : courier_modem {
     // firmware has it so after ATE1, until a call.
     bool echo() const { return !(latch[0x0c] & 0x20); }
     uint8_t port_read(uint16_t port) const {
+        if (audio && port >= 0x80 && Mailbox::cpu_port(port - 0x80)) return audio->mailbox.cpu_read(port - 0x80);
         if (dsp && Mailbox::cpu_port(port)) return dsp->mailbox.cpu_read(port);
+        // AT-SPH? (649E -> 1BEB) reads the active-low hook switch.
+        if (sportster && port == 0x94) return handset_up ? 0x7f : 0xff;
         switch (port) {
         // Four inputs nothing drives, the latch's own outputs, and the second
         // serial port's receive flag, which has nothing to receive.
@@ -224,9 +272,14 @@ struct Board final : courier_modem {
     void request(unsigned events) {
         for (int i = 0; i < 3; ++i) if (events >> i & 1) interrupts.timer(i);
         // Timer 0 runs at exactly 5 ms with its interrupt off, which leaves
-        // only its output pin to be the 5 ms tick that INT3's handler counts.
+        // only its output pin to provide the 5 ms tick.
         // Inferred from the firmware, not traced on a board.
-        if (events & Timers::T0OUT) { interrupts.pin(Interrupts::INT3, false); interrupts.pin(Interrupts::INT3, true); }
+        if (events & Timers::T0OUT) {
+            // Vi vector 0C (05AF) counts the 5 ms timeouts.
+            const auto tick = sportster ? Interrupts::INT0 : Interrupts::INT3;
+            interrupts.pin(tick, false);
+            interrupts.pin(tick, true);
+        }
     }
     void line_changed() {
         const bool high = line.level();
@@ -237,13 +290,24 @@ struct Board final : courier_modem {
         interrupts.pin(Interrupts::INT1, high);
         serial.line(high, cycles());
     }
-    // The DSP's XF pin drops for a moment every third codec sample. It goes to
-    // INT0, and its return is the edge the 80186 takes.
+    // The DSP's XF pin drops for a moment every third codec sample.
+    // Its return is the edge the 80186 takes.
     void catch_up() {
         if (!dsp) return;
-        if (dsp->advance(cycles() * (DSP_CLOCK / CLOCK_STEP) / (clock / CLOCK_STEP))) {
-            interrupts.pin(Interrupts::INT0, false);
-            interrupts.pin(Interrupts::INT0, true);
+        const auto target = cycles() * (DSP_CLOCK / CLOCK_STEP) / (clock / CLOCK_STEP);
+        if (audio) {
+            // INT3 is the voice packet handler's, BE5F. It follows XF itself: the
+            // DSP's ROM leaves XF low after a download, and only its return high
+            // at the end of the first packet's pulse is a request.
+            const bool was = audio->xf(), fell = audio->advance(target) != 0, high = audio->xf();
+            if (fell || !was) interrupts.pin(Interrupts::INT3, false);
+            interrupts.pin(Interrupts::INT3, high);
+        }
+        if (dsp->advance(target)) {
+            // Vi vector 0E (058C) counts DSP frames for the DTMF delays.
+            const auto xf = sportster ? Interrupts::INT2 : Interrupts::INT0;
+            interrupts.pin(xf, false);
+            interrupts.pin(xf, true);
         }
     }
     // Bring every device up to the present.
@@ -287,7 +351,8 @@ struct Board final : courier_modem {
             if (interrupts.pending() && (cpu.f & cpu.IF) && !cpu.shadow) {
                 const unsigned vector = interrupts.acknowledge();
                 ++taken[vector];
-                cpu.interrupt(vector);
+                cpu.acknowledge(vector);
+                now += uint64_t(cpu.take_clocks()) << 16;
             }
             if (cpu.halted) {
                 now = std::max(now, std::min(end, next_event == NEVER ? end : next_event << 16));
@@ -296,7 +361,7 @@ struct Board final : courier_modem {
             }
             cpu.step();
             ++instructions;
-            now += CYCLES_PER_INSTRUCTION;
+            now += uint64_t(cpu.take_clocks()) << 16;
         }
     }
 
@@ -309,6 +374,7 @@ struct Board final : courier_modem {
         std::memset(other, 0, sizeof other);
         other[0xa4 / 2] = 0xffcf;
         other[0xa6 / 2] = 0xffce;
+        time_bus();
         flash.reset();
         boot_flash.reset();
         map();
@@ -319,8 +385,11 @@ struct Board final : courier_modem {
         interrupts.reset();
         timers.reset(cycles());
         serial.reset();
+        serial.external_bit = external_bit;
         serial.cts(signals & COURIER_RTS, cycles());
         if (dsp) { dsp->pins(true, false, false); dsp->mailbox.reset(); dsp->off_hook = false; dsp->speaker_gain = 0; }
+        audio_control = 0xff;
+        if (audio) { audio->pins(true, false, false); audio->mailbox.reset(); }
         cpu.reset();
         cpu.escape_trap = false;
         line_changed();
@@ -334,7 +403,13 @@ struct Board final : courier_modem {
         part %= 1000000;
         run(whole << 16);
     }
-    void format(uint32_t baud, int data, char parity, int stop) override { line.format(double(clock) / baud, data, parity, stop); }
+    uint64_t external_bit = 0;
+    void format(uint32_t baud, int data, char parity, int stop) override {
+        line.format(double(clock) / baud, data, parity, stop);
+        // The internal Vi leaves S0BAUD at 2. Approximate its external
+        // serial clock with the bit period selected by the host UART.
+        if (sportster) serial.external_bit = external_bit = (clock + baud / 2) / baud;
+    }
     void set_signals(unsigned now_on) override {
         signals = now_on;
         serial.cts(signals & COURIER_RTS, cycles());
@@ -343,6 +418,13 @@ struct Board final : courier_modem {
     void ring(bool on) override { ringing = on; if (dsp) dsp->ringing = on; }
     std::deque<uint8_t> &sending() override { return to_modem; }
     std::deque<uint8_t> &received() override { return from_modem; }
+    // Its switch is on the voice DSP's BIO as well, taken from the program: 8118
+    // plays what arrives only with BIO low or the speakerphone on.
+    void handset(bool up) override {
+        handset_up = up;
+        if (audio) { catch_up(); audio->bio(up); }
+    }
+    SignalProcessor *voice() override { return audio.get(); }
     Telephone *telephone() override { return dsp.get(); }
     unsigned lamps() const override {
         const uint8_t panel = latch[0x14];
@@ -379,11 +461,14 @@ struct Board final : courier_modem {
     const uint32_t clock;
     uint64_t part = 0; // of a cycle that run() still owes, in millionths
     const bool v92;
+    bool sportster = false, handset_up = false;
     int board_id;
     unsigned signals = 0, switches = COURIER_SWITCHES_DEFAULT;
     bool ringing = false;
-    std::unique_ptr<SignalProcessor> dsp;
-    I186<Board> cpu;
+    std::unique_ptr<SignalProcessor> dsp, audio;
+    uint8_t audio_control = 0xff;
+    I186<Board, true> cpu;
+    uint8_t memory_clocks[0x400]{}, io_clocks[0x400]{};
     static constexpr uint32_t PAGE = 0x400;
     std::vector<uint8_t> memory, nowhere, identity;
     const uint8_t *read_page[0x100000 / PAGE]{};
@@ -502,8 +587,16 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
     // 2.1.1 and 2.2.05 start their high-memory resident at XMF offset 02f0.
     // The hybrid 2.2.09 uses the later low map despite its version number.
     const bool early_b = v92 && !std::memcmp(rom + 0x402f0, "\x00\xbc\x57\xae\xff\xff\x7a\xae\x00\x00\x41\xbe", 12);
+    // The Vi has the same 20 MHz timer count as the 403, but a different
+    // board. Identify the December 1995 supervisor by its reset and banner.
+    static constexpr char vi[] = "Vi 33600 DSVD ";
+    const bool sportster = !v92 && !std::memcmp(rom + size - 8, "\xea\xb7\x11\x01\xfc", 5) &&
+        std::search(rom, rom + size, vi, vi + sizeof vi - 1) != rom + size;
+    // The Vi can take two packed mask ROMs, modem first, voice second.
+    const bool separate_audio = sportster && dsp_size == 2 * COURIER_DSP_ROM_SIZE;
+    if (separate_audio && (!dsp_rom || std::memcmp(dsp_rom + COURIER_DSP_ROM_SIZE, "\x80\x79", 2))) return nullptr;
     const size_t expected = v92 && !early_b ? COURIER_V92_DSP_ROM_SIZE : COURIER_DSP_ROM_SIZE;
-    if (dsp_rom && (dsp_size != expected || dsp_rom[0] != 0x80 || dsp_rom[1] != 0x79)) return nullptr;
+    if (dsp_rom && ((!separate_audio && dsp_size != expected) || dsp_rom[0] != 0x80 || dsp_rom[1] != 0x79)) return nullptr;
     // The 403 also has 8K words, but its loader speaks a different protocol.
     if (early_b && !rom_3453b) return nullptr;
     auto modem = std::make_unique<Board>(model, board_id & 15);
@@ -525,6 +618,12 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
         std::memcpy(modem->eeprom.data.data(), settings ? settings : FACTORY_SETTINGS, COURIER_SETTINGS_SIZE);
     }
     if (dsp_rom) modem->dsp = std::make_unique<SignalProcessor>(dsp_rom, v92, early_b);
+    modem->sportster = sportster;
+    if (modem->sportster && dsp_rom) {
+        const auto *voice_rom = separate_audio ? dsp_rom + COURIER_DSP_ROM_SIZE : dsp_rom;
+        modem->audio = std::make_unique<SignalProcessor>(voice_rom, false, false);
+        modem->audio->voice_codec = true;
+    }
     modem->reset();
     return modem.release();
 }
@@ -544,13 +643,21 @@ size_t courier_write(courier_t *m, const uint8_t *data, size_t size) {
     return size;
 }
 size_t courier_read(courier_t *m, uint8_t *data, size_t size) { return take(m->received(), data, size); }
-size_t courier_line_write(courier_t *m, const int16_t *samples, size_t count) {
-    if (!m->telephone()) return count;
-    auto &q = m->telephone()->line_in;
+static size_t queue_pcm(Telephone *device, const int16_t *samples, size_t count) {
+    auto &q = device->line_in;
     count = std::min(count, COURIER_LINE_RATE - std::min<size_t>(COURIER_LINE_RATE, q.size()));
     q.insert(q.end(), samples, samples + count);
     return count;
 }
+size_t courier_line_write(courier_t *m, const int16_t *samples, size_t count) {
+    return m->telephone() ? queue_pcm(m->telephone(), samples, count) : count;
+}
+void courier_set_handset(courier_t *m, int lifted) { m->handset(lifted != 0); }
+size_t courier_voice_write(courier_t *m, const int16_t *samples, size_t count) {
+    return m->voice() ? queue_pcm(m->voice(), samples, count) : 0;
+}
+size_t courier_voice_read(courier_t *m, int16_t *s, size_t n) { return m->voice() ? take(m->voice()->line_out, s, n) : 0; }
+unsigned courier_voice_rate(courier_t *m) { return m->voice() ? m->voice()->sample_rate() : 0; }
 size_t courier_line_read(courier_t *m, int16_t *s, size_t n) { return m->telephone() ? take(m->telephone()->line_out, s, n) : 0; }
 size_t courier_speaker_read(courier_t *m, int16_t *s, size_t n) { return m->telephone() ? take(m->telephone()->speaker_out, s, n) : 0; }
 int courier_off_hook(const courier_t *m) { return m->off_hook(); }

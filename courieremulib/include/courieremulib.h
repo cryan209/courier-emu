@@ -17,6 +17,8 @@ typedef struct courier_modem courier_t;
 
 #define COURIER_ROM_SIZE      0x80000u
 #define COURIER_DSP_ROM_SIZE  0x4000u
+/* Sportster Vi also accepts two consecutive DSP ROMs in dsp_rom, modem
+ * first, voice second. A single ROM is shared for command and data tests. */
 #define COURIER_V92_ROM_SIZE     0x100000u /* the whole flash */
 /* 3453B/C and C. Early 3453B (2.1.1, 2.2.05) needs its own mask ROM
  * of COURIER_DSP_ROM_SIZE bytes, not the 403's ROM of the same size. */
@@ -154,6 +156,14 @@ size_t courier_read(courier_t *modem, uint8_t *data, size_t size);
 size_t courier_line_write(courier_t *modem, const int16_t *samples, size_t count);
 size_t courier_line_read(courier_t *modem, int16_t *samples, size_t count);
 size_t courier_speaker_read(courier_t *modem, int16_t *samples, size_t count);
+/* Physical Vi handset switch, independent of the line relay. */
+void courier_set_handset(courier_t *modem, int lifted);
+/* Experimental Sportster Vi local voice codec. Write microphone and read
+ * earpiece PCM at 8000 Hz, separately from the telephone line. The rate
+ * query reports the DSP's native codec rate. All return zero without a Vi. */
+size_t courier_voice_write(courier_t *modem, const int16_t *samples, size_t count);
+size_t courier_voice_read(courier_t *modem, int16_t *samples, size_t count);
+unsigned courier_voice_rate(courier_t *modem);
 int    courier_off_hook(const courier_t *modem);
 void   courier_set_ring(courier_t *modem, int ringing);
 

@@ -119,7 +119,7 @@ struct Telephone {
 class SignalProcessor : public Telephone {
 public:
     Mailbox mailbox;
-    bool off_hook = false, ringing = false;
+    bool off_hook = false, ringing = false, voice_codec = false;
     // Register 18 of the Si3034 has its ring detector rectify both halves.
     bool rectifies_ring() const { return core_.codec_register(18) & 0x02; }
     double speaker_gain = 0;
@@ -144,6 +144,9 @@ public:
                                [this](uint16_t port, uint16_t v) { mailbox.dsp_write(port, v); });
         restart();
     }
+
+    bool xf() const { return core_.xf(); }
+    void bio(bool low) { core_.set_bio_low(low); }
 
     // Pins from the 80186's port 1, all active low.
     void pins(bool reset, bool nmi, bool int1) {
@@ -243,7 +246,9 @@ private:
         next_line_ += CYCLES_PER_LINE_SAMPLE;
         if (v92_) core_.set_si3034_line(true, off_hook, ringing);
         const int16_t sent = transmit_.take(spacing_), heard = monitor_.take(spacing_);
-        push(line_out, off_hook ? int16_t(std::lround(sent * (v92_ ? SI_TRANSMIT : TRANSMIT_LOSS))) : int16_t(0));
+        // The local voice codec has no telephone hybrid or line attenuation.
+        if (voice_codec) push(line_out, sent);
+        else push(line_out, off_hook ? int16_t(std::lround(sent * (v92_ ? SI_TRANSMIT : TRANSMIT_LOSS))) : int16_t(0));
         push(speaker_out, int16_t(heard * speaker_gain));
         int16_t in = 0;
         if (!line_in.empty()) { in = line_in.front(); line_in.pop_front(); }
@@ -253,7 +258,7 @@ private:
         // it; the 20 dB is CourierEmu's assumption, not a measurement.
         // The Si3034's filters hold up a sample by 12 each way, or by 1.6 with
         // the ones that register 16 selects. The AC01 has next to no delay.
-        core_.set_hybrid_return(off_hook ? 26 : 256, !v92_ ? 0 : core_.codec_register(16) & 0x10 ? 3 : 24);
+        core_.set_hybrid_return(voice_codec ? 0 : off_hook ? 26 : 256, !v92_ ? 0 : core_.codec_register(16) & 0x10 ? 3 : 24);
         if (v92_) in = int16_t(std::lround(std::clamp(in * SI_RECEIVE, -32768.0, 32767.0)));
         // On hook the line is still heard, which is how Caller ID arrives. The
         // Si3034 only does that when told to, by bit 3 of register 5.

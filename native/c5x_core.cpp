@@ -103,6 +103,7 @@ void C5xCore::reset()
     std::fill(std::begin(m_ar), std::end(m_ar), 0);
     m_rptc = 0;
     m_repeat_active = false;
+    m_call_in_slot = false;
     m_in_delay_slot = false;             // set still if an opcode threw in one
     m_bmar = 0; m_brcr = 0; m_paer = m_pasr = 0;
     m_greg = 0;
@@ -1710,6 +1711,17 @@ void C5xCore::delay_slot(uint16_t startpc)
     while (uint16_t(m_pc - startpc) < 2) { m_op = ROPCODE(); execute_opcode(); }
     m_in_delay_slot = outer;
     m_delay_condition_pending = true;
+}
+
+// A CALL in the slot runs once the branch has turned the fetch: it goes to its
+// own target and stacks the branch's. The Sportster Vi's speech decoder returns
+// from 8587 to 850c this way, at 8476 and 8488.
+void C5xCore::finish_delayed_transfer(uint16_t pc)
+{
+    if (!m_call_in_slot) { CHANGE_PC(pc); return; }
+    m_call_in_slot = false;
+    POP_STACK();
+    PUSH_STACK(pc);
 }
 
 void C5xCore::save_interrupt_context()

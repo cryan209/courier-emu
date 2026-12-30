@@ -1808,3 +1808,59 @@ modulator, and ANSam with phase reversals. Run
 variant through both the QF A-law and mu-law compressor branches and serial
 ISR. Raw `.g711` streams and decoded WAV previews are written under
 `artifacts/quad-answer-g711-20260910/`.
+
+### Experimental Sportster Vi DSVD
+
+Build a 512 KiB ROM from the domestic 12/11/95 update and probe it with
+the [native library](courieremulib/README.md). Use a new output path.
+
+```sh
+python3 -m courier_emu.sportster docs/usrdl/dsvd-sdl.exe sportster.rom
+courieremulib/build/courier_at sportster.rom dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin - 57600 AT ATI3 ATI7 AT-SSE=1 'AT-SSE?' AT-SSE=0 'AT-SSE?'
+```
+
+The extractor removes padding specific to this DOS loader, verifies each
+binary record, and uses type 02 segment addresses to place even the short
+final records. The second stream has its own reset vector and stays separate.
+The first stream gets the single application CRC checked by the Vi boot block.
+
+The native library recognizes this image by its reset vector and banner.
+The firmware answers ATI3 with `Sportster Vi 33600 DSVD FAX`. ATI7 reports
+supervisor 1.0, DSP 6.0 and AUDIO 1.2. The two AT-SSE queries above return
+1 and 0. The Python Courier rom-info signature check still rejects this model.
+
+Two Vi peers negotiate `CONNECT 33600/ARQ/V34/LAPM/SVD/V42BIS` and
+exchange 5,000 bytes exactly in each direction with the handsets down.
+Reproduce the call with
+
+```sh
+courieremulib/build/courier_pair sportster.rom dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin - 45 5000 - 'AT&F1-SSE=1' 'AT&F1-SSE=1'
+```
+
+The internal UART clock is approximated from the host baud. The Vi routes
+the 5 ms tick to INT0, modem DSP frames to INT2 and voice packets to INT3.
+The audio DSP receives its program through a separate mailbox at ports
+98h and C0h–FEh. Use `courier_set_handset` to operate the hook switch
+reported by `AT-SPH?`. The experimental `courier_voice_write` and
+`courier_voice_read` functions expose 8 kHz microphone and earpiece PCM
+separately from the telephone line. Gain and routing are uncalibrated.
+
+**Voice limitation.** Speech needs a routine at word 07B1 of the audio DSP's
+mask ROM, where the Courier dump contains zeros; without it lifting the
+handsets can reset the caller. From its callers it is a sine lookup. With a
+made-up ROM that supplies one, speech crosses both ways during an exact
+file transfer, at six of eight answer times tried; at the others it does not
+start. Supply two concatenated 16 KiB images in the DSP file, modem first and
+voice second. A dump of the Vi's audio ROM is still needed. On blank settings
+use `AT-SSN1-SSB2-SAD2`, without equals signs, or the audio DSP fails.
+
+Speech is DSP Group TrueSpeech 8.5, which ffmpeg decodes. On the line it is
+LAPM with a second address, 83 from the caller and 81 from the answerer:
+an XID whose user data is `DSVD10`, a SABME from each end as its handset is
+lifted, then UI frames of a sequence octet and two 32-byte speech frames.
+
+Configure courieremulib with `-DSPORTSTER_ROM=/absolute/path/to/sportster.rom`
+and `-DCOURIER_DSP_ROM=/absolute/path/to/c5x-onchip-rom-8k.bin`, build
+`sportster_test` and `courier_pair`, then run `ctest -R sportster-` in the
+build directory. The tests cover command replies, handset state, codec rate,
+PCM buffer cadence and the paired data call.

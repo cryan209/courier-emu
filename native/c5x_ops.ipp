@@ -1175,7 +1175,7 @@ void C5xCore::op_baccd()
 	uint16_t pc = (uint16_t)(m_acc);
 
 	delay_slot(m_pc);
-	CHANGE_PC(pc);
+	finish_delayed_transfer(pc);
 
 	CYCLES(2);
 }
@@ -1214,7 +1214,7 @@ void C5xCore::op_banzd()
 	if (branch)
 	{
 		delay_slot(m_pc);
-		CHANGE_PC(pma);
+		finish_delayed_transfer(pma);
 		CYCLES(2);
 	}
 	else
@@ -1253,7 +1253,7 @@ void C5xCore::op_bcndd()
 			m_st0.ov = 0;
 
 		delay_slot(m_pc);
-		CHANGE_PC(pma);
+		finish_delayed_transfer(pma);
 		CYCLES(2);
 	}
 	else
@@ -1268,7 +1268,7 @@ void C5xCore::op_bd()
 	GET_ADDRESS();      // update AR/ARP
 
 	delay_slot(m_pc);
-	CHANGE_PC(pma);
+	finish_delayed_transfer(pma);
 	CYCLES(2);
 }
 
@@ -1300,7 +1300,7 @@ void C5xCore::op_calad()
 	PUSH_STACK(delayed_call_return_pc());
 
 	delay_slot(m_pc);
-	CHANGE_PC(pma);
+	finish_delayed_transfer(pma);
 
 	CYCLES(2);
 }
@@ -1310,6 +1310,7 @@ void C5xCore::op_call()
 	uint16_t pma = ROPCODE();
 	GET_ADDRESS();      // update AR/ARP
 	PUSH_STACK(m_pc);
+	m_call_in_slot = m_in_delay_slot;
 
 	CHANGE_PC(pma);
 
@@ -1323,7 +1324,7 @@ void C5xCore::op_calld()
 	PUSH_STACK(delayed_call_return_pc());
 
 	delay_slot(m_pc);
-	CHANGE_PC(pma);
+	finish_delayed_transfer(pma);
 
 	CYCLES(2);
 }
@@ -1362,7 +1363,7 @@ void C5xCore::op_ccd()
 			m_st0.ov = 0;
 
 		delay_slot(m_pc);
-		CHANGE_PC(pma);
+		finish_delayed_transfer(pma);
 	}
 
 	CYCLES(2);
@@ -1412,7 +1413,7 @@ void C5xCore::op_retcd()
 	{
 		uint16_t pc = POP_STACK();
 		delay_slot(m_pc);
-		CHANGE_PC(pc);
+		finish_delayed_transfer(pc);
 		CYCLES(2);
 	}
 	else

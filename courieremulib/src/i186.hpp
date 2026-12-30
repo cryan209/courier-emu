@@ -1,11 +1,12 @@
 // An 80186-family processor: the instruction set and nothing around it.
-// `Bus` supplies read8/16, write8/16, in and out.
+// `Bus` supplies read8/16, write8/16, in and out, and if Timed also
+// bus_clocks(address, io), what one cycle of its bus takes there.
 #pragma once
 #include <cstdint>
 
 namespace courier_board {
 
-template <class Bus>
+template <class Bus, bool Timed = false>
 class I186 {
 public:
     enum { AX, CX, DX, BX, SP, BP, SI, DI };
@@ -27,6 +28,17 @@ public:
         ip = 0;
         f = 2;
         halted = shadow = false;
+        flush();
+        due_ = 0;
+    }
+
+    // Clocks since the last call, if Timed.
+    uint32_t take_clocks() { const uint32_t v = due_; due_ = 0; return v; }
+
+    // From a pin: 42 clocks to its handler, after which the queue is empty.
+    void acknowledge(unsigned vector) {
+        interrupt(vector);
+        if constexpr (Timed) { due_ += 42 + waits_; waits_ = data_ = 0; flush(); }
     }
 
     void interrupt(unsigned vector) {
@@ -52,21 +64,164 @@ public:
             else if (op == 0xf2 || op == 0xf3) rep = op;
             else if (op != 0xf0) break;
         }
-        execute(op, rep);
+        if constexpr (Timed) timed(op, rep);
+        else execute(op, rep);
     }
 
 private:
     Bus &bus_;
+
+    // --- Time, from table D-2 of Intel's 80C186EB manual (270830) ---
+    // The table is for words at even addresses, a bus without wait states and
+    // an instruction already in the queue. The rest is what these add: the bus
+    // unit fetches a word at a time into six bytes while the bus is free, and
+    // starts again at each jump, whose time includes its first fetch.
+    uint32_t due_ = 0, waits_ = 0, data_ = 0; // data_: the clocks the bus was not free
+    int queue_ = 0, ahead_ = 0, count_ = 0, fetched_ = 0;
+
+    void timed(uint8_t op, int rep) {
+        const int prefixes = uint16_t(ip - start_) - 1;
+        modrm_ = 0xff;
+        count_ = 0;
+        waits_ = data_ = 0;
+        const bool more = rep && r[CX] && op >= 0x6c && op <= 0xaf;
+        fetched_ = uint16_t(ip - start_);
+        execute(op, rep);
+        const bool again = more && ip == start_, jumped = !again && ip != uint16_t(start_ + fetched_);
+        charge(op, rep, prefixes, more, again, jumped);
+    }
+
+    void flush() {
+        if constexpr (Timed) {
+            queue_ = ip & 1 ? 1 : 2;
+            ahead_ = 0;
+            due_ += uint32_t(bus_.bus_clocks(linear(s[CS], ip), false)) - 4;
+        }
+    }
+    void access(uint32_t a, int n, bool io) {
+        if constexpr (Timed) {
+            const uint32_t c = uint32_t(bus_.bus_clocks(a, io)), cycles = n == 2 && (a & 1) ? 2 : 1;
+            data_ += c * cycles;
+            waits_ += c * cycles - 4;
+        } else (void)a, (void)n, (void)io;
+    }
+    void charge(uint8_t op, int rep, int prefixes, bool more, bool again, bool jumped) {
+        const int word = int(bus_.bus_clocks(linear(s[CS], start_), false));
+        // What the queue did not hold yet has to come first.
+        if (!again) {
+            while (queue_ < fetched_) { due_ += uint32_t(word > ahead_ ? word - ahead_ : 0); ahead_ = 0; queue_ += 2; }
+            queue_ -= fetched_;
+        }
+        const uint32_t body = table(op, rep, more, again, jumped) + 2 * uint32_t(again ? 0 : prefixes) + waits_;
+        due_ += body;
+        const int free = int(body) - int(data_);
+        if (jumped) { flush(); return; }
+        if (free > 0) ahead_ += free;
+        while (ahead_ >= word && queue_ <= 4) { queue_ += 2; ahead_ -= word; }
+        if (queue_ > 4) ahead_ = 0;
+    }
+    uint32_t table(uint8_t op, int rep, bool more, bool again, bool jumped) const {
+        const bool reg = direct(), word = op & 1;
+        const int kind = this->reg();
+        if (op < 0x40 && (op & 7) < 6) return (op & 7) >= 4 ? (word ? 4 : 3) : reg ? 3 : 10;
+        if (op >= 0x40 && op < 0x50) return 3;
+        if (op >= 0x50 && op < 0x60) return 10;
+        if (op >= 0x70 && op < 0x80) return jumped ? 13 : 4;
+        if (op >= 0xb0 && op < 0xc0) return op & 8 ? 4 : 3;
+        if (op >= 0x91 && op < 0x98) return 3;
+        switch (op) {
+        case 0x06: case 0x0e: case 0x16: case 0x1e: return 9;
+        case 0x07: case 0x17: case 0x1f: return 8;
+        case 0x27: case 0x2f: return 4;
+        case 0x37: return 8;
+        case 0x3f: return 7;
+        case 0x60: return 36;
+        case 0x61: return 51;
+        case 0x62: return 34;
+        case 0x68: case 0x6a: return 10;
+        case 0x69: case 0x6b: return reg ? 24 : 31;
+        // Repeated: something once, and then the same for each.
+        case 0x6c: case 0x6d: case 0x6e: case 0x6f: case 0xa4: case 0xa5: return string_time(rep, more, again, 14, 8, 8);
+        case 0xa6: case 0xa7: return string_time(rep, more, again, 22, 5, 22);
+        case 0xaa: case 0xab: return string_time(rep, more, again, 10, 6, 9);
+        case 0xac: case 0xad: return string_time(rep, more, again, 12, 6, 11);
+        case 0xae: case 0xaf: return string_time(rep, more, again, 15, 5, 15);
+        case 0x80: case 0x81: case 0x82: case 0x83: return reg ? (kind == 7 ? 3 : 4) : kind == 7 ? 10 : 16;
+        case 0x84: case 0x85: return reg ? 3 : 10;
+        case 0x86: case 0x87: return reg ? 4 : 17;
+        case 0x88: case 0x89: return reg ? 2 : 12;
+        case 0x8a: case 0x8b: case 0x8e: return reg ? 2 : 9;
+        case 0x8c: return reg ? 2 : 11;
+        case 0x8d: return 6;
+        case 0x8f: return 20;
+        case 0x90: return 3;
+        case 0x98: return 2;
+        case 0x99: return 4;
+        case 0x9a: return 23;
+        case 0x9b: return 6;
+        case 0x9c: return 9;
+        case 0x9d: return 8;
+        case 0x9e: return 3;
+        case 0x9f: return 2;
+        case 0xa0: case 0xa1: return 9;
+        case 0xa2: case 0xa3: return 8;
+        case 0xa8: return 3;
+        case 0xa9: return 4;
+        case 0xc0: case 0xc1: case 0xd2: case 0xd3: return uint32_t((reg ? 5 : 17) + count_);
+        case 0xd0: case 0xd1: return reg ? 2 : 15;
+        case 0xc2: return 18;
+        case 0xc3: return 16;
+        case 0xc4: case 0xc5: return 18;
+        case 0xc6: return reg ? 3 : 12;
+        case 0xc7: return reg ? 4 : 13;
+        case 0xc8: return count_ == 0 ? 15 : count_ == 1 ? 25 : uint32_t(22 + 16 * (count_ - 1));
+        case 0xc9: return 8;
+        case 0xca: return 25;
+        case 0xcb: return 22;
+        case 0xcc: return 45;
+        case 0xcd: return 47;
+        case 0xce: return jumped ? 48 : 4;
+        case 0xcf: return 28;
+        case 0xd4: return 19;
+        case 0xd5: return 15;
+        case 0xd7: return 11;
+        case 0xd8: case 0xd9: case 0xda: case 0xdb: case 0xdc: case 0xdd: case 0xde: case 0xdf: return jumped ? 47 : 6;
+        case 0xe0: case 0xe1: return jumped ? 16 : 5;
+        case 0xe2: case 0xe3: return jumped ? 16 : 6;
+        case 0xe4: case 0xe5: return 10;
+        case 0xe6: case 0xe7: return 9;
+        case 0xec: case 0xed: return 8;
+        case 0xee: case 0xef: return 7;
+        case 0xe8: return 15;
+        case 0xe9: case 0xea: case 0xeb: return 14;
+        case 0xf6: case 0xf7: {
+            // Where the time depends on the operands, the middle of its range.
+            static constexpr uint8_t REG[2][8] = {{4, 4, 3, 3, 27, 27, 29, 29}, {4, 4, 3, 3, 36, 36, 38, 38}};
+            static constexpr uint8_t MEM[2][8] = {{10, 10, 10, 10, 33, 33, 35, 35}, {10, 10, 10, 10, 42, 42, 44, 44}};
+            return reg ? REG[word][kind] : MEM[word][kind];
+        }
+        case 0xfe: case 0xff: {
+            static constexpr uint8_t REG[] = {3, 3, 13, 38, 11, 26, 10, 2}, MEM[] = {15, 15, 19, 38, 17, 26, 16, 2};
+            return reg ? REG[kind] : MEM[kind];
+        }
+        default: return 2;
+        }
+    }
+    static uint32_t string_time(int rep, bool more, bool again, uint32_t once, uint32_t start, uint32_t each) {
+        return !rep ? once : (more ? each : 0) + (again ? 0 : start);
+    }
     uint16_t start_ = 0, ea_seg_ = 0, ea_off_ = 0;
     int seg_ = -1;
     uint8_t modrm_ = 0;
 
     static uint32_t linear(uint16_t seg, uint16_t off) { return (uint32_t(seg) * 16 + off) & 0xfffff; }
-    uint8_t  load8(uint16_t seg, uint16_t off) { return bus_.read8(linear(seg, off)); }
-    uint16_t load16(uint16_t seg, uint16_t off) { return bus_.read16(linear(seg, off)); }
-    void store8(uint16_t seg, uint16_t off, uint8_t v) { bus_.write8(linear(seg, off), v); }
-    void store16(uint16_t seg, uint16_t off, uint16_t v) { bus_.write16(linear(seg, off), v); }
-    uint8_t fetch() { return bus_.read8(linear(s[CS], ip++)); }
+    uint8_t  load8(uint16_t seg, uint16_t off) { access(linear(seg, off), 1, false); return bus_.read8(linear(seg, off)); }
+    uint16_t load16(uint16_t seg, uint16_t off) { access(linear(seg, off), 2, false); return bus_.read16(linear(seg, off)); }
+    void store8(uint16_t seg, uint16_t off, uint8_t v) { access(linear(seg, off), 1, false); bus_.write8(linear(seg, off), v); }
+    void store16(uint16_t seg, uint16_t off, uint16_t v) { access(linear(seg, off), 2, false); bus_.write16(linear(seg, off), v); }
+    uint8_t fetch() { ++fetched_; return bus_.read8(linear(s[CS], ip++)); }
+    uint16_t in(uint16_t port, int n) { access(port, n, true); return bus_.in(port, n); }
+    void out(uint16_t port, uint16_t v, int n) { access(port, n, true); bus_.out(port, v, n); }
     uint16_t fetch16() { uint16_t lo = fetch(); return uint16_t(lo | fetch() << 8); }
     void push(uint16_t v) { r[SP] -= 2; store16(s[SS], r[SP], v); }
     uint16_t pop() { uint16_t v = load16(s[SS], r[SP]); r[SP] += 2; return v; }
@@ -165,6 +320,7 @@ private:
 
     void shift(int n, unsigned count) {
         count &= 31;
+        count_ = int(count);
         uint32_t v = rm(n);
         if (!count) return;
         const unsigned bits = n * 8;
@@ -246,8 +402,8 @@ private:
         auto store = [&](uint32_t v) { if (n == 2) store16(s[ES], r[DI], uint16_t(v)); else store8(s[ES], r[DI], uint8_t(v)); r[DI] += d; };
         auto target = [&] { uint32_t v = n == 2 ? load16(s[ES], r[DI]) : load8(s[ES], r[DI]); r[DI] += d; return v; };
         switch (op & 0xfe) {
-        case 0x6c: store(bus_.in(r[DX], n)); break;
-        case 0x6e: bus_.out(r[DX], uint16_t(source()), n); break;
+        case 0x6c: store(in(r[DX], n)); break;
+        case 0x6e: out(r[DX], uint16_t(source()), n); break;
         case 0xa4: store(source()); break;
         case 0xa6: { const uint32_t a = source(); alu(7, a, target(), n); compare = true; break; }
         case 0xaa: store(get(AX, n)); break;
@@ -363,7 +519,7 @@ private:
         case 0xc7: decode(); rm(2, fetch16()); break;
         case 0xc8: {
             const uint16_t size = fetch16();
-            const int level = fetch() & 31;
+            const int level = count_ = fetch() & 31;
             push(r[BP]);
             const uint16_t frame = r[SP];
             for (int i = 1; i < level; ++i) { r[BP] -= 2; push(load16(s[SS], r[BP])); }
@@ -402,10 +558,10 @@ private:
         case 0xe1: --r[CX]; branch(r[CX] && (f & ZF)); break;
         case 0xe2: --r[CX]; branch(r[CX] != 0); break;
         case 0xe3: branch(!r[CX]); break;
-        case 0xe4: case 0xe5: put(AX, n, bus_.in(fetch(), n)); break;
-        case 0xe6: case 0xe7: bus_.out(fetch(), uint16_t(get(AX, n)), n); break;
-        case 0xec: case 0xed: put(AX, n, bus_.in(r[DX], n)); break;
-        case 0xee: case 0xef: bus_.out(r[DX], uint16_t(get(AX, n)), n); break;
+        case 0xe4: case 0xe5: put(AX, n, in(fetch(), n)); break;
+        case 0xe6: case 0xe7: out(fetch(), uint16_t(get(AX, n)), n); break;
+        case 0xec: case 0xed: put(AX, n, in(r[DX], n)); break;
+        case 0xee: case 0xef: out(r[DX], uint16_t(get(AX, n)), n); break;
         case 0xe8: { const uint16_t d = fetch16(); push(ip); ip += d; break; }
         case 0xe9: { const uint16_t d = fetch16(); ip += d; break; }
         case 0xea: { const uint16_t off = fetch16(); s[CS] = fetch16(); ip = off; break; }

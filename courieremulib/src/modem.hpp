@@ -9,6 +9,7 @@
 namespace courier_board {
 class IsdnExchange;
 struct Telephone;
+class SignalProcessor;
 // The number for data calls in an I-modem's settings, *P2, or an empty one.
 std::string imodem_number(const uint8_t *settings);
 } // namespace courier_board
@@ -20,6 +21,7 @@ struct courier_modem {
     virtual void format(uint32_t baud, int data, char parity, int stop) = 0;
     virtual void set_signals(unsigned signals) = 0;
     virtual void set_switches(unsigned) {}
+    virtual void handset(bool) {}
     virtual void ring(bool) {}
     virtual bool cable(int kind) { return kind == COURIER_CABLE_NONE; } // false if it has no socket for one
     virtual bool off_hook() const = 0;
@@ -33,6 +35,7 @@ struct courier_modem {
     virtual std::deque<uint8_t> &sending() = 0;
     virtual std::deque<uint8_t> &received() = 0;
     // The telephone line, and the ISDN line's network, if it has them.
+    virtual courier_board::SignalProcessor *voice() { return nullptr; }
     virtual courier_board::Telephone *telephone() { return nullptr; }
     virtual courier_board::IsdnExchange *exchange() { return nullptr; }
 };

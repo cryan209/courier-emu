@@ -317,7 +317,8 @@ Two things in 3.0.2, and not in the model, make it so:
 ## What is inferred
 
 Inferred, not measured on a board: INT3, the firmware's 5 ms tick, is driven
-from timer 0's output; INT0 is driven from the signal processor's XF pin; every
-80186 instruction costs the same 5.93 cycles; the 20 dB of its own signal that a
+from timer 0's output; INT0 is driven from the signal processor's XF pin; the
+80186's times, which are Intel's table with its queue and wait states (the HST's
+is still an average); the 20 dB of its own signal that a
 modem hears back; the four speaker volumes; and that it is the ASIC which resets
 the board 1.5 s after the firmware stops pulsing bit 40h of port 0.

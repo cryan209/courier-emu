@@ -273,7 +273,12 @@ public:
 
     void reset() { *this = Serial{}; }
     unsigned mode() const { return control_ & 7; }
-    uint64_t bit() const { return 8 * uint64_t((compare_ & 0x7fff) + 1); }
+    uint64_t external_bit = 0;
+    bool clocked() const { return (compare_ & 0x8000) || (compare_ == 2 && external_bit); }
+    uint64_t bit() const {
+        if (compare_ == 2 && external_bit) return external_bit;
+        return 8 * uint64_t((compare_ & 0x7fff) + 1);
+    }
     int frame_bits() const { return mode() == 4 ? 9 : mode() == 1 ? 10 : 11; }
 
     // The line, whenever it may have changed.
@@ -367,14 +372,14 @@ private:
 
     void look(uint64_t now) {
         if (high_) waiting_for_idle_ = false;
-        if (high_ || waiting_for_idle_ || sample_at_ != NEVER || !(control_ & REN) || !(compare_ & 0x8000)) return;
+        if (high_ || waiting_for_idle_ || sample_at_ != NEVER || !(control_ & REN) || !clocked()) return;
         sample_ = 0;
         shift_ = 0;
         sample_at_ = now + bit() / 2;
     }
     void begin(uint64_t now) {
         if (held_ && !loaded_) { held_ = false; loaded_ = true; }
-        if (sending_ || !loaded_ || !(compare_ & 0x8000) || ((control_ & CEN) && !cts_)) return;
+        if (sending_ || !loaded_ || !clocked() || ((control_ & CEN) && !cts_)) return;
         sending_ = true;
         stopping_ = false;
         sent_at_ = now + uint64_t(frame_bits() - 1) * bit();

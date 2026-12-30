@@ -284,6 +284,7 @@ public:
     void queue_io_rx(uint16_t port, const uint16_t *words, std::size_t count);
     void configure_host_mailbox(bool enabled) { m_host_mailbox = enabled; }
     uint64_t xf_falling_edges() const { return m_xf_falling_edges; }
+    bool xf() const { return m_st1.xf; }
     uint64_t reset_generation() const { return m_reset_generation; }
     void host_write(uint16_t address, uint16_t value);
     void queue_serial_rx(const uint16_t *samples, std::size_t count);
@@ -920,10 +921,12 @@ private:
     void save_interrupt_context();
     void restore_interrupt_context();
     void delay_slot(uint16_t startpc);
+    void finish_delayed_transfer(uint16_t pc);
     uint16_t delayed_call_return_pc() const;
     // SPRU056D 4.9: a delayed branch and its delay slots complete as a
     // unit; no interrupt is serviced between them.
     bool m_in_delay_slot = false;
+    bool m_call_in_slot = false;
 
     void op_invalid(); void op_abs(); void op_adcb(); void op_add_mem();
     void op_add_simm(); void op_add_limm(); void op_add_s16_mem(); void op_addb();
