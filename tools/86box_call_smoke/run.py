@@ -116,9 +116,19 @@ fdd_01_writeprot = 1
             cwd=work, env=environment, stdout=out, stderr=subprocess.STDOUT)
 
 
+def check_overruns(record: bytes) -> None:
+    # Ignore a trailing tag until the guest writes its status byte.
+    tags = record[:len(record) & ~1:2]
+    for tag in (3, 4):
+        index = tags.find(bytes([tag]))
+        if index >= 0:
+            raise RuntimeError(f"COM{tag - 2} UART overrun at record {index}, LSR={record[2 * index + 1]:#04x}")
+
+
 def heard(work: pathlib.Path, port: int) -> bytes:
     log = work / "guest.log"
     record = log.read_bytes() if log.exists() else b""
+    check_overruns(record)
     return bytes(b for p, b in zip(record[::2], record[1::2]) if p == port)
 
 

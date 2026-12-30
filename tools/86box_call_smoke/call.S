@@ -112,8 +112,7 @@ sending:
 transmit:
     cmpw $COUNT,(%si)
     jae 2f
-    leaw 5(%bp),%dx
-    inb %dx,%al
+    call uart_status
     testb $0x20,%al
     jz 2f
     incw %dx
@@ -129,9 +128,31 @@ transmit:
     outb %al,%dx
     incw (%si)
 2:  ret
-receive:
+/* Reading LSR clears overrun, including when polling for transmit space.
+ * During payload transfer emit (3 for COM1 or 4 for COM2, LSR) on LPT1. */
+uart_status:
     leaw 5(%bp),%dx
     inb %dx,%al
+    cmpw $2,%di
+    jne status_done
+    testb $2,%al
+    jz status_done
+    pushw %ax
+    movb $3,%al
+    cmpw $0x3f8,%bp
+    je report_overrun
+    incb %al
+report_overrun:
+    call logbyte
+    popw %ax
+    pushw %ax
+    call logbyte
+    popw %ax
+    leaw 5(%bp),%dx
+status_done:
+    ret
+receive:
+    call uart_status
     testb $1,%al
     jz 2b
     movb %bl,%al
@@ -148,7 +169,7 @@ logbyte:
     movb $0x0c,%al
     outb %al,%dx
     ret
-init_uart:                  # 9600 8N1, DTR and RTS
+init_uart:                  # 8N1, DTR and RTS
     leaw 3(%bp),%dx
     movb $0x80,%al
     outb %al,%dx
@@ -158,7 +179,10 @@ init_uart:                  # 9600 8N1, DTR and RTS
     incw %dx
     xorb %al,%al
     outb %al,%dx
-    leaw 3(%bp),%dx
+    incw %dx                # FCR at base + 2
+    movb $7,%al             # enable FIFO, clear receive and transmit queues
+    outb %al,%dx
+    incw %dx                # LCR
     movb $3,%al
     outb %al,%dx
     incw %dx
