@@ -9,6 +9,8 @@ in two 86Box machines, and the logs of the called one are in the directory "call
 An I-modem answers only with S0=1. Between two of them give --setup '*V2=1' as well as
 --called-setup S0=1, or their firmware leaves it to chance whether a V.120 call connects.
 The ROM directory needs modem/courier/ as well as the machine's own.
+Use --firmware sportster or --called-firmware sportster for the internal Vi,
+which also needs modem/sportster/vi33600.bin and a build with Sportster support.
 """
 from __future__ import annotations
 
@@ -49,26 +51,53 @@ def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> path
     return image
 
 
+def modem_config(firmware: tuple[str, str], first: str, second: str, direct: bool) -> tuple[str, str]:
+    ports, devices = [], []
+    if second and firmware == ("sportster", "sportster"):
+        raise ValueError("a machine has room for one Sportster: use --machines")
+    for port, (version, lines) in enumerate(zip(firmware, (first, second)), 1):
+        enabled = port == 1 or bool(lines)
+        ports.append(f"serial{port}_enabled = {int(enabled and version != 'sportster')}")
+        if not enabled:
+            continue
+        if version == "sportster":
+            devices.append(f"""[Other peripherals]
+courier_isa_enabled = 1
+[US Robotics Internal Modem]
+firmware = sportster_v10
+base = {('03f8', '02f8')[port - 1]}
+irq = {(4, 3)[port - 1]}
+{lines}""")
+        else:
+            driver, name = DEVICES[version == "hst"]
+            ports.append(f"serial{port}_device = {driver}")
+            devices.append(f"""[{name} #{port}]
+direct = {int(direct)}
+firmware = {'sup0305' if version == 'hst' else version}
+{lines}""")
+    return "\n".join(ports), "\n".join(devices)
+
+
 def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str, second: str = "") -> subprocess.Popen:
-    """A machine with one Courier or two, and the lines of their configurations."""
+    """A machine with one modem or two, and the lines of their configurations."""
+    firmware = (args.firmware, args.called_firmware or args.firmware)
+    ports, devices = modem_config(firmware, first, second, args.direct)
     if args.at or args.settings or args.called_settings or args.flash:
         (work / "nvr").mkdir()
     if args.flash:
         model, _, version = args.firmware.rpartition("v")  # "25_v403" is of courier403_25.bin
         name = f"imodem_imodem{version}" if model == "imodem_" else f"courier{version}{'_' + model[:-1] if model else ''}"
         shutil.copy(args.flash, work / "nvr" / f"courier_com1_{name}.bin")
-    if args.settings:
-        board = "_imodem" if args.firmware.startswith("imodem") else "_v92" if args.settings.stat().st_size > 512 else ""
-        shutil.copy(args.settings, work / "nvr" / f"courier_com1{board}.nvr")
-    if args.called_settings and second:
-        board = "_imodem" if (args.called_firmware or args.firmware).startswith("imodem") else ""
-        shutil.copy(args.called_settings, work / "nvr" / f"courier_com2{board}.nvr")
+    for port, (version, settings) in enumerate(zip(firmware, (args.settings, args.called_settings)), 1):
+        if not settings or (port == 2 and not second):
+            continue
+        board = "_imodem" if version.startswith("imodem") else "_v92" if port == 1 and settings.stat().st_size > 512 else ""
+        name = "sportster_isa.nvr" if version == "sportster" else f"courier_com{port}{board}.nvr"
+        shutil.copy(settings, work / "nvr" / name)
     if args.at:
         shutil.copy(args.at, work / "nvr" / "325ax.nvr")
         with (work / "hd.img").open("wb") as disk:
             disk.truncate(63 * 16 * 130 * 512)
-    names = [DEVICES[version == "hst"] for version in (args.firmware, args.called_firmware or args.firmware)]
-    versions = ["sup0305" if version == "hst" else version for version in (args.firmware, args.called_firmware or args.firmware)]
     (work / "86box.cfg").write_text(f"""[General]
 sound_muted = 1
 vid_renderer = qt_software
@@ -83,24 +112,14 @@ mem_size = 64'''}
 gfxcard = {'vga' if args.at else 'cga'}
 [Ports (COM & LPT)]
 serial_board = isa_serial_16550
-serial1_enabled = 1
-serial1_device = {names[0][0]}
-{"serial2_enabled = 1" if second else ""}
-{"serial2_device = " + names[1][0] if second else ""}
+{ports}
 lpt1_enabled = 1
 lpt1_device = file
 [File (LPT) #1]
 path = {work / 'guest.log'}
 append = 1
 flush = 1
-[{names[0][1]} #1]
-direct = {int(args.direct)}
-firmware = {versions[0]}
-{first}
-[{names[1][1]} #2]
-direct = {int(args.direct)}
-firmware = {versions[1]}
-{second}
+{devices}
 {DISK if args.at else ''}
 [Floppy and CD-ROM drives]
 fdd_01_type = {'35_2hd' if args.at else '525_2dd'}
@@ -142,12 +161,12 @@ def main() -> None:
     parser.add_argument("--machines", action="store_true", help="call from one machine to another")
     parser.add_argument("--direct", action="store_true", help="stop the modems once they have connected")
     parser.add_argument("--standard", choices=("v92", "v90", "x2", "v34"), default="v90")
-    parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767 or v92_3453c, or hst for the modem of 1991")
+    parser.add_argument("--firmware", default="v403", help="the modems' version, such as v767 or v92_3453c, hst for the modem of 1991, or sportster for the internal Sportster Vi")
     parser.add_argument("--called-firmware", help="the second modem's, if it has another")
     parser.add_argument("--setup", default="", help="commands for the modems before the call, without AT, such as B1 for HST")
     parser.add_argument("--flash", type=pathlib.Path, help="what COM1's modem has updated its firmware to")
     parser.add_argument("--settings", type=pathlib.Path, help="what the first modem has stored, as 86Box's settings window exports it")
-    parser.add_argument("--called-settings", type=pathlib.Path, help="the second modem's, in the same machine")
+    parser.add_argument("--called-settings", type=pathlib.Path, help="the second modem's exported settings")
     parser.add_argument("--called-setup", help="the second modem's, if it has others")
     parser.add_argument("--connect", default="", help="what CONNECT has to say, such as 16800/ARQ/HST")
     parser.add_argument("--port-speed", type=int, default=9600, help="of the guest's ports; a modem connects no faster")
@@ -157,6 +176,13 @@ def main() -> None:
     args = parser.parse_args()
     if not 1 <= args.count <= 65535:
         parser.error("--count must fit the guest's unsigned 16-bit counter (1 to 65535)")
+    called_firmware = args.called_firmware or args.firmware
+    if args.machines and args.outside:
+        parser.error("--machines and --outside are mutually exclusive")
+    if not (args.machines or args.outside) and args.firmware == called_firmware == "sportster":
+        parser.error("a machine has room for one Sportster: use --machines")
+    if args.firmware == "sportster" and args.flash:
+        parser.error("--flash only supports Courier firmware")
 
     work = pathlib.Path(tempfile.mkdtemp(prefix="courier-call.", dir="/tmp" if os.name == "posix" else None))
     print("evidence:", work, flush=True)
@@ -192,14 +218,15 @@ listen_port = {number if args.outside == 'incoming' else 0}
         if args.outside != "busy":
             threading.Thread(target=far_end, daemon=True).start()
     if args.machines:
-        assert not args.outside
         expected = (caller, caller)
         called = work / "called"
         called.mkdir()
         # Its one modem is on COM1, but is still the second of the call.
         second = argparse.Namespace(**vars(args))
-        second.firmware = args.called_firmware or args.firmware
+        second.firmware = called_firmware
         second.setup = args.called_setup if args.called_setup is not None else args.setup
+        second.settings = args.called_settings
+        second.flash = None
         boxes = [start(second, called, OUTSIDE["incoming"], "number = 5550102\nothers = 1"),
                  start(args, work, OUTSIDE["tone"], "number = 5550101\nothers = 1")]
     else:

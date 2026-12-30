@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Make the Courier's files for 86Box's ROM directory.   86box_roms.py ROMS
 
-They come from the board dumps and update files here, and go in ROMS/modem/courier.
+They come from the board dumps and update files here, and go in ROMS/modem/courier,
+and the Sportster Vi's in ROMS/modem/sportster.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from courier_emu import xmd  # noqa: E402
+from courier_emu import sportster, xmd  # noqa: E402
 
 UPDATES = "firmware/legacy-usrobotics/"
 # The supervisor's version, and a dump, an XMD, or a self-extracting archive with one.
@@ -28,6 +29,7 @@ SOURCES = {
     "courier403_25.bin": ("7.4.16", UPDATES + "ID25C403/ID25_403.XMD"),
     "courier7314_25.bin": ("7.3.14", "dumps/courier-2806-25mhz-flash-20260912/courier-board.rom"),
 }
+SPORTSTER = "docs/usrdl/dsvd-sdl.exe"
 DSP = "dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin"
 
 
@@ -46,19 +48,23 @@ def flash(source: pathlib.Path) -> bytes:
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit(__doc__)
-    target = pathlib.Path(sys.argv[1]) / "modem" / "courier"
-    images = {name: flash(ROOT / source) for name, (_, source) in SOURCES.items()}
-    for name, image in images.items():
+    target = pathlib.Path(sys.argv[1]) / "modem"
+    images = {}
+    for name, (version, source) in SOURCES.items():
+        image = flash(ROOT / source)
         if xmd.programmed(image) != image:
             raise SystemExit(f"{name}: the checksums are wrong")
-    images["tms320c5x.bin"] = (ROOT / DSP).read_bytes()
-    target.mkdir(parents=True, exist_ok=True)
-    for name, image in images.items():
-        path = target / name
+        images[target / "courier" / name] = (image, version)
+    images[target / "courier" / "tms320c5x.bin"] = ((ROOT / DSP).read_bytes(), "signal processor")
+    with zipfile.ZipFile(ROOT / SPORTSTER) as archive:
+        image, _ = sportster.extract(archive.read("SDL.EXE"))
+        images[target / "sportster" / "vi33600.bin"] = (image, "Sportster Vi")
+    for path, (image, description) in images.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists() and path.read_bytes() != image:
             raise SystemExit(f"{path} is there and is different: move it away first")
         path.write_bytes(image)
-        print(path, SOURCES.get(name, ("signal processor",))[0])
+        print(path, description)
 
 
 if __name__ == "__main__":

@@ -123,7 +123,7 @@ path = {guest_log}
 append = 1
 flush = 1
 {peripheral}
-[USRobotics Courier V.Everything Internal]
+[US Robotics Internal Modem]
 {'model' if args.serial_board else 'pnp_id'} = 0009
 [Floppy and CD-ROM drives]
 fdd_01_type = 525_2dd
