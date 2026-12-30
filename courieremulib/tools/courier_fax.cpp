@@ -1,6 +1,6 @@
 // Two Couriers as Class 1 fax modems: one calls, they exchange the frames that
 // set up a page, and the caller sends one of random data.
-//   courier_fax ROM DSP_ROM SPEED BYTES
+//   courier_fax ROM[,ANSWERER_ROM] DSP_ROM SPEED BYTES
 // SPEED is that of AT+FTM: 48, 72, 96, 73, 97, 121 or 145. Those of short
 // training, 74 to 146, need a page at the long one first, which this does not send.
 // At 24 the start of the page is usually wrong, and at 24 and 48 some lengths fail with
@@ -105,12 +105,15 @@ static std::string bits(const std::string &bytes) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 5) { std::fprintf(stderr, "usage: courier_fax ROM DSP_ROM SPEED BYTES\n"); return 2; }
-    const auto rom = load(argv[1]), dsp = load(argv[2]);
+    if (argc < 5) { std::fprintf(stderr, "usage: courier_fax ROM[,ANSWERER_ROM] DSP_ROM SPEED BYTES\n"); return 2; }
+    const std::string roms = argv[1];
+    const size_t comma = roms.find(',');
+    const auto dsp = load(argv[2]);
     const std::string speed = argv[3];
     caller.name = "caller  ";
     answerer.name = "answerer";
     for (End *e : {&caller, &answerer}) {
+        const auto rom = load((e == &caller || comma == std::string::npos ? roms.substr(0, comma) : roms.substr(comma + 1)).c_str());
         e->modem = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, COURIER_BOARD_INTERNAL);
         if (!e->modem) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
         courier_set_line(e->modem, 19200, 8, 'N', 1);
@@ -139,10 +142,15 @@ int main(int argc, char **argv) {
     uint32_t x = 1;
     for (int i = 0; i < std::atoi(argv[4]); ++i) { x = x * 1103515245 + 12345; page += char(x >> 16); }
     expect(caller, "CONNECT", 8000);
-    send(caller, page);
+    // Six end-of-line codes end a page, 72 bits with the last bit of each set.
+    // The Sportster Vi loses the last 6 to 15 of what it sends.
+    static constexpr char END_OF_PAGE[] = "\x00\x08\x80\x00\x08\x80\x00\x08\x80";
+    const std::string rtc(END_OF_PAGE, sizeof END_OF_PAGE - 1);
+    send(caller, page + rtc);
     expect(answerer, "CONNECT", 8000);
     // The line has no bytes, so the page can start at any bit.
-    const std::string sent = bits(page), got = bits(receive(answerer, int(page.size()) * 2 + 8000));
+    const std::string sent = bits(page + rtc.substr(0, 6));
+    const std::string got = bits(receive(answerer, int(page.size()) * 4 + 8000));
     const bool same = got.find(sent) != std::string::npos;
     std::printf("%7.3f  a page of %zu bytes at %s: %s\n", now / 1000.0, page.size(), speed.c_str(), same ? "correct" : "WRONG");
     for (End *e : {&caller, &answerer}) courier_free(e->modem);

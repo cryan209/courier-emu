@@ -272,6 +272,13 @@ GCC 14, Qt 6, x86-64). Run by 86Box:
   V.32terbo, V.32bis, V.22bis, V.22, V.21 and Bell 103, and MNP over V.34. V.34 is
   kept off with `S56=192S58=33`; `S56=192` alone does not. At 300 bps the answering
   end needs `B1`, or both `S27=1`.
+- Class 1 fax between two machines, with *86box_call_smoke/fax.py*, which any Courier or
+  the Sportster Vi can take part in. The Sportster has 2400 to 9600 only, and the last 6
+  to 15 bits it sends are lost, which are in the end-of-line codes after a page.
+- Microsoft Fax in Windows 95 with the Sportster Vi, to and from a Courier in another
+  machine. Without error correction, six pages to it at 7200, one at 4800 and six back
+  at 9600. With it, files to it at 7200 and 9600. Every bit as sent up to the padding
+  after a page. Windows calls the Sportster a *Standard Modem*.
 - Class 1 fax, outside 86Box: a page between two Couriers at each speed from 4800 to
   14400, and to and from spandsp 0.0.6 in V.27ter, V.29 and V.17. In 86Box's board
   code, 20,000 bytes with *Processor use* at either setting. Class 2.0 was

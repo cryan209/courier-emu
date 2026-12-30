@@ -142,7 +142,7 @@ struct Board final : courier_modem {
             // The Vi's autobaud ISR at 8175 samples bit 4 (RCL AL,4).
             const unsigned rx = sportster ? 0x10 : 0x20;
             const unsigned inputs = switches & COURIER_SWITCH_DTR_OVERRIDE ? 0x3f : 0x7f;
-            return pins(0x58, uint8_t((inputs & (line.level() ? 0xff : ~rx)) | (eeprom.out() ? 0x80 : 0)), 0x35);
+            return pins(0x58, uint8_t((inputs & (line.level() ? 0xff : ~rx)) | (sportster || eeprom.out() ? 0x80 : 0)), 0x35);
         }
         return other[reg / 2];
     }
@@ -174,7 +174,7 @@ struct Board final : courier_modem {
                 if (audio) audio->pins(!(v & 0x80), !(audio_control & 8), !(v & 0x10));
                 dsp->pins(!(v & 2), !(v & (sportster ? 4 : 8)), !sportster && !(v & 0x80));
             }
-            if (reg == 0x56 || reg == 0x5e)
+            if (!sportster && (reg == 0x56 || reg == 0x5e))
                 eeprom.pins(other[0x56 / 2] & 0x20, other[0x56 / 2] & 0x04, other[0x5e / 2] & 0x80);
         }
         schedule();
@@ -183,6 +183,8 @@ struct Board final : courier_modem {
     // --- The board's ports ---
     void port_write(uint16_t port, uint8_t v) {
         if (dsp && Mailbox::cpu_port(port)) { catch_up(); dsp->mailbox.cpu_write(port, v); return; }
+        // The Vi's settings chip, by its routines at 6BAD to 6CB9.
+        if (sportster && port == 0x92) eeprom.pins(v & 1, v & 2, v & 4);
         // The Vi audio loader at B81E uses the second mailbox at +80h
         // and pulses bit 3 of port 92h after releasing P1.7.
         if (audio && port == 0x92) {
@@ -220,6 +222,7 @@ struct Board final : courier_modem {
         if (audio && port >= 0x80 && Mailbox::cpu_port(port - 0x80)) return audio->mailbox.cpu_read(port - 0x80);
         if (dsp && Mailbox::cpu_port(port)) return dsp->mailbox.cpu_read(port);
         // AT-SPH? (649E -> 1BEB) reads the active-low hook switch.
+        if (sportster && port == 0x92) return eeprom.out() ? 0xff : 0xfe;
         if (sportster && port == 0x94) return handset_up ? 0x7f : 0xff;
         switch (port) {
         // Four inputs nothing drives, the latch's own outputs, and the second
@@ -566,6 +569,19 @@ int courier_rom_whole(const uint8_t *rom, size_t size) {
     }
     return unsigned(rom[size - 2] | rom[size - 1] << 8) == (crc ^ 0xffff);
 }
+// The Vi has a record of what it was sold with, like the Courier's in
+// settings.cpp but one byte further on. Without bit 0, Class 1 fax, which ATI3
+// and ATI7 say it has, AT+FCLASS=1 is an error. A chip without the record is not
+// a Vi's: it gets an empty one, but for Y0, to start from what AT&W saves.
+static void vi_settings(uint8_t *settings) {
+    uint8_t *r = settings + 0xc9;
+    const uint8_t a = uint8_t((r[0] >> 2 | r[0] << 6) + 5), b = uint8_t((r[1] << 1 | r[1] >> 7) - 15), c = r[2] ^ 0x1d;
+    if (a == b || a == c || b == c) return;
+    static constexpr uint8_t CLASS_1[] = {0xf3, 0x08, 0x1c};
+    std::memset(settings, 0xff, COURIER_SETTINGS_SIZE);
+    std::memcpy(r, CLASS_1, sizeof CLASS_1);
+    settings[0xde] = settings[0xdf] = 0;
+}
 courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, size_t dsp_size,
                        const uint8_t *settings, int board_id) {
     const int model = courier_rom_model(rom, size);
@@ -616,6 +632,7 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
     } else {
         std::memcpy(modem->memory.data() + ROM_BASE, rom, size);
         std::memcpy(modem->eeprom.data.data(), settings ? settings : FACTORY_SETTINGS, COURIER_SETTINGS_SIZE);
+        if (sportster) vi_settings(modem->eeprom.data.data());
     }
     if (dsp_rom) modem->dsp = std::make_unique<SignalProcessor>(dsp_rom, v92, early_b);
     modem->sportster = sportster;

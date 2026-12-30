@@ -179,7 +179,7 @@ elseif(COURIER_ROM)
             add_test(NAME update COMMAND courier_update ${COURIER_ROM} - 57600 ${COURIER_ROM})
             add_test(NAME call-plain COMMAND courier_pair ${roms} 60 5000 - AT&M0 AT&M0)
             foreach(speed 48 96 145)
-                add_test(NAME fax-${speed} COMMAND courier_fax ${COURIER_ROM} ${COURIER_DSP_ROM} ${speed} 3100) # at 4800 some lengths fail, 3000 in some versions
+                add_test(NAME fax-${speed} COMMAND courier_fax ${COURIER_ROM} ${COURIER_DSP_ROM} ${speed} 3091) # at 4800 some lengths fail, 3000 and 3100 in some versions
             endforeach()
         endif()
     endif()

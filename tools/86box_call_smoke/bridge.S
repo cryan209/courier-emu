@@ -1,9 +1,13 @@
-/* IBM PC/XT guest that joins COM1, the modem at 19200, to COM2 at 38400, so that
- * a program on the host can use the modem. */
+/* IBM PC/XT guest that joins COM1, the modem at 19200, to COM2 at 38400, or as the
+ * two DIVISORs say, so that a program on the host can use the modem. */
 .code16
 .section .text
 .set RING, 0x9000               # what came from COM2 and still has to go to COM1
 .set MASK, 0x3fff
+.ifndef MODEM_DIVISOR
+.set MODEM_DIVISOR, 6
+.set TERMINAL_DIVISOR, 3
+.endif
 .global _start
 _start:
     cli
@@ -14,10 +18,10 @@ _start:
     movw $0x7c00,%sp
     sti
     movw $0x3f8,%bp
-    movb $6,%bl
+    movb $MODEM_DIVISOR,%bl
     call init_uart
     movw $0x2f8,%bp
-    movb $3,%bl
+    movb $TERMINAL_DIVISOR,%bl
     call init_uart
     xorw %si,%si
     xorw %di,%di
