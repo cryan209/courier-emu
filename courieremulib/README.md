@@ -236,7 +236,16 @@ In 86Box it is a model of the "US Robotics Sportster", and keeps its messages in
 folder, `sportster_com1_message_v12_1_12_messages.bin` on COM1. With the local exchange another
 modem or machine can leave one. To the software modem it connected at 50666 with V.90.
 
-Receiving faxes this way, fetching messages by telephone, and its own lamps and buttons have not been tested.
+With `AT+MCF=1` it takes faxes too: two pages arrived at 4800, 9600 and 14400 bit/s. It hears the
+calling tone only once it records, so each also leaves a few seconds of voice marked bad. A page lacks
+its first 200 ms, which can be a centimetre or more. That is the firmware's own doing: it waits so long
+after its `CONNECT` before it keeps anything (5:8ffa).
+
+With `AT+MCD=1` and a password, `AT+MCP=2718`, its owner can telephone. Pressed during the greeting, the
+password gives a beep for each new message. Then 1 plays those, 2 all, 0 counts again and * hangs up; a
+key pressed during or after playback can just end it. A third wrong password ends the call.
+
+Its own lamps and buttons have not been tested.
 
 ## The 3453, the V.92 model
 
