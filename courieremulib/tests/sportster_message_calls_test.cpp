@@ -193,7 +193,8 @@ static std::string push(unsigned which, int ms) {
     plus.earpiece.clear();
     if (which == 3) { courier_set_buttons(plus.m, COURIER_BUTTON_UP); run(30); } // no two fingers are exact
     courier_set_buttons(plus.m, which);
-    run(200);
+    run(which == 3 ? 300 : 200);
+    if (which == 3) { courier_set_buttons(plus.m, COURIER_BUTTON_UP); run(30); }
     courier_set_buttons(plus.m, 0);
     run(ms);
     const std::string s = heard(plus.earpiece);
@@ -253,9 +254,9 @@ static void buttons(const Bytes &rom, const Bytes &dsp) {
     ask(plus, "AT+MCS=0");
     CHECK(blinks() == -1);
     // The volume, by the sound of dialling.
-    double loud[2];
-    for (unsigned way : {0, 1}) {
-        for (int i = 0; i < 40; ++i) push(way ? COURIER_BUTTON_DOWN : COURIER_BUTTON_UP, 150);
+    double loud[3];
+    for (unsigned way : {0, 1, 2}) {
+        for (int i = 0; i < 40; ++i) push(way == 1 ? COURIER_BUTTON_DOWN : COURIER_BUTTON_UP, 150);
         plus.speaker.clear();
         command(plus, "ATX0M2DT5551234567890123");
         run(3500);
@@ -264,9 +265,12 @@ static void buttons(const Bytes &rom, const Bytes &dsp) {
         loud[way] = std::sqrt(sum / double(plus.speaker.size() + 1));
         command(plus, ""); // a key ends the call
         run(2500);
+        command(plus, "ATH");
+        CHECK(wait(plus, "NO CARRIER", 5000)); // or the next one is silent
+        run(500);
     }
-    std::printf("dialling at %.0f, then %.0f\n", loud[0], loud[1]);
-    CHECK(loud[0] > 500 && loud[1] < loud[0] / 50);
+    std::printf("dialling at %.0f, %.0f and %.0f\n", loud[0], loud[1], loud[2]);
+    CHECK(loud[0] > 500 && loud[1] < loud[0] / 50 && loud[2] > 500);
 }
 
 // One caller who talks until the 2 MB are used up, some 17 minutes at 13 kbit/s.
