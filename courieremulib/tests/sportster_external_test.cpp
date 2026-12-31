@@ -36,8 +36,9 @@ static std::vector<uint8_t> load(const char *path) {
 int main(int argc, char **argv) {
     if (argc < 3) return 2;
     const auto rom = load(argv[1]), dsp = load(argv[2]);
-    CHECK(courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_SPORTSTER);
-    CHECK(courier_settings_size(COURIER_MODEL_SPORTSTER) == COURIER_SETTINGS_SIZE);
+    const int model = courier_rom_model(rom.data(), rom.size());
+    CHECK(model == COURIER_MODEL_SPORTSTER || model == COURIER_MODEL_SPORTSTER_56K || model == COURIER_MODEL_SPORTSTER_SI);
+    CHECK(courier_settings_size(model) == (model == COURIER_MODEL_SPORTSTER_SI ? COURIER_MEGAHERTZ_SETTINGS_SIZE : COURIER_SETTINGS_SIZE));
     CHECK(!courier_new(rom.data(), rom.size(), dsp.data(), COURIER_DSP_ROM_SIZE, nullptr, 0)); // cut short
 
     std::vector<uint8_t> settings;
@@ -50,7 +51,8 @@ int main(int argc, char **argv) {
         run(m, 1000);
         return m;
     };
-    {   // As sold: &F1, and with switch 5 OFF an answer on the first ring.
+    const bool has_switches = model != COURIER_MODEL_SPORTSTER_56K;
+    if (model == COURIER_MODEL_SPORTSTER) { // As sold: &F1, and with switch 5 OFF an answer on the first ring.
         courier_t *m = start(115200);
         std::string text = command(m, "ATI4");
         CHECK(has(text, "&B1") && has(text, "&H1") && has(text, "X4") && has(text, "S00=000"));
@@ -82,11 +84,20 @@ int main(int argc, char **argv) {
     CHECK(has(command(m, "ATI4"), "BAUD=57600 "));
     // Y0: start from what is saved, and not the factory's.
     CHECK(has(command(m, "ATY0E1Q0V1X3S0=2S7=45&C1&D2&W"), "OK"));
-    settings.assign(courier_settings(m), courier_settings(m) + COURIER_SETTINGS_SIZE);
+    settings.assign(courier_settings(m), courier_settings(m) + courier_settings_size(model));
     uint64_t changes = 1;
     courier_rom(m, &changes);
     CHECK(changes == 0);
     courier_free(m);
+
+    if (!has_switches) { // what was saved is all there is to it
+        m = start(9600);
+        const std::string text = command(m, "ATI4");
+        CHECK(has(text, "&C1") && has(text, "&D2") && has(text, "X3") && has(text, "S00=002") && has(text, "S07=045"));
+        courier_free(m);
+        std::printf(failures ? "%d failed\n" : "all passed\n", failures);
+        return failures != 0;
+    }
 
     // Every switch by itself, from how they are when sold.
     const unsigned sold = COURIER_SWITCH_RESULT_CODES | COURIER_SWITCH_NO_AUTO_ANSWER | COURIER_SWITCH_COMMANDS;

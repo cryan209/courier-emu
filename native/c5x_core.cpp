@@ -396,8 +396,10 @@ void C5xCore::codec_apply_asic_timing(uint16_t word)
     }
     // Each firmware rate-table row states the codec clock twice, as mixed
     // numbers. Ports 0x68/0x69 divide the 40.32 MHz oscillator by
-    // (w0 - 1) + hi(w1) / (lo(w1) + 1); ports 0x6b/0x6c give the same clock as
-    // a multiple of 24 kHz, of which this word is only the whole part. With
+    // (w0 - 1) + hi(w1) / (lo(w1) + 1) on desktops. The PCMCIA table's
+    // integer words are one less at the same rates, so it uses w0 without
+    // the subtraction. Ports 0x6b/0x6c give the same clock as a multiple of
+    // 24 kHz, of which this word is only the whole part. With
     // the row's B divider the first gives exactly three times the V.34 symbol
     // rate in all six rows; the whole part alone is up to 0.35% slow.
     const uint16_t whole = m_io[0x68], fraction = m_io[0x69];
@@ -405,7 +407,7 @@ void C5xCore::codec_apply_asic_timing(uint16_t word)
     if (whole > 1 && whole <= 0xff && fraction != 0xffff) {
         const uint64_t parts = (fraction & 0xff) + 1;
         numerator = ASIC_CODEC_BASE_DIVISOR * parts;
-        denominator = (whole - 1) * parts + (fraction >> 8);
+        denominator = (whole - (m_asic_codec_direct_divider ? 0 : 1)) * parts + (fraction >> 8);
     }
     m_codec.mclk_hz = uint32_t(
         (uint64_t(m_codec.nominal_mclk_hz) * numerator + denominator / 2) / denominator);
@@ -741,6 +743,9 @@ void C5xCore::codec_frame(bool secondary)
     // SDI comes back on SDO about 0.9 dB down. The 3453's &T1 and &T8 use it.
     if (m_si3034_codec && (m_codec.registers[6] & 0x18) == 0x10 && m_codec.rate_programmed)
         sample = uint16_t(int16_t(std::lround(int16_t(m_codec.dac_sample) * std::pow(10.0, -0.9 / 20))));
+    if (m_si3034_codec && m_si_ring_data && !(m_codec.registers[6] & 0x10) && !m_si_off_hook && !(m_codec.registers[5] & 8))
+        sample = m_si_ring_polarity > 0 ? 0x7fff
+            : (m_codec.registers[18] & 2) && !m_si_ring_polarity ? 1228 : 0x8000;
     ++m_codec.frames_clocked;
     m_codec.tx_ready = true;   // DXR has gone to the shift register
     m_serial.drr = sample;

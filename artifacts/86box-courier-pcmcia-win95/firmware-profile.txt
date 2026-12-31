@@ -1,0 +1,29 @@
+
+OK
+ATI0
+3367
+
+OK
+ATI3
+USRobotics Courier V.Everything PCMCIA
+
+OK
+ATI7
+USRobotics Courier V.Everything PCMCIA Configuration Profile...
+
+Product type           US/Canada PCMCIA
+Options                HST,V32bis,Terbo,VFC,V34+
+Fax Options            Class 1/Class 2.0
+Clock Freq             20.16Mhz
+Eprom                  256k
+Ram                    32k
+
+Supervisor date        05/14/96
+DSP date               04/29/96
+
+Supervisor rev         7.1.6
+DSP rev                1.4.2
+
+DAA Country            US/Canada
+
+OK

@@ -41,6 +41,37 @@ def test_only_one_internal_card_per_machine():
     assert devices.count("[US Robotics Internal Modem]") == 1
 
 
+@pytest.mark.parametrize("firmware,slots", [
+    (("pcmcia", "v403"), "a"), (("v403", "pcmcia"), "b"), (("pcmcia", "pcmcia"), "ab"),
+])
+def test_courier_pcmcia_uses_socket_uart(firmware, slots):
+    ports, devices = modem_config(firmware, "number = 5550101", "number = 5550102", False)
+    cfg = ConfigParser()
+    cfg.read_string(f"[Ports (COM & LPT)]\n{ports}\n{devices}")
+    assert cfg["PCMCIA"]["controller"] == "pcic_pd6722"
+    for port, socket in enumerate("ab", 1):
+        serial = cfg["Ports (COM & LPT)"]
+        if socket in slots:
+            assert serial[f"serial{port}_enabled"] == "0"
+            assert cfg["PCMCIA"][f"socket_{socket}"] == "courier_pcmcia"
+            assert dict(cfg[f"USRobotics Courier V.Everything PCMCIA #{port}"]) == {
+                "firmware": "sdl0716", "number": f"555010{port}",
+            }
+        else:
+            assert serial[f"serial{port}_enabled"] == "1"
+            assert serial[f"serial{port}_device"] == "courier"
+            assert f"socket_{socket}" not in cfg["PCMCIA"]
+
+
+def test_card_setup_error(tmp_path):
+    log = tmp_path / "guest.log"
+    log.write_bytes(b"\x05")
+    assert heard(tmp_path, 0) == b""
+    log.write_bytes(b"\x05\x01")
+    with pytest.raises(RuntimeError, match="PC Card initialization failed in socket B"):
+        heard(tmp_path, 0)
+
+
 def test_status_tags_in_payload_and_incomplete_record(tmp_path):
     log = tmp_path / "guest.log"
     log.write_bytes(b"\x00\x03\x01\x04\x00\x02\x04")

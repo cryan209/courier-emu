@@ -37,7 +37,10 @@ constexpr uint32_t CLOCK_STEP = 161280;
 static_assert(DSP_CLOCK % CLOCK_STEP == 0 && CPU_CLOCKS[0] % CLOCK_STEP == 0 && CPU_CLOCKS[1] % CLOCK_STEP == 0);
 
 struct Board final : courier_modem {
-    Board(int model, int board) : clock(CPU_CLOCKS[model]), v92(model == COURIER_MODEL_V92), board_id(board), cpu(*this), memory(0x100000), nowhere(PAGE, 0xff) {}
+    Board(int model, int board)
+        : clock(CPU_CLOCKS[model == COURIER_MODEL_PCMCIA ? COURIER_MODEL_20MHZ : model]),
+          v92(model == COURIER_MODEL_V92), pcmcia(model == COURIER_MODEL_PCMCIA),
+          board_id(pcmcia ? board | 8 : board), cpu(*this), memory(0x100000), nowhere(PAGE, 0xff) {}
 
     // --- What the processor sees ---
     uint8_t get(uint32_t a) const { return read_page[a / PAGE][a % PAGE]; }
@@ -195,7 +198,21 @@ struct Board final : courier_modem {
         }
         if (audio && port >= 0x80 && Mailbox::cpu_port(port - 0x80)) {
             catch_up();
-            audio->mailbox.cpu_write(port - 0x80, v);
+            auto &box = audio->mailbox;
+            // BC5B ends a status read with 80h even when the poll timed out.
+            // Only arm recovery if that empty read is followed by the Vi's
+            // 0101h start command (DSP port 5E, host D8/DA).
+            if (port == 0x9c) {
+                voice_poll_expired = v == 0x80 && box.cpu_read(0x1c) == 0;
+                voice_start = NEVER;
+            }
+            if (port == 0x9e && v == 1) {
+                if (voice_poll_expired && box.dsp_read(0x5e) == 0x0101)
+                    voice_start = cycles();
+                voice_poll_expired = false;
+            }
+            if (audio->trace) audio->trace->rx.observe(true, port, v);
+            box.cpu_write(port - 0x80, v);
             return;
         }
         if (port >= sizeof latch) return;
@@ -214,12 +231,17 @@ struct Board final : courier_modem {
     }
     // Bit 0 is the hook relay. In most countries bit 2 goes low 10 ms after it, but not
     // as the UK, where all of them stay high. They are too before the first write.
-    bool off_hook() const override { return relays_set && (latch[0x10] & 0x01); }
+    // On the PCMCIA card the same firmware output goes low to seize the line.
+    bool off_hook() const override { return relays_set && (bool(latch[0x10] & 0x01) != pcmcia); }
     // The board returns what the computer sends by itself while this is low. The
     // firmware has it so after ATE1, until a call.
     bool echo() const { return !(latch[0x0c] & 0x20); }
     uint8_t port_read(uint16_t port) const {
-        if (audio && port >= 0x80 && Mailbox::cpu_port(port - 0x80)) return audio->mailbox.cpu_read(port - 0x80);
+        if (audio && port >= 0x80 && Mailbox::cpu_port(port - 0x80)) {
+            const auto value = audio->mailbox.cpu_read(port - 0x80);
+            if (audio->trace) audio->trace->tx.observe(false, port, value);
+            return value;
+        }
         if (dsp && Mailbox::cpu_port(port)) return dsp->mailbox.cpu_read(port);
         // AT-SPH? (649E -> 1BEB) reads the active-low hook switch.
         if (sportster && port == 0x92) return eeprom.out() ? 0xff : 0xfe;
@@ -303,6 +325,20 @@ struct Board final : courier_modem {
             // DSP's ROM leaves XF low after a download, and only its return high
             // at the end of the first packet's pulse is a request.
             const bool was = audio->xf(), fell = audio->advance(target) != 0, high = audio->xf();
+            // Compatibility for simultaneous pickup. The tone can finish
+            // after the supervisor has moved on. The DSP then waits at
+            // 87CA for the old zero status to be consumed before it can
+            // process the queued start. Allow a full 5 ms voice frame for
+            // normal handling. Retire only that late word, never packet data.
+            if (voice_start != NEVER && cycles() - voice_start >= clock / 200) {
+                auto &box = audio->mailbox;
+                if (cycles() - voice_start >= clock / 100 || !handset_up) {
+                    voice_start = NEVER;
+                } else if (box.cpu_read(0x1c) == 1 && box.cpu_read(0x58) == 0 && box.cpu_read(0x5a) == 0) {
+                    box.cpu_write(0x1c, 1);
+                    voice_start = NEVER;
+                }
+            }
             if (fell || !was) interrupts.pin(Interrupts::INT3, false);
             interrupts.pin(Interrupts::INT3, high);
         }
@@ -392,6 +428,8 @@ struct Board final : courier_modem {
         serial.cts(signals & COURIER_RTS, cycles());
         if (dsp) { dsp->pins(true, false, false); dsp->mailbox.reset(); dsp->off_hook = false; dsp->speaker_gain = 0; }
         audio_control = 0xff;
+        voice_poll_expired = false;
+        voice_start = NEVER;
         if (audio) { audio->pins(true, false, false); audio->mailbox.reset(); }
         cpu.reset();
         cpu.escape_trap = false;
@@ -463,13 +501,15 @@ struct Board final : courier_modem {
 
     const uint32_t clock;
     uint64_t part = 0; // of a cycle that run() still owes, in millionths
-    const bool v92;
+    const bool v92, pcmcia;
     bool sportster = false, handset_up = false;
     int board_id;
     unsigned signals = 0, switches = COURIER_SWITCHES_DEFAULT;
     bool ringing = false;
     std::unique_ptr<SignalProcessor> dsp, audio;
     uint8_t audio_control = 0xff;
+    bool voice_poll_expired = false;
+    uint64_t voice_start = NEVER;
     I186<Board, true> cpu;
     uint8_t memory_clocks[0x400]{}, io_clocks[0x400]{};
     static constexpr uint32_t PAGE = 0x400;
@@ -500,6 +540,13 @@ template <typename T> static size_t take(std::deque<T> &from, T *to, size_t coun
     return count;
 }
 
+bool courier_board::attach_voice_trace(courier_t *modem, VoiceTrace *trace) {
+    auto *voice = modem->voice();
+    if (!voice) return false;
+    voice->trace = trace;
+    return true;
+}
+
 extern "C" {
 
 // Its table has a name in 16 bytes, filled up with ! and spaces, and what goes with it. In
@@ -509,8 +556,9 @@ static const uint8_t *country_entry(const uint8_t *rom, size_t size, int country
     static const char first[] = "US/Canada!";
     const int model = courier_rom_model(rom, size);
     const size_t entry = model == COURIER_MODEL_V92 ? 128 : model == COURIER_MODEL_IMODEM ? 114 : 121;
-    if (model < 0 || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 || model == COURIER_MODEL_HST ||
-        model == COURIER_MODEL_SPORTSTER || model == COURIER_MODEL_SPORTSTER_VOICE || country < 0 || country > 0xff) return nullptr;
+    if (model < 0 || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 ||
+        model == COURIER_MODEL_HST || model == COURIER_MODEL_PCMCIA || model == COURIER_MODEL_SPORTSTER || model == COURIER_MODEL_SPORTSTER_VOICE ||
+        model == COURIER_MODEL_SPORTSTER_56K || model == COURIER_MODEL_SPORTSTER_SI || country < 0 || country > 0xff) return nullptr;
     const uint8_t *at = std::search(rom, rom + size, first, first + sizeof first - 1);
     if (size_t(rom + size - at) < entry * size_t(country + 1)) return nullptr;
     if (country && at[entry] != 'J' && at[entry] != 'U') return nullptr; // Japan or UK is the second
@@ -546,12 +594,17 @@ int courier_rom_model(const uint8_t *rom, size_t size) {
     if (rom && HstBoard::recognises(rom, size)) return COURIER_MODEL_HST;
     if (rom && IsdnBoard::recognises(rom, size)) return COURIER_MODEL_IMODEM;
     if (const auto *card = rom ? MegahertzBoard::recognise(rom, size) : nullptr)
-        return card == &Megahertz::SPORTSTER ? COURIER_MODEL_SPORTSTER : card == &Megahertz::SPORTSTER_VOICE ? COURIER_MODEL_SPORTSTER_VOICE : card == &Megahertz::XJ1560 ? COURIER_MODEL_XJ1560 : COURIER_MODEL_MEGAHERTZ;
+        return card == &Megahertz::SPORTSTER ? COURIER_MODEL_SPORTSTER : card == &Megahertz::SPORTSTER_SI ? COURIER_MODEL_SPORTSTER_SI : card == &Megahertz::SPORTSTER_56K ? COURIER_MODEL_SPORTSTER_56K :
+            card == &Megahertz::SPORTSTER_VOICE ? COURIER_MODEL_SPORTSTER_VOICE : card == &Megahertz::XJ1560 ? COURIER_MODEL_XJ1560 : COURIER_MODEL_MEGAHERTZ;
     if (rom && size == COURIER_V92_ROM_SIZE && !std::memcmp(rom + size - 16, "\xfa\xba\xa4\xff", 4)) return COURIER_MODEL_V92;
     // Every one opens the reset vector with CLI and MOV DX,0FFA4h.
     if (!rom || size != COURIER_ROM_SIZE || std::memcmp(rom + size - 16, "\xfa\xba\xa4\xff", 4) ||
         std::search(rom, rom + size, name, name + sizeof name - 1) == rom + size)
         return -1;
+    static constexpr char pcmcia[] = "USRobotics Courier V.Everything PCMCIA";
+    if (!std::memcmp(rom + size - 8, "\xea\xc3\x19\x00\xfc", 5) &&
+        std::search(rom, rom + size, pcmcia, pcmcia + sizeof pcmcia - 1) != rom + size)
+        return COURIER_MODEL_PCMCIA;
     // The firmware sets timer 0 to 5 ms of its own board's clock, a quarter of
     // which the timer counts: MOV word ptr [0FF32h],count.
     static const uint8_t set[] = {0xc7, 0x06, 0x32, 0xff};
@@ -599,7 +652,7 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
     const bool rom_3453b = dsp_rom && dsp_size == COURIER_DSP_ROM_SIZE && !std::memcmp(dsp_rom, "\x80\x79\xd5\x0d", 4);
     if (const auto *card = MegahertzBoard::recognise(rom, size)) {
         // The Sportster 33600's starts as the 3453B's does, and has more after it.
-        const bool its_own = card == &Megahertz::SPORTSTER ? dsp_rom && dsp_size == COURIER_SPORTSTER_DSP_ROM_SIZE && !std::memcmp(dsp_rom, "\x80\x79", 2) : rom_3453b;
+        const bool its_own = card->processor == courier::C5xCore::Model::SPORTSTER ? dsp_rom && dsp_size == COURIER_SPORTSTER_DSP_ROM_SIZE && !std::memcmp(dsp_rom, "\x80\x79", 2) : rom_3453b;
         return dsp_rom && !its_own ? nullptr : new MegahertzBoard(*card, rom, size, dsp_rom, settings);
     }
     const bool v92 = model == COURIER_MODEL_V92;
@@ -638,12 +691,13 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
         std::memcpy(modem->eeprom.data.data(), settings ? settings : FACTORY_SETTINGS, COURIER_SETTINGS_SIZE);
         if (sportster) vi_settings(modem->eeprom.data.data());
     }
-    if (dsp_rom) modem->dsp = std::make_unique<SignalProcessor>(dsp_rom, v92, early_b);
+    if (dsp_rom) modem->dsp = std::make_unique<SignalProcessor>(dsp_rom, v92, early_b, modem->pcmcia);
     modem->sportster = sportster;
     if (modem->sportster && dsp_rom) {
         const auto *voice_rom = separate_audio ? dsp_rom + COURIER_DSP_ROM_SIZE : dsp_rom;
         modem->audio = std::make_unique<SignalProcessor>(voice_rom, false, false);
         modem->audio->voice_codec = true;
+        modem->audio->protect_voice_predictor(true);
     }
     modem->reset();
     return modem.release();
@@ -674,6 +728,12 @@ size_t courier_line_write(courier_t *m, const int16_t *samples, size_t count) {
     return m->telephone() ? queue_pcm(m->telephone(), samples, count) : count;
 }
 void courier_set_handset(courier_t *m, int lifted) { m->handset(lifted != 0); }
+void courier_set_voice_stability(courier_t *m, int enabled) {
+    if (auto *voice = m->voice()) voice->protect_voice_predictor(enabled != 0);
+}
+void courier_set_voice_echo_cancellation(courier_t *m, int enabled) {
+    if (auto *voice = m->voice()) voice->use_firmware_echo(enabled != 0);
+}
 static Telephone *local_audio(courier_t *m) { return m->voice() ? m->voice() : m->local(); }
 size_t courier_voice_write(courier_t *m, const int16_t *samples, size_t count) {
     Telephone *local = local_audio(m);

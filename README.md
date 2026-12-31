@@ -1845,25 +1845,198 @@ reported by `AT-SPH?`. The experimental `courier_voice_write` and
 `courier_voice_read` functions expose 8 kHz microphone and earpiece PCM
 separately from the telephone line. Gain and routing are uncalibrated.
 
-**Voice limitation.** Speech needs a routine at word 07B1 of the audio DSP's
-mask ROM, where the Courier dump contains zeros; without it lifting the
-handsets can reset the caller. From its callers it is a sine lookup. With a
-made-up ROM that supplies one, speech crosses both ways during an exact
-file transfer, at six of eight answer times tried; at the others it does not
-start. Supply two concatenated 16 KiB images in the DSP file, modem first and
-voice second. A dump of the Vi's audio ROM is still needed. On blank settings
-use `AT-SSN1-SSB2-SAD2`, without equals signs, or the audio DSP fails.
+#### Two-way voice test without Sportster hardware
+
+The Courier mask ROM is blank at word 07B1, where the Vi audio DSP calls
+a tone generator. The experimental DSP builder copies the known 20 MHz
+Courier dump and adds a C5x routine and a 256-entry sine table to the
+voice copy. It leaves the modem copy and original files unchanged.
+The lookup approximates the missing routine. Its precision, level and
+timing have not been checked against a physical Vi.
+
+```sh
+python3 -m courier_emu.sportster --dsp-pair dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin vi-dsp.bin
+courieremulib/build/courier_pair --dsvd sportster.rom vi-dsp.bin - 40 5000 - \
+  'AT&F1-SSE=1-SSN1-SSB2-SAD2' 'AT&F1-SSE=1-SSN1-SSB2-SAD2'
+```
+
+Use the settings as shown on blank NVRAM. The test lifts the caller's
+handset one second after both modems report CONNECT and the answerer's
+at three seconds. Use `--dsvd=2500` to try a different answer time in
+milliseconds (1000–4000). The caller feeds 700 Hz to its microphone
+and the answerer feeds 1100 Hz. Each earpiece must reproduce the remote
+tone above local leakage and go quiet at that frequency after mute.
+Each end must receive data during the tones and the entire payload must
+match.
+
+Use `--dsvd=1000` for simultaneous pickup. Both switches change at the
+same simulated time. In the December Vi a status poll at BC5B can expire
+while the voice DSP finishes a tone. The supervisor sends command 0101
+but the DSP is still waiting at 87CA for a status acknowledgment.
+The emulator allows one 5 ms frame for normal service, then acknowledges
+a late zero status during the next frame if the handset is still up.
+This is an emulation workaround. Physical board behavior is unverified.
+
+#### Testing spoken audio
+
+Use distinct mono 8 kHz signed little-endian 16-bit raw PCM clips, each
+1 to 60 seconds long. For example, prepare each input with
+`ffmpeg -i caller.wav -ar 8000 -ac 1 -f s16le caller.pcm`. Leave headroom
+for the codec. Run from a directory where the two output WAVs can be written.
+
+```sh
+courieremulib/build/courier_pair --dsvd=1000 --speech caller.pcm answer.pcm vi-rx \
+  sportster.rom vi-dsp.bin - 65 55000 - \
+  'AT&F1-SSE=1-SSN1-SSB2-SAD2' 'AT&F1-SSE=1-SSN1-SSB2-SAD2'
+```
+
+Listen to `vi-rx-caller.wav` for what the caller heard from the answerer
+and `vi-rx-answerer.wav` for the reverse. Both clips play simultaneously.
+The check compares each received 20 ms RMS envelope against both inputs,
+allowing up to 500 ms of delay. It requires a correlation above 0.55
+with the remote input and at least 0.10 above the local one. This checks
+direction and timing. The test also rejects full-scale samples in either
+recording. Serial transfer starts half a second before speech. Both ends
+must receive data in every complete second of shared speech, including
+the final second of overlap, and finish with an exact byte match. Listen for distortion
+below full scale as well.
+
+The example sends 55,000 bytes per direction for roughly 15 seconds of
+speech. For longer clips increase the payload and call timeout. Allow
+about 4,000 bytes per second of speech and 40 seconds plus twice the
+clip duration for the call. Capture starts half a second before speech
+and includes at least a second after the longer input ends.
+
+For a minute-long test use two 960,000-byte inputs and replace
+`65 55000` with `150 210000`. To measure bleed, include a few seconds of
+digital silence at different times in each input. The test reports RMS
+earpiece level in 20 ms windows when the remote microphone has been
+silent for at least 500 ms and local microphone RMS exceeds 500 counts.
+This includes codec noise and any delayed sound.
+
+The emulated handset reserves 9 dB of microphone headroom and adds
+low-level deterministic noise to active samples before encoding. This
+mitigates loud bursts seen with synthesized speech. For isolated PCM,
+a one-pole microphone filter reduces gain by 3.5 dB at 4 kHz.
+
+The default PCM input assumes separate microphone and earpiece streams. The December 1995 Vi firmware normally estimates
+acoustic echo from the last 64 playback samples. During simultaneous
+speech this filter can learn a false echo path. When the microphone
+falls silent it subtracts the predicted echo, sending a faint inverted
+copy of playback back to the other end.
+
+On pickup, the emulator recognizes the Vi routine at 832F and temporarily
+clears the firmware's FD18 echo cancellation switch. On hangup it restores
+the switch. This also bypasses earpiece expansion so quiet speech passes
+through. If a physical microphone picks up speaker audio, call
+`courier_set_voice_echo_cancellation(m, 1)` before pickup to retain the
+firmware canceller and the earlier downward expander.
+The WAVs include that processing. The earpiece resampler reserves 1 dB
+for peaks between converter samples before rounding to 16 bits. Strong
+peaks bypass the expander so it cannot conceal full-scale output.
+
+For isolated playback, a limiter measures the most recent 4 ms of raw
+DAC audio. Above 3000 RMS in signed 16-bit units it lowers the earpiece
+gain, using the resampler's existing 6 ms delay for lookahead. It holds
+the reduction for 6 ms and releases with a 15 ms time constant. This
+reduces short, loud synthesis bursts without adding latency. It can also
+reduce loud speech. Use the raw `-dac.wav` trace to check for decoder
+overload. Both acoustic comparison modes below bypass the limiter.
+
+The Vi's SSB2 receive queue targets two 60 ms packets. The firmware
+at 8559 checks the queue before playout. With the default threshold,
+two above-target readings can send it to 84B4 to dequeue twice. A later
+low queue can send it to 84F5 to repeat the previous packet. Both
+decisions can occur even when every mailbox byte arrived in order.
+
+For the December 1995 Vi's two-frame SSB2 mode, the experimental
+receiver guard raises the high-queue count threshold (FD2E) from two
+to four. The two-packet target, four-packet capacity and low-queue
+threshold stay unchanged. This gives brief arrival jitter time to
+settle, at the cost of slower correction if the queue stays high.
+The trace log counts skip and repeat status across the entire call,
+including startup before speech. Use `--trace-firmware` or disable
+`courier_set_voice_stability` before pickup to restore both the original
+queue behavior and predictor interpolation.
+
+The December 1995 Vi decoder occasionally interpolates an unstable
+eight-tap Q12 predictor between two stable frames. The predictor
+guard checks the first two 60-sample subframes with a Schur
+step-down test when the synthesis routine maps its coefficients into
+program memory at 97FC. If an interpolated predictor is unstable and
+the current frame's endpoint is stable, the guard uses that endpoint.
+It leaves the packet bytes, C5x accumulator saturation and SACH shift
+semantics unchanged. This changes firmware synthesis and is enabled
+by default. For an uncorrected comparison use `--trace-firmware` in
+place of `--trace-speech`, or call `courier_set_voice_stability(m, 0)`
+before the call. `--trace-firmware` also restores acoustic echo cancellation.
+Use `--trace-echo` for the previous acoustic handset path, with its
+echo canceller and expander, without the isolated input filter, and
+with the predictor guard enabled.
+
+A separate 16 KiB voice mask ROM can also be concatenated after the modem
+ROM in place of the experimental pair. With only the unmodified Courier
+dump, lifting the handsets can reset the caller.
 
 Speech is DSP Group TrueSpeech 8.5, which ffmpeg decodes. On the line it is
 LAPM with a second address, 83 from the caller and 81 from the answerer:
 an XID whose user data is `DSVD10`, a SABME from each end as its handset is
 lifted, then UI frames of a sequence octet and two 32-byte speech frames.
 
+#### Separating the codec, link and handset
+
+Replace `--speech` with `--trace-speech` in the example above. Use the
+8 kHz TrueSpeech, SSN1 and SSB2 settings shown there. Then run
+`python3 tools/sportster_voice.py vi-rx` with FFmpeg on PATH. Each side
+gets the following files under its own prefix, for example `vi-rx-caller`.
+
+* `-mic.wav` and `-dac.wav` start at the common CONNECT point. These
+  capture the analog input monitor before the ADC gain and the DSP
+  output before handset resampling and expansion.
+* `-tx.bin` and `-rx.bin` hold 65-byte packets at the two directions of
+  the voice DSP mailbox. The comparison checks each received packet
+  against the other end's transmitted bytes, including the sequence
+  octet. It reports outstanding packets at call termination separately.
+* `-truespeech.wav` contains the received compressed frames. FFmpeg
+  decodes the complete stream to `-decoded.wav` to preserve codec state.
+  The script aligns it with the DAC using the energy envelope followed
+  by sample correlation. `-reference.wav` and `-native.wav` cover the
+  same interval as the normal earpiece recording. Alignment is estimated
+  and can fail on silence or repeated tones.
+
+The script reports residual audio during remote microphone silence and
+flags 30 ms windows where the native RMS exceeds 6000 counts and four
+times the independent decode. These are investigation thresholds. A
+difference can also come from the reference decoder. FFmpeg 8.1.2 and
+the development version tested here use different interpolation and
+excitation history updates. Record the decoder version alongside each
+comparison. Shared
+artifacts may already be encoded by the transmitting DSP. Independent
+decoding cannot establish whether the encoder matches physical hardware.
+
+For a double-talk regression, use `--trace-speech` and run
+`python3 tools/sportster_voice.py --check-isolation vi-rx`. Start with both
+people speaking together, then give each a separate silent pause while
+the other keeps speaking. The check requires 500 ms of cumulative
+simultaneous activity, skips the first 500 ms of each pause and requires
+at least 500 ms of local-only activity in each direction. Both independent
+decode and native DAC residuals must be at or below -75 dBFS. This measures
+the return signal before earpiece processing. The trace log also counts
+nonzero FIR estimates and their sign-inverted residuals during silence.
+
+To check one-way leakage, supply one all-zero PCM file of the same length.
+In trace mode the silent direction requires residual below -60 dBFS during
+local speech. The active direction still has to pass the regular checks.
+A failed audio check leaves the captures available for diagnosis.
+
 Configure courieremulib with `-DSPORTSTER_ROM=/absolute/path/to/sportster.rom`
 and `-DCOURIER_DSP_ROM=/absolute/path/to/c5x-onchip-rom-8k.bin`, build
 `sportster_test` and `courier_pair`, then run `ctest -R sportster-` in the
 build directory. The tests cover command replies, handset state, codec rate,
-PCM buffer cadence and the paired data call.
+PCM buffer cadence and the paired data call. Add
+`-DSPORTSTER_DSP_PAIR=/absolute/path/to/vi-dsp.bin` to include the
+staggered and simultaneous tone tests. Set `SPORTSTER_CALLER_PCM` and
+`SPORTSTER_ANSWER_PCM` to the input paths to also run `sportster-speech`.
 
 For a guest-side test, use an 86Box build that offers `Sportster Vi 33600 DSVD`
 as firmware for its `US Robotics Internal Modem`. `tools/86box_roms.py` puts

@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from courier_emu import sportster, xmd  # noqa: E402
+from courier_emu import courier_sdl, sportster, xmd  # noqa: E402
 
 UPDATES = "firmware/legacy-usrobotics/"
 # The supervisor's version, and a dump, an XMD, or a self-extracting archive with one.
@@ -29,6 +29,7 @@ SOURCES = {
     "courier403_25.bin": ("7.4.16", UPDATES + "ID25C403/ID25_403.XMD"),
     "courier7314_25.bin": ("7.3.14", "dumps/courier-2806-25mhz-flash-20260912/courier-board.rom"),
 }
+PCMCIA = "docs/usrdl/sdl0716.exe"
 SPORTSTER = "docs/usrdl/dsvd-sdl.exe"
 DSP = "dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin"
 
@@ -55,6 +56,8 @@ def main() -> None:
         if xmd.programmed(image) != image:
             raise SystemExit(f"{name}: the checksums are wrong")
         images[target / "courier" / name] = (image, version)
+    pcmcia = courier_sdl.load_package(ROOT / PCMCIA)
+    images[target / "courier" / "courier716_pcmcia.bin"] = (pcmcia, "7.1.6 PCMCIA")
     images[target / "courier" / "tms320c5x.bin"] = ((ROOT / DSP).read_bytes(), "signal processor")
     with zipfile.ZipFile(ROOT / SPORTSTER) as archive:
         image, _ = sportster.extract(archive.read("SDL.EXE"))

@@ -11,6 +11,9 @@
 #include <vector>
 
 #include "c5x_core.h"
+#include "voice_trace.hpp"
+#include "voice_lpc.hpp"
+#include "voice_level.hpp"
 
 namespace courier_board {
 
@@ -71,7 +74,7 @@ public:
     // The line sample for the next eighth of a millisecond. It is for a moment
     // far enough back that every codec sample around it has arrived. When none
     // come, as with the codec in reset, it is silence.
-    int16_t take(double spacing) {
+    int16_t take(double spacing, double gain = 1) {
         const double at = next_ - HALF * std::max<double>(spacing, CYCLES_PER_LINE_SAMPLE);
         next_ += CYCLES_PER_LINE_SAMPLE;
         const double reach = HALF * spacing;
@@ -86,7 +89,7 @@ public:
             if (i >= HALF * STEPS) break;
             sum += p.value * (kernel_[i] + (t - double(i)) * (kernel_[i + 1] - kernel_[i]));
         }
-        return int16_t(std::lround(std::clamp(sum, -32768.0, 32767.0)));
+        return int16_t(std::lround(std::clamp(sum * gain, -32768.0, 32767.0)));
     }
 
 private:
@@ -112,6 +115,10 @@ private:
 };
 
 // The telephone line and the speaker, at LINE_RATE.
+// The line's full scale is the AC01's, +8.75 dBm. The Si3034's is 1 V peak,
+// -0.79 dBm, which it receives as 0.9 dB below full scale.
+constexpr double SI_TRANSMIT = 0.3334, SI_RECEIVE = 2.704;
+
 struct Telephone {
     std::deque<int16_t> line_in, line_out, speaker_out;
 };
@@ -119,13 +126,14 @@ struct Telephone {
 class SignalProcessor : public Telephone {
 public:
     Mailbox mailbox;
+    VoiceTrace *trace = nullptr;
     bool off_hook = false, ringing = false, voice_codec = false;
     // Register 18 of the Si3034 has its ring detector rectify both halves.
     bool rectifies_ring() const { return core_.codec_register(18) & 0x02; }
     double speaker_gain = 0;
 
     // The early 3453B combines a C51-class DSP with the Si3034 line side.
-    SignalProcessor(const uint8_t *rom, bool v92, bool early_b)
+    SignalProcessor(const uint8_t *rom, bool v92, bool early_b, bool pcmcia = false)
         : v92_(v92), early_b_(early_b), core_(v92 && !early_b ? courier::C5xCore::Model::C52 : courier::C5xCore::Model::C51) {
         const size_t size = v92 && !early_b ? 0x1000 : 0x2000;
         std::vector<uint16_t> words(size);
@@ -138,6 +146,7 @@ public:
             }
         } else
             core_.configure_rom_codec(true);
+        core_.set_asic_codec_direct_divider(pcmcia);
         core_.load_rom(words.data(), size);
         core_.set_mpmc_pin(0);
         core_.set_poll_ports(0x56); // the mailbox flags: advance() ends before the 80186 changes them
@@ -146,8 +155,29 @@ public:
         restart();
     }
 
+    void protect_voice_predictor(bool enabled) {
+        core_.set_b0_map_hook(enabled ? stabilize_vi : nullptr);
+    }
+
     bool xf() const { return core_.xf(); }
-    void bio(bool low) { core_.set_bio_low(low); }
+    void use_firmware_echo(bool enabled) { firmware_echo_ = enabled; }
+    void bio(bool low) {
+        core_.set_bio_low(low);
+        // The Vi's FD18 switch gates the 64-tap acoustic echo estimator
+        // at 9DAB. With isolated PCM there is no acoustic path to learn.
+        // Double talk can train nonzero taps, which then subtract a copy
+        // of playback even from a silent mic. Use the firmware's own bypass.
+        if (low && voice_codec && !firmware_echo_ && core_.program(0x832f) == 0x1018 &&
+            core_.program(0x8332) == 0x7a80 && core_.program(0x8333) == 0x9dab &&
+            core_.data(0xfd18) == 1) {
+            core_.set_data(0xfd18, 0);
+            playback_ = {};
+            echo_bypassed_ = true;
+        } else if (!low && echo_bypassed_) {
+            if (core_.data(0xfd18) == 0) core_.set_data(0xfd18, 1);
+            echo_bypassed_ = false;
+        }
+    }
 
     // Pins from the 80186's port 1, all active low.
     void pins(bool reset, bool nmi, bool int1) {
@@ -203,9 +233,6 @@ private:
     static constexpr size_t KEEP = LINE_RATE;
     // 11.4 dB from the codec to the line, CourierEmu's figure from the parts.
     static constexpr double TRANSMIT_LOSS = 0.2692;
-    // The line's full scale is the AC01's, +8.75 dBm. The Si3034's is 1 V peak,
-    // -0.79 dBm, which it receives as 0.9 dB below full scale.
-    static constexpr double SI_TRANSMIT = 0.3334, SI_RECEIVE = 2.704;
 
     const bool v92_, early_b_;
     courier::C5xCore core_;
@@ -215,11 +242,84 @@ private:
     // takes exactly eight.
     uint64_t next_line_ = CYCLES_PER_LINE_SAMPLE / 2;
     double spacing_ = courier::AC01_POWERUP_FRAME_PERIOD_CYCLES;
+    // December 1995 Vi synthesis routine. The first two 60-sample
+    // subframes can interpolate between stable predictors through an
+    // unstable one. In that case use the current frame's stable endpoint.
+    // This is a receiver workaround, not an instruction saturation rule.
+    static void stabilize_vi(courier::C5xCore &cpu) {
+        if (cpu.program_counter() != 0x97fd || cpu.program(0x980c) != 0xab90 ||
+            cpu.program(0x980d) != 0xbe04 || cpu.program(0x9810) != 0xbe5b) return;
+        const auto table = cpu.register_value(0x1f);
+        // Vi SSB2 uses two 30 ms frames per packet. At 856B the DSP
+        // counts above-target queue readings. Two early arrivals can
+        // trigger a double dequeue (84B4), then a repeat (84F5). Give
+        // transient jitter four packet periods before advancing playout.
+        // Keep the low-water threshold and the four-packet cap intact.
+        if (table == 0xfe00 && cpu.program(0x84b5) == 0x8587 &&
+            cpu.program(0x84b7) == 0x8587 && cpu.data(0xfd23) == 2 &&
+            cpu.data(0xfd27) == 1 && cpu.data(0xfd28) == 2 &&
+            cpu.data(0xfd2a) == 4 && cpu.data(0xfd2e) == 2)
+            cpu.set_data(0xfd2e, 4);
+        if (table != 0xfe00 && table != 0xfe08) return;
+        const int base = 0x100 + table - 0xfe00;
+        VoicePredictor interpolated, current;
+        for (int i = 0; i < 8; ++i) interpolated[i] = int16_t(cpu.data(base + i));
+        if (stable_predictor(interpolated)) return;
+        for (int i = 0; i < 8; ++i) current[i] = int16_t(cpu.data(0x110 + i));
+        if (!stable_predictor(current)) return;
+        for (int i = 0; i < 8; ++i) cpu.set_data(base + i, uint16_t(current[i]));
+    }
+
+    // Experimental handset processing at 8 kHz. Reduce low-level sidetone
+    // only while the local microphone is active, including a 300 ms tail.
+    struct Handset {
+        int active = 0;
+        double power = 0, gain = 1;
+        uint32_t noise_state = 1;
+        double filtered = 0, hp1 = 0, hp2 = 0;
+
+        int16_t earpiece(int16_t sample, int16_t mic) {
+            if (std::abs(int(mic)) > 1000) active = 2400;
+            power += (double(sample) * sample - power) / 32;
+            // Downward expansion with 1 ms opening and 12 ms closing.
+            const double target = active ? std::min(1.0, 0.18 + power / (800 * 800)) : 1.0;
+            if (active) --active;
+            gain += (target - gain) / (target > gain ? 8 : 96);
+            // Pass strong transients and any converter clipping intact.
+            if (std::abs(int(sample)) >= 4096) gain = 1;
+            return int16_t(std::lround(sample * gain));
+        }
+
+        int16_t microphone(int16_t sample, bool isolated) {
+            // Approximate handset rolloff for direct digital input. This
+            // one-pole filter has unity DC gain and is down 3.5 dB at 4 kHz.
+            if (isolated) {
+                // 200 Hz, second-order Butterworth high-pass at 8 kHz.
+                const double x = 0.894858606 * sample;
+                const double y = x + hp1;
+                hp1 = hp2 - 2 * x + 1.778631778 * y;
+                hp2 = x - 0.800802647 * y;
+                filtered += 0.8 * (y - filtered);
+            }
+            else filtered = sample;
+            // Allow 9 dB of ADC headroom. Approximate a -59 dBFS noise
+            // floor on active samples while preserving exact silence.
+            const int level = int(std::lround(filtered * 0.354813389));
+            if (!level) return 0;
+            noise_state = 1664525u * noise_state + 1013904223u;
+            return int16_t(level + int(noise_state >> 25) - 64);
+        }
+    } handset_;
+    VoiceLevel playback_;
+    bool firmware_echo_ = false, echo_bypassed_ = false;
     bool reset_ = true, nmi_ = false, int1_ = false, stopped_ = false;
     uint64_t faults_ = 0;
 
     void restart() {
         core_.reset();
+        handset_ = {};
+        playback_ = {};
+        echo_bypassed_ = false;
         stopped_ = false;
         core_.configure_line_frame_interrupt(FRAME_INTERRUPT, 0xffff);
         core_.set_line_input_rate(LINE_RATE, 4, false);
@@ -239,21 +339,39 @@ private:
         for (size_t i = 0; i < n; ++i) {
             const double when = latest - spacing_ * double(n - 1 - i);
             transmit_.put(when, int16_t(core_.line_tx_samples()[i]));
+            if (voice_codec && echo_bypassed_) playback_.observe(int16_t(core_.line_tx_samples()[i]));
             monitor_.put(when, heard[i]);
+            if (trace) {
+                // FD5D is the high-passed mic. At 9DC2..9DC4 the Vi forms
+                // FD5E = FD5D - FD65 before encoding. Snapshot the last ISR.
+                trace->observe_echo(heard[i], core_.data(0xfd18) == 1,
+                                    int16_t(core_.data(0xfd5d)), int16_t(core_.data(0xfd65)),
+                                    int16_t(core_.data(0xfd5e)));
+                if (core_.data(0xfd23) == 2 && core_.data(0xfd27) == 1)
+                    trace->observe_playout(core_.data(0xfd24), core_.data(0xfd25), core_.data(0xfd26));
+                trace->microphone.push_back(heard[i]);
+                trace->dac.push_back(int16_t(core_.line_tx_samples()[i]));
+            }
         }
         core_.clear_line_tx();
     }
     void line_sample() {
         next_line_ += CYCLES_PER_LINE_SAMPLE;
         if (v92_) core_.set_si3034_line(true, off_hook, ringing);
-        const int16_t sent = transmit_.take(spacing_), heard = monitor_.take(spacing_);
-        // The local voice codec has no telephone hybrid or line attenuation.
-        if (voice_codec) push(line_out, sent);
-        else push(line_out, off_hook ? int16_t(std::lround(sent * (v92_ ? SI_TRANSMIT : TRANSMIT_LOSS))) : int16_t(0));
-        push(speaker_out, int16_t(heard * speaker_gain));
+        // Leave 1 dB for intersample peaks before rounding the reconstructed
+        // handset waveform to 16 bits. Telephone line levels stay calibrated.
+        const double level = voice_codec && echo_bypassed_ ? playback_.gain() : 1.0;
+        const int16_t sent = transmit_.take(spacing_, voice_codec ? 0.891250938 * level : 1.0);
+        const int16_t heard = monitor_.take(spacing_);
         int16_t in = 0;
         if (!line_in.empty()) { in = line_in.front(); line_in.pop_front(); }
+        // Isolated PCM needs no output expansion. Keep soft consonants
+        // intact and let the trace expose any remaining return signal.
+        if (voice_codec) push(line_out, echo_bypassed_ ? sent : handset_.earpiece(sent, in));
+        else push(line_out, off_hook ? int16_t(std::lround(sent * (v92_ ? SI_TRANSMIT : TRANSMIT_LOSS))) : int16_t(0));
+        push(speaker_out, int16_t(heard * speaker_gain));
         if (reset_ || stopped_) return;
+        if (voice_codec) in = handset_.microphone(in, echo_bypassed_);
         // On hook the transmitter comes straight back to the receiver, which
         // is what the self test listens for. Off hook the line takes most of
         // it; the 20 dB is CourierEmu's assumption, not a measurement.

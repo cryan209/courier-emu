@@ -24,6 +24,7 @@ static std::vector<uint8_t> load(const char *path) {
 struct End {
     courier_t *modem = nullptr;
     const char *name = "";
+    bool pcmcia = false;
     std::string received, to_send;
     int16_t out[8]{}, in[8]{};
 
@@ -116,12 +117,18 @@ int main(int argc, char **argv) {
         const auto rom = load((e == &caller || comma == std::string::npos ? roms.substr(0, comma) : roms.substr(comma + 1)).c_str());
         e->modem = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, COURIER_BOARD_INTERNAL);
         if (!e->modem) { std::fprintf(stderr, "not a Courier's ROMs\n"); return 2; }
-        courier_set_line(e->modem, 19200, 8, 'N', 1);
+        e->pcmcia = courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_PCMCIA;
+        // SDL0716 responds at 115200 on the emulated serial link.
+        courier_set_line(e->modem, e->pcmcia ? 115200 : 19200, 8, 'N', 1);
         courier_set_signals(e->modem, COURIER_DTR | COURIER_RTS);
     }
     exchange.outcome = Exchange::RING;
     run(6000);
     for (End *e : {&caller, &answerer}) {
+        if (e->pcmcia) {
+            command(*e, "ATV1");
+            expect(*e, "OK", 2000);
+        }
         command(*e, "AT+FCLASS=1");
         expect(*e, "OK", 2000);
         // Class 1 turns on XON/XOFF, which would take the 13 out of a frame.
@@ -146,10 +153,12 @@ int main(int argc, char **argv) {
     // The Sportster Vi loses the last 6 to 15 of what it sends.
     static constexpr char END_OF_PAGE[] = "\x00\x08\x80\x00\x08\x80\x00\x08\x80";
     const std::string rtc(END_OF_PAGE, sizeof END_OF_PAGE - 1);
-    send(caller, page + rtc);
+    // SDL0716 can stop before its last symbols reach the line. Send zero
+    // fill after RTC so the truncated bits are not part of the page or RTC.
+    send(caller, page + rtc + std::string(caller.pcmcia ? 16 : 0, '\0'));
     expect(answerer, "CONNECT", 8000);
     // The line has no bytes, so the page can start at any bit.
-    const std::string sent = bits(page + rtc.substr(0, 6));
+    const std::string sent = bits(page + (caller.pcmcia ? rtc : rtc.substr(0, 6)));
     const std::string got = bits(receive(answerer, int(page.size()) * 4 + 8000));
     const bool same = got.find(sent) != std::string::npos;
     std::printf("%7.3f  a page of %zu bytes at %s: %s\n", now / 1000.0, page.size(), speed.c_str(), same ? "correct" : "WRONG");

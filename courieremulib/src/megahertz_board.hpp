@@ -30,16 +30,16 @@ public:
     static_assert(COURIER_MEGAHERTZ_ROM_SIZE == Megahertz::XJ5560.flash.size && COURIER_XJ1560_ROM_SIZE == Megahertz::XJ1560.flash.size &&
                   COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE && COURIER_SPORTSTER_ROM_SIZE == Megahertz::SPORTSTER.flash.size &&
                   COURIER_SPORTSTER_DSP_ROM_SIZE == Megahertz::SPORTSTER.rom_words * 2 &&
-                  COURIER_SPORTSTER_VOICE_ROM_SIZE == Megahertz::SPORTSTER_VOICE.flash.size);
+                  COURIER_SPORTSTER_VOICE_ROM_SIZE == Megahertz::SPORTSTER_VOICE.flash.size && COURIER_SPORTSTER_56K_ROM_SIZE == Megahertz::SPORTSTER_56K.flash.size);
 
     // It starts with `mar *, ar1` and `ldp #0`, then sets its wait states. The
     // firmware's own file leaves out the empty end of the flash. NULL if not a card's.
     static const Megahertz::Card *recognise(const uint8_t *rom, size_t size) {
         // USRobotics' update for a Sportster is what goes at 4004h, and starts likewise.
-        for (const auto *card : {&Megahertz::SPORTSTER, &Megahertz::SPORTSTER_VOICE}) {
+        for (const auto *card : {&Megahertz::SPORTSTER_SI, &Megahertz::SPORTSTER, &Megahertz::SPORTSTER_56K, &Megahertz::SPORTSTER_VOICE}) {
             const size_t start = size == card->flash.size ? UPDATE : 0;
             if (size <= start + 6 || size > card->flash.size || std::memcmp(rom + start, "\x89\x8b\x00\xbc\x2a\xae", 6)) continue;
-            if (!card->voice ? says(rom, size, "33600 FAX EXT)") : says(rom, size, "Sportster Voice 56000") || says(rom, size, "56K Voice EXT")) return card;
+            if (card->si3034 ? says(rom, size, "DAA FAILURE") : card == &Megahertz::SPORTSTER ? says(rom, size, "33600 FAX EXT)") : card == &Megahertz::SPORTSTER_56K ? says(rom, size, "56K FAX EXT Rev.") : says(rom, size, "Sportster Voice 56000") || says(rom, size, "56K Voice EXT")) return card;
         }
         if (size < 6 || std::memcmp(rom, "\x89\x8b\x00\xbc\x2a\xae", 6)) return nullptr;
         for (const auto *card : {&Megahertz::XJ5560, &Megahertz::XJ1560})
@@ -49,13 +49,13 @@ public:
 
     MegahertzBoard(const Megahertz::Card &card, const uint8_t *rom, size_t size, const uint8_t *dsp_rom, const uint8_t *settings)
         : card_(card, whole(card, rom, size, settings), words(card, dsp_rom)) {
-        if (!card.external) return;
+        if (!card.external || card.si3034) return;
         // A new Courier's settings, of the same size, would be nonsense to it.
         uint8_t *chip = card_.eeprom.data.data();
         if (settings && std::memcmp(settings, FACTORY_SETTINGS, COURIER_SETTINGS_SIZE)) std::memcpy(chip, settings, COURIER_SETTINGS_SIZE);
         else {
             card_.eeprom.data.fill(0xff);
-            if (card.voice) return; // laid out otherwise, and blank they take &F0
+            if (card.flash.size != Megahertz::SPORTSTER.flash.size) return; // laid out otherwise, and blank they take &F0
             std::memcpy(chip, SPORTSTER_SETTINGS, sizeof SPORTSTER_SETTINGS);
             std::memcpy(chip + 0xfc, SPORTSTER_SUM, sizeof SPORTSTER_SUM);
         }
@@ -122,7 +122,7 @@ public:
     unsigned status() const override {
         return (card_.clear_to_send() ? COURIER_CTS : 0) | (card_.data_set_ready() ? COURIER_DSR : 0) | (card_.carrier() ? COURIER_DCD : 0);
     }
-    const uint8_t *settings() const override { return card_.card.external ? card_.eeprom.data.data() : card_.flash.data() + card_.card.settings; }
+    const uint8_t *settings() const override { return card_.card.external && !card_.card.si3034 ? card_.eeprom.data.data() : card_.flash.data() + card_.card.settings; }
     const uint8_t *rom(uint64_t &changes) const override {
         changes = card_.firmware_changes;
         return card_.flash.data();
@@ -164,6 +164,7 @@ private:
         if (card.external) {
             if (size != card.flash.size) flash.insert(flash.begin(), UPDATE, 0xff);
             flash.resize(card.flash.size, 0xff);
+            if (settings && card.si3034) std::memcpy(flash.data() + card.settings, settings, COURIER_MEGAHERTZ_SETTINGS_SIZE);
             return flash;
         }
         flash.resize(card.flash.size, 0xff);

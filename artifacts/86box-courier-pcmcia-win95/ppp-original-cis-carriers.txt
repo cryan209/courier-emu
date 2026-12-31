@@ -1,0 +1,6 @@
+Softmodem: Dialed '0000' -> local IP (1)
+Softmodem: Answering call with v90modem (u-law, mode=v34, V.8bis off)
+Softmodem: CONNECT 33600 (V34, down 33600 / up 33600)
+Softmodem: Dialed '0000' -> local IP (1)
+Softmodem: Answering call with v90modem (u-law, mode=v34, V.8bis off)
+Softmodem: CONNECT 33600 (V34, down 33600 / up 33600)

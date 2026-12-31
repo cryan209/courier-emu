@@ -1,6 +1,6 @@
 // The Megahertz cards' flash: the XJ5560's is an Am29F400B-B, 512 KB with the
 // small blocks at the bottom, and the XJ1560's an Am29F200B-T, 256 KB with them
-// at the top. The firmware also knows Intel's 28F400BX and others, but only a
+// at the top. The V5 Sportsters save as an F200B-B lets them, with these at the bottom. The firmware also knows Intel's 28F400BX and others, but only a
 // chip that wants AMD's unlocking writes can be on every card: TC204 copies its
 // code to RAM with the wrong end address (0:805d) and runs on into the flash,
 // where Intel's part would take what it writes for commands.
@@ -18,6 +18,7 @@ public:
         uint32_t small, blocks[5]; // where the small blocks are; the others have 64 KB
     };
     static constexpr Part F400_BOTTOM{0x80000, 0x22ab, 0, {0, 0x4000, 0x6000, 0x8000, 0x10000}};
+    static constexpr Part F200_BOTTOM{0x40000, 0x2257, 0, {0, 0x4000, 0x6000, 0x8000, 0x10000}};
     static constexpr Part F200_TOP{0x40000, 0x2251, 0x30000, {0x30000, 0x38000, 0x3a000, 0x3c000, 0x40000}};
     uint64_t changes = 0;
 

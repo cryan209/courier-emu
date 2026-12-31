@@ -2422,7 +2422,11 @@ void C5xCore::op_setc_xf()
 
 void C5xCore::op_setc_cnf()
 {
-	if (!m_st1.cnf) invalidate_maps();
+	if (!m_st1.cnf)
+	{
+		if (m_b0_map_hook) m_b0_map_hook(*this);
+		invalidate_maps();
+	}
 	m_st1.cnf = 1;
 
 	CYCLES(1);

@@ -1,9 +1,10 @@
 from hashlib import sha256
+import struct
 from pathlib import Path
 from unittest import TestCase
 from zipfile import ZipFile
 
-from courier_emu.sportster import extract
+from courier_emu.sportster import experimental_dsp_pair, extract
 
 
 class SportsterTest(TestCase):
@@ -29,3 +30,17 @@ class SportsterTest(TestCase):
     def test_missing_second_stream_end(self):
         with self.assertRaises(ValueError):
             extract(self.loader[:0x4e106])
+
+    def test_voice_tone_lookup(self):
+        path = Path(__file__).resolve().parents[1] / 'dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin'
+        modem = path.read_bytes()
+        pair = experimental_dsp_pair(modem)
+        self.assertEqual(len(pair), 0x8000)
+        self.assertEqual(pair[:0x4000], modem)
+        voice = pair[0x4000:]
+        self.assertEqual(voice[:0xf62], modem[:0xf62])
+        self.assertEqual(voice[0xf70:0x1000], modem[0xf70:0x1000])
+        self.assertEqual(voice[0x1200:], modem[0x1200:])
+        self.assertEqual(struct.unpack_from('<256h', voice, 0x1000)[::64], (0, 32767, 0, -32767))
+        with self.assertRaises(ValueError):
+            experimental_dsp_pair(voice)

@@ -51,14 +51,20 @@ public:
         uint16_t start;
         bool external;
         bool voice; // a second AC01
+        bool detector; // of ringing, on port 8056
+        bool si3034; // the 3453s' line side, in place of the AC01
     };
-    static constexpr Card XJ5560{AmdFlash::F400_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false};
-    static constexpr Card XJ1560{AmdFlash::F200_TOP, 0x3a000, 48'000'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false}; // 1:ee94
+    static constexpr Card XJ5560{AmdFlash::F400_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false, true, false};
+    static constexpr Card XJ1560{AmdFlash::F200_TOP, 0x3a000, 48'000'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false, true, false}; // 1:ee94
     // Its boot block, below page 0's a002, is not in the updates. It has no settings here.
-    static constexpr Card SPORTSTER{AmdFlash::F200_TOP, 0x40000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false};
+    static constexpr Card SPORTSTER{AmdFlash::F200_TOP, 0x40000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, false, false};
+    // Firmware V5.6.1 and V5.11.2, the second a 56K Fax: "DAA FAILURE" with an AC01.
+    static constexpr Card SPORTSTER_SI{AmdFlash::F200_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, false, true};
+    // The external 56K Fax with firmware 11.1.17: the 33600's processor and a bigger flash.
+    static constexpr Card SPORTSTER_56K{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, true, false};
     // The external 56K Voice Sportsters. They have RAM where the 33600 has more of its ROM,
     // and a ring detector, as the cards do, and do not look at the switches.
-    static constexpr Card SPORTSTER_VOICE{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0xa002, true, true};
+    static constexpr Card SPORTSTER_VOICE{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0xa002, true, true, true, false};
     const Card &card;
     // The voice models' microphone and earpiece, or telephone, on the second codec.
     // Only voice mode uses them.
@@ -88,6 +94,7 @@ public:
             core_.load_rom(rom.data(), card.rom_words);
         }
         core_.configure_rom_codec(true);
+        if (card.si3034) core_.configure_si3034_codec();
         core_.set_mpmc_pin(1);
         core_.set_shared_window(0x0800, 0x7fff); // below it data is on the chip
         core_.set_io_callbacks([this](uint16_t port) { return read(port); },
@@ -225,7 +232,7 @@ private:
     Resampler transmit_, monitor_;
     // As the second codec has them now. In voice mode it runs at the line's rate, 8000 Hz.
     int16_t earpiece_ = 0, microphone_ = 0;
-    int16_t loudspeaker_ = 0; // the voice models' own converter, on 805a and 805b
+    int16_t loudspeaker_ = 0; // a converter besides the codec, on 805a and 805b
     uint64_t next_line_ = 0;
     double spacing_ = courier::AC01_POWERUP_FRAME_PERIOD_CYCLES;
 
@@ -247,16 +254,18 @@ private:
     void line_sample() {
         next_line_ += cycles_per_line_;
         const int16_t sent = transmit_.take(spacing_ * courier_cycle_), heard = monitor_.take(spacing_ * courier_cycle_);
-        push(line_out, off_hook() || on_phone() ? int16_t(std::lround(sent * TRANSMIT_LOSS)) : int16_t(0));
+        push(line_out, off_hook() || on_phone() ? int16_t(std::lround(sent * (card.si3034 ? SI_TRANSMIT : TRANSMIT_LOSS))) : int16_t(0));
         if (card.voice) {
             push(local.line_out, core_.codecs_split() ? earpiece_ : int16_t(0));
             microphone_ = 0;
             if (!local.line_in.empty()) { microphone_ = local.line_in.front(); local.line_in.pop_front(); }
         }
         const uint16_t mute = card.external ? latch_[9] : latch_[15]; // port 805f, or 8059, low for sound
-        push(speaker_out, card.voice ? loudspeaker_ : mute & 0x20 ? int16_t(0) : heard);
+        // M0 mutes only the codec's own way out, though 805a and 805b go on. Voice mode uses
+        // these and leaves the mute as it was: so they are taken to be heard only there.
+        push(speaker_out, core_.codecs_split() ? loudspeaker_ : mute & 0x20 ? int16_t(0) : heard);
         // Ringing current is 20 cycles a second.
-        const bool high = (!card.external || card.voice) && ringing && core_.cycle_count() / (card.clock_hz / 40) % 2;
+        const bool high = card.detector && ringing && core_.cycle_count() / (card.clock_hz / 40) % 2;
         if (high != bool(uart_.lines & RING)) {
             uart_.lines = uint16_t((uart_.lines ^ RING) | RING >> 4);
             uart_.events |= EVENT_LINES;
@@ -265,10 +274,15 @@ private:
         if (!line_in.empty()) { in = line_in.front(); line_in.pop_front(); }
         // The 33600 has no detector: it listens for the current itself, by the
         // way that leads past its open relay. How much comes through is a guess.
-        if (card.external && !card.voice && ringing && !off_hook())
+        if (!card.detector && !card.si3034 && ringing && !off_hook())
             in = int16_t(std::lround(RING_HEARD * std::sin(6.283185307179586 * 20 * double(core_.cycle_count() % card.clock_hz) / card.clock_hz)));
         // As the Courier's. A telephone's microphone and earpiece are apart.
-        core_.set_hybrid_return(off_hook() ? 26 : on_phone() ? 0 : 256, 0);
+        core_.set_hybrid_return(off_hook() ? 26 : on_phone() ? 0 : 256, !card.si3034 ? 0 : core_.codec_register(16) & 0x10 ? 3 : 24);
+        if (card.si3034) { // see SignalProcessor::line_sample, which has the same chip
+            core_.set_si3034_line(true, off_hook(), ringing);
+            core_.set_si3034_ring_data(!ringing ? 0 : core_.cycle_count() / (card.clock_hz / 40) % 2 ? 1 : -1);
+            in = off_hook() || core_.codec_register(5) & 0x08 ? int16_t(std::lround(std::clamp(in * SI_RECEIVE, -32768.0, 32767.0))) : int16_t(0);
+        }
         const uint16_t word = uint16_t(in);
         core_.queue_line_rx(&word, 1);
     }
@@ -462,7 +476,7 @@ private:
             cable_.pins(v & 0x40, cable_data());
             break;
         case 0x805a: // the high byte, last
-            if (card.voice) loudspeaker_ = int16_t(v << 8 | (latch_[11] & 0xff));
+            loudspeaker_ = int16_t(v << 8 | (latch_[11] & 0xff));
             break;
         case 0x805e:
             if (card.external && speed_.state == Speed::STARTED) {

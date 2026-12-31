@@ -11,6 +11,8 @@ An I-modem answers only with S0=1. Between two of them give --setup '*V2=1' as w
 The ROM directory needs modem/courier/ as well as the machine's own.
 Use --firmware sportster or --called-firmware sportster for the internal Vi,
 which also needs modem/sportster/vi33600.bin and a build with Sportster support.
+Use pcmcia for the Courier V.Everything PC Card (courier716_pcmcia.bin).
+It needs --at, --port-speed 115200 and an 86Box build with the card.
 """
 from __future__ import annotations
 
@@ -35,14 +37,15 @@ DEVICES = (("courier", "USRobotics Courier V.Everything"), ("courier_hst", "USRo
 OUTSIDE = {None: 0, "tone": 1, "busy": 1, "pulse": 2, "incoming": 3}  # as in call.S
 
 
-def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> pathlib.Path:
+def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int, cards: int = 0) -> pathlib.Path:
     parts = []
     (work / "setup.txt").write_text(args.setup)
     (work / "called.txt").write_text(args.called_setup if args.called_setup is not None else args.setup)
     for source in (HERE.parent / "86box_isa_smoke" / "boot.S", HERE / "call.S"):
         stem = work / source.stem
         subprocess.run([args.clang, "-target", "i386-none-elf", f"-Wa,-defsym,OUTSIDE={outside}",
-                        f"-Wa,-defsym,COUNT={args.count}", f"-Wa,-defsym,DIVISOR={115200 // args.port_speed}", f"-Wa,-I{work}", "-c", str(source), "-o", f"{stem}.o"], check=True)
+                        f"-Wa,-defsym,COUNT={args.count}", f"-Wa,-defsym,DIVISOR={115200 // args.port_speed}",
+                        f"-Wa,-defsym,CARDS={cards}", f"-Wa,-I{work}", "-c", str(source), "-o", f"{stem}.o"], check=True)
         subprocess.run([args.objcopy, "-O", "binary", "-j", ".text", f"{stem}.o", f"{stem}.bin"], check=True)
         parts.append(pathlib.Path(f"{stem}.bin").read_bytes())
     assert len(parts[0]) <= 510 and len(parts[1]) <= 1024
@@ -52,15 +55,20 @@ def assemble(args: argparse.Namespace, work: pathlib.Path, outside: int) -> path
 
 
 def modem_config(firmware: tuple[str, str], first: str, second: str, direct: bool) -> tuple[str, str]:
-    ports, devices = [], []
+    ports, devices, sockets = [], [], []
     if second and firmware == ("sportster", "sportster"):
         raise ValueError("a machine has room for one Sportster: use --machines")
     for port, (version, lines) in enumerate(zip(firmware, (first, second)), 1):
         enabled = port == 1 or bool(lines)
-        ports.append(f"serial{port}_enabled = {int(enabled and version != 'sportster')}")
+        ports.append(f"serial{port}_enabled = {int(enabled and version not in ('sportster', 'pcmcia'))}")
         if not enabled:
             continue
-        if version == "sportster":
+        if version == "pcmcia":
+            sockets.append(f"socket_{'ab'[port - 1]} = courier_pcmcia")
+            devices.append(f"""[USRobotics Courier V.Everything PCMCIA #{port}]
+firmware = sdl0716
+{lines}""")
+        elif version == "sportster":
             devices.append(f"""[Other peripherals]
 courier_isa_enabled = 1
 [US Robotics Internal Modem]
@@ -75,6 +83,8 @@ irq = {(4, 3)[port - 1]}
 direct = {int(direct)}
 firmware = {'sup0305' if version == 'hst' else version}
 {lines}""")
+    if sockets:
+        devices.extend(("[PCMCIA]\ncontroller = pcic_pd6722", *sockets))
     return "\n".join(ports), "\n".join(devices)
 
 
@@ -82,6 +92,7 @@ def start(args: argparse.Namespace, work: pathlib.Path, outside: int, first: str
     """A machine with one modem or two, and the lines of their configurations."""
     firmware = (args.firmware, args.called_firmware or args.firmware)
     ports, devices = modem_config(firmware, first, second, args.direct)
+    cards = int(firmware[0] == "pcmcia") | (2 if second and firmware[1] == "pcmcia" else 0)
     if args.at or args.settings or args.called_settings or args.flash:
         (work / "nvr").mkdir()
     if args.flash:
@@ -123,7 +134,7 @@ flush = 1
 {DISK if args.at else ''}
 [Floppy and CD-ROM drives]
 fdd_01_type = {'35_2hd' if args.at else '525_2dd'}
-fdd_01_fn = {assemble(args, work, outside)}
+fdd_01_fn = {assemble(args, work, outside, cards)}
 fdd_01_writeprot = 1
 """)
     # The static Qt of a Windows build has no platform but its own.
@@ -138,6 +149,8 @@ fdd_01_writeprot = 1
 def check_overruns(record: bytes) -> None:
     # Ignore a trailing tag until the guest writes its status byte.
     tags = record[:len(record) & ~1:2]
+    if (index := tags.find(b"\x05")) >= 0:
+        raise RuntimeError(f"PC Card initialization failed in socket {'AB'[record[2 * index + 1]]}")
     for tag in (3, 4):
         index = tags.find(bytes([tag]))
         if index >= 0:
@@ -181,8 +194,13 @@ def main() -> None:
         parser.error("--machines and --outside are mutually exclusive")
     if not (args.machines or args.outside) and args.firmware == called_firmware == "sportster":
         parser.error("a machine has room for one Sportster: use --machines")
-    if args.firmware == "sportster" and args.flash:
-        parser.error("--flash only supports Courier firmware")
+    if args.firmware in ("sportster", "pcmcia") and args.flash:
+        parser.error("--flash only supports desktop Courier firmware")
+    if args.firmware == "pcmcia" or (not args.outside and called_firmware == "pcmcia"):
+        if not args.at or args.port_speed != 115200:
+            parser.error("pcmcia needs --at and --port-speed 115200")
+        if args.direct or (args.firmware == "pcmcia" and args.settings) or (called_firmware == "pcmcia" and args.called_settings):
+            parser.error("pcmcia does not support --direct or exported settings")
 
     work = pathlib.Path(tempfile.mkdtemp(prefix="courier-call.", dir="/tmp" if os.name == "posix" else None))
     print("evidence:", work, flush=True)

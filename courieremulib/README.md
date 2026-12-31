@@ -183,10 +183,18 @@ and a bigger mask ROM. `tools/sportster_dsp_rom.py` makes that ROM from two upda
 0de3h it has not been compared with a chip's.
 
 Calls between two of them, and with a 403, 7.6.7 and a Megahertz card, bring every byte,
-up to 33600. V5.6.1 obeys commands but makes no call: `ATI6` says "DAA Failure", so it
-wants another board. The 56K Fax models are not done.
+up to 33600.
 
-The modem has no ring detector, but hears the ringing current through its codec; how much
+Two later boards with the same mask ROM work as well:
+
+- 11.1.17, a 56K Fax, has a 512 KB flash and a ring detector, and looks at no switches.
+- V5.6.1 (33600) and V5.11.2 (56K Fax, product 00568603) have the 3453s' Si3034 instead of an
+  AC01, hear ringing through its serial data, and save in a bottom-boot flash at 6000h. With
+  an AC01 they said "DAA FAILURE" or made no call above 2400.
+
+With an I-modem (`courier_isdn`) V5.11.2 connected at 49333 with V.90 and 11.1.17 at 38666.
+
+The first board has no ring detector, but hears the ringing current through its codec; how much
 of it gets there is a guess. Its lamps are on port 8059, low to light: bit 7 AA, 6 ARQ.
 
 ### With voice
@@ -197,8 +205,8 @@ as slave on the first one's serial port, and the low bit of each received word s
 it is. The master has the telephone line, the slave the microphone and earpiece, and
 ports 805ah and 805bh the loudspeaker.
 
-Tones, playing and recording in IMA ADPCM work on the line and locally; GSM, G.721 and
-`#VLS` relays are not tested. An `AT#VLS=2` recording comes from the first codec, which here
+Tones, playing and recording work on the line and locally, in IMA ADPCM, GSM and G.721. The
+G.721 is louder than others have it: ffmpeg overloads on a strong recording. An `AT#VLS=2` recording comes from the first codec, which here
 is always the line. Between two of them, and with a 403, calls run at 33600. With an I-modem
 (`courier_isdn`) they connected at 49333 with x2 and 45333 with V.90.
 

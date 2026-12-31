@@ -15,6 +15,9 @@
 .ifndef DIVISOR
 .set DIVISOR, 12
 .endif
+.ifndef CARDS
+.set CARDS, 0
+.endif
 .global _start
 _start:
     cli
@@ -25,6 +28,16 @@ _start:
     movw $0x7c00,%sp
     sti
     cld
+.if CARDS & 1
+    movw $0x0100,%bx       # socket A, index 1 (COM1)
+    movw $0x03f8,%bp
+    call init_card
+.endif
+.if CARDS & 2
+    movw $0x0340,%bx       # socket B, index 3 (COM2 on SDL0716)
+    movw $0x02f8,%bp
+    call init_card
+.endif
     movw $0x3f8,%bp
     call init_uart
     movw $0x2f8,%bp
@@ -77,6 +90,16 @@ dialling:
     outb %al,%dx
     jmp loop
 carrier:
+.if CARDS
+    # SDL0716 can assert DCD before reporting the negotiated connection.
+    # Don't send data while the modem can still echo it as AT input.
+    cmpb $8,(seen_connect-_start+0x8000)
+    jne wait_carrier
+.if !OUTSIDE
+    cmpb $8,(seen_connect-_start+0x8001)
+    jne wait_carrier
+.endif
+.endif
     movw $0x3fe,%dx
     inb %dx,%al
 .if !OUTSIDE
@@ -87,6 +110,7 @@ carrier:
 .endif
     testb $0x80,%al
     jnz 1f
+wait_carrier:
     movw 0x46c,%ax
     movw %ax,(start-_start+0x8000)
     jmp loop
@@ -106,6 +130,76 @@ sending:
     call transmit
 .endif
     jmp loop
+
+.if CARDS
+/* Cirrus PD6722 ExCA at 3E0h. Map attribute space at D0000h, set
+ * COR, then leave only the eight UART ports mapped. */
+init_card:
+    movw $0x03e0,%dx
+    movb %bl,%al
+    orb $1,%al
+    outb %al,%dx
+    incw %dx
+    inb %dx,%al
+    andb $0x0c,%al
+    cmpb $0x0c,%al
+    jne card_failed
+    movw $(card_regs-_start+0x8000),%si
+1:  lodsw
+    cmpb $0xff,%al
+    je 2f
+    call card_reg
+    jmp 1b
+2:  movw $0xd000,%ax
+    movw %ax,%es
+    cmpb $1,%es:0           # CISTPL_DEVICE in attribute space
+    jne card_failed
+    movb %bh,%al
+    movb %al,%es:0x1e6      # SDL0716 COR: select the matching fixed COM address
+    cmpb %al,%es:0x1e6
+    jne card_failed
+    cmpb $0x0e,%es:0x1ea    # PRR: ready, battery good
+    jne card_failed
+    xorw %ax,%ax
+    movw %ax,%es
+    movw %bp,%cx
+    movb $0x08,%al
+    movb %cl,%ah
+    call card_reg
+    movb $0x09,%al
+    movb %ch,%ah
+    call card_reg
+    movb $0x0a,%al
+    movb %cl,%ah
+    addb $7,%ah
+    call card_reg
+    movb $0x0b,%al
+    movb %ch,%ah
+    call card_reg
+    movw $0x4006,%ax       # enable I/O window, close attribute window
+    jmp card_reg
+card_failed:
+    movb $5,%al            # error record: socket number follows
+    call logbyte
+    movb %bl,%al
+    shrb $6,%al
+    call logbyte
+    jmp .
+card_reg:
+    movw $0x03e0,%dx
+    orb %bl,%al
+    outb %al,%dx
+    incw %dx
+    movb %ah,%al
+    outb %al,%dx
+    ret
+card_regs:
+    .byte 0x02,0x90, 0x03,0x60   # power on, release RESET, I/O card
+    .byte 0x10,0xd0, 0x11,0x00   # memory window D0000-D0FFF
+    .byte 0x12,0xd0, 0x13,0x00
+    .byte 0x14,0x30, 0x15,0x7f   # page offset -D0, attribute space
+    .byte 0x06,0x01, 0xff,0x00
+.endif
 
 /* The next byte of a count, if there is room for it and CTS is on. COM2's are
  * the complement of COM1's. */
@@ -159,6 +253,25 @@ receive:
     call logbyte
     movw %bp,%dx
     inb %dx,%al
+.if CARDS
+    pushw %bx
+    pushw %di
+    xorb %bh,%bh
+    leaw (seen_connect-_start+0x8000)(%bx),%di
+    movb (%di),%bl
+    cmpb $8,%bl
+    je 1f
+    cmpb (connect_word-_start+0x8000)(%bx),%al
+    jne 3f
+    incb (%di)
+    jmp 1f
+3:  movb $0,(%di)
+    cmpb $'C',%al
+    jne 1f
+    incb (%di)
+1:  popw %di
+    popw %bx
+.endif
 logbyte:
     movw 0x408,%dx          # LPT1 base, from the BIOS
     outb %al,%dx
@@ -188,6 +301,10 @@ init_uart:                  # 8N1, DTR and RTS
     incw %dx
     outb %al,%dx
     ret
+.if CARDS
+seen_connect: .byte 0,0
+connect_word: .ascii "CONNECT "
+.endif
 start: .word 0
 sent: .word 0,0
 hello: .ascii "AT"

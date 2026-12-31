@@ -1,5 +1,8 @@
 // Boot the Vi, query the supervisor and exercise the separate voice codec.
 #include "courieremulib.h"
+#include "../src/voice_lpc.hpp"
+#include "../src/voice_level.hpp"
+#include "../src/voice_trace.hpp"
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -14,6 +17,31 @@ static std::vector<uint8_t> load(const char *path) {
 
 int main(int argc, char **argv) {
     if (argc != 3) return 2;
+    // Captured Vi sequence around a 60 ms skip, wrap, then repeat.
+    // Polling the same frame multiple times must count it only once.
+    courier_board::VoiceTrace trace;
+    for (unsigned header : {61u, 1u, 3u, 3u}) {
+        const unsigned status = header == 1 ? 2 : trace.played == 3 ? 4 : 0;
+        for (unsigned frame : {1u, 1u, 2u, 2u}) trace.observe_playout(frame, header, status);
+    }
+    if (trace.played != 4 || trace.skips != 1 || trace.repeats != 1) return 1;
+    // The delayed handset sees a burst 48 samples after the detector.
+    courier_board::VoiceLevel level;
+    for (int i = 0; i < 200; ++i) level.observe(2000);
+    if (level.gain() != 1) return 1;
+    for (int i = 0; i < 108; ++i) {
+        level.observe(i < 60 ? -25000 : 0);
+        if (i >= 48 && (level.gain() < 0.119 || level.gain() > 0.13)) return 1;
+    }
+    for (int i = 0; i < 1000; ++i) level.observe(1000);
+    if (level.gain() < 0.999) return 1;
+    // Vi frame 314 of the muted-peer control. Both endpoints are stable,
+    // but their second interpolation drives the synthesis loop unstable.
+    using courier_board::stable_predictor;
+    if (!stable_predictor({-639, -127, -431, -630, -1115, -573, -2122, 580}) ||
+        !stable_predictor({-191, -1031, 1332, 907, -121, -1460, -3581, 8015}) ||
+        stable_predictor({-340, -730, 744, 395, -452, -1164, -3095, 5537}) ||
+        stable_predictor({0, 0, 0, 0, 0, 0, 0, 4096})) return 1;
     const auto rom = load(argv[1]), dsp = load(argv[2]);
     // Exercise both the packed-ROM loader and its second reset-vector check.
     if (dsp.size() == COURIER_DSP_ROM_SIZE) {

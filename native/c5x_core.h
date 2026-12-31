@@ -283,6 +283,8 @@ public:
     void set_shared_window(uint16_t first, uint16_t last);
     MemoryMap memory_map() const;
     void set_io_callbacks(IoRead read, IoWrite write);
+    // Optional board hook before SETC CNF remaps B0 into program space.
+    void set_b0_map_hook(void (*hook)(C5xCore &)) { m_b0_map_hook = hook; }
     // Flash where the program is: its writes, from `first` up, are the board's to
     // act on, and change nothing here.
     void set_program_write_callback(uint16_t first, IoWrite write);
@@ -369,6 +371,9 @@ public:
     void configure_rom_codec(bool enabled);
     void configure_si3034_codec();
     void set_si3034_line(bool connected, bool off_hook, bool ringing);
+    // The ring voltage now, as its sign, with which SDO has ring data on hook (datasheet
+    // 5.8). A board that does not call this has silence there.
+    void set_si3034_ring_data(int polarity) { m_si_ring_data = true; m_si_ring_polarity = polarity; }
     uint16_t codec_register(unsigned index) const { return m_codec.registers[index & 31]; }
     void set_codec_mclk(uint32_t hz);
     // A second AC01, a slave on the first one's serial port, as in the Sportsters with
@@ -377,6 +382,8 @@ public:
     using SlaveCodec = std::function<int16_t(int16_t)>;
     void set_slave_codec(SlaveCodec convert) { m_slave_convert = std::move(convert); }
     bool codecs_split() const { return m_codecs_split; }
+    // PCMCIA firmware writes the integer codec divisor directly to port 68h.
+    void set_asic_codec_direct_divider(bool direct) { m_asic_codec_direct_divider = direct; }
     CodecState codec_state() const;
     std::array<uint64_t, 3> line_input_counts() const
     {
@@ -574,6 +581,7 @@ private:
     mutable MemoryMap m_map{};
     IoRead m_io_read;
     IoWrite m_io_write, m_program_write;
+    void (*m_b0_map_hook)(C5xCore &) = nullptr;
     uint16_t m_program_write_first = 0;
     uint16_t m_io_rx_port = 0xffff;
     std::deque<uint16_t> m_io_rx;
@@ -744,7 +752,10 @@ private:
     uint64_t m_serial_frame_suppressed = 0;
     uint64_t m_line_frame_next_cycle = 0;
     bool m_rom_codec = false;
+    bool m_asic_codec_direct_divider = false;
     bool m_si3034_codec = false;
+    bool m_si_ring_data = false;
+    int m_si_ring_polarity = 0;
     bool m_si_line_connected = false, m_si_off_hook = false, m_si_ringing = false;
     bool m_host_mailbox = false;
     uint64_t m_xf_falling_edges = 0;

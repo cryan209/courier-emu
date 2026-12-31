@@ -71,3 +71,13 @@ def test_trap_and_nmi_instructions_take_their_vectors():
         assert state["pc"] == vector + 1
         assert state["acc"] & 0xFFFF == 2
         assert bool(state["flags"] & INTM) == masked
+
+
+def test_sach_postshift_discards_high_bits_even_with_ovm():
+    # Vi synthesis uses SACH with shift 4. The postscaler loses high
+    # bits without saturating or affecting the accumulator (6-221).
+    state, ports = run(SETC_OVM, 0xBF8F, 0x1100, 0x9C60, 0x0C60, 0x0200,
+                       steps=4, ports=(0x200,))
+    assert ports == [0x8800]
+    assert state["acc"] == 0x08800000
+    assert not state["flags"] & OV

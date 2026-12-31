@@ -1,5 +1,5 @@
 // Voice mode of the 56K Voice Sportsters: tones, playing and recording, on the line and on
-// the microphone and earpiece, in 4-bit IMA ADPCM.
+// the microphone and earpiece, in 4-bit IMA ADPCM. GSM and G.721 by playing what it recorded.
 //   sportster_voice_test UPDATE_OR_FLASH DSP_ROM
 #include <algorithm>
 #include <cmath>
@@ -84,15 +84,19 @@ struct Bench {
     void listen() { line.clear(); earpiece.clear(); speaker.clear(); }
     // Play a second of a tone.
     void play(double hz) {
-        CHECK(command("AT#VTX", "CONNECT\r\n"));
         Adpcm coder;
         std::string data;
         for (int i = 0; i < 8000; i += 2) {
             const int low = coder.code(int(8000 * std::sin(2 * M_PI * hz * i / 8000)));
             const char c = char(low | coder.code(int(8000 * std::sin(2 * M_PI * hz * (i + 1) / 8000))) << 4);
             data += c;
-            if (c == 16) data += c; // DLE
         }
+        play(data);
+    }
+    void play(const std::string &plain) {
+        CHECK(command("AT#VTX", "CONNECT\r\n"));
+        std::string data;
+        for (char c : plain) data.append(c == 16 ? 2 : 1, c); // DLE
         listen();
         for (size_t sent = 0; sent < data.size(); run(1))
             if (courier_status(m) & COURIER_CTS) {
@@ -105,6 +109,7 @@ struct Bench {
         for (int i = 0; i < 40 && said.find("VCON\r\n") == said.npos; ++i) run(50);
         CHECK(said.find("VCON\r\n") != said.npos);
     }
+    std::string tape; // the bytes of the last recording
     Sound record() {
         CHECK(command("AT#VRX", "CONNECT\r\n"));
         said.erase(0, said.find("CONNECT\r\n") + 9);
@@ -112,8 +117,10 @@ struct Bench {
         const std::string data = said;
         Adpcm coder;
         Sound heard;
+        tape.clear();
         for (size_t i = 0; i < data.size(); ++i) {
             if (data[i] == 16 && (++i == data.size() || data[i] != 16)) continue; // what it tells
+            tape += data[i];
             heard.push_back(int16_t(coder.take(data[i] & 15)));
             heard.push_back(int16_t(coder.take(data[i] >> 4 & 15)));
         }
@@ -153,7 +160,30 @@ int main(int argc, char **argv) {
     CHECK(b.command("AT#VLS=3", "VCON\r\n"));
     Sound heard = b.record();
     CHECK(tone(heard, 1100) > 20 * tone(heard, 700) && tone(heard, 1100) > 1000);
+    for (const char *format : {"AT#VSM=128,8000", "AT#VSM=129,8000"}) {
+        CHECK(b.command(format, "OK\r\n"));
+        b.record();
+        CHECK(b.tape.size() > (format[9] == '8' ? 2000u : 5000u)); // 33 bytes in 20 ms, or 80
+        b.line_hz = b.microphone_hz = 0; // the loudspeaker has these too
+        b.play(b.tape); // there, with #VLS=3
+        b.line_hz = 700, b.microphone_hz = 1100;
+        // Of half a second in the middle, the tone is at least nine tenths.
+        CHECK(b.speaker.size() > 8000);
+        if (b.speaker.size() <= 8000) continue;
+        const Sound middle(b.speaker.begin() + 3000, b.speaker.begin() + 7000);
+        double all = 0;
+        for (int16_t s : middle) all += double(s) * s;
+        all = std::sqrt(2 * all / double(middle.size()));
+        std::printf("%s: tone %.0f of %.0f\n", format, tone(middle, 1100), all);
+        CHECK(tone(middle, 1100) > 1000 && tone(middle, 1100) > 0.9 * all);
+    }
+    CHECK(b.command("AT#VSM=130,8000", "OK\r\n"));
     b.line_hz = b.microphone_hz = 0;
+
+    // The loudspeaker.
+    CHECK(b.command("AT#VLS=4", "OK\r\n"));
+    b.play(1500);
+    CHECK(tone(b.speaker, 1500) > 1000); // 10.1.29 plays on the earpiece too
 
     // The line, once it is off the hook.
     CHECK(b.command("AT#VLS=0", "OK\r\n"));
@@ -169,6 +199,17 @@ int main(int argc, char **argv) {
     CHECK(b.command("AT#CLS=0", "OK\r\n")); // one codec again
     CHECK(b.command("ATI4", "OK\r\n"));
     CHECK(!courier_off_hook(b.m));
+    // M0 is silence there.
+    for (const char *dial : {"ATM1X1DT5551234;", "ATM0X1DT5551234;"}) {
+        b.run(1000);
+        b.listen();
+        CHECK(b.command(dial, "OK\r\n"));
+        CHECK(courier_off_hook(b.m));
+        int peak = 0;
+        for (int16_t s : b.speaker) peak = std::max(peak, std::abs(int(s)));
+        CHECK((peak > 500) == (dial[3] == '1'));
+        CHECK(b.command("ATH", "OK\r\n"));
+    }
     courier_free(b.m);
     std::printf(failures ? "%d failed\n" : "all passed\n", failures);
     return failures != 0;
