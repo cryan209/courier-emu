@@ -198,6 +198,11 @@ A new 56K one starts from the factory settings, whatever `AT&W` saved, until `AT
 it to use them. In 86Box all of these are the serial device "US Robotics Sportster".
 Class 1 faxes pass between two of each at 9600 and 14400 bps.
 
+The internal Sportster Vi talks during a data call in 86Box when `modem/sportster/vi_voice.bin`
+is there: its telephone in the status bar lifts the handset, and "Sound input as microphone"
+gives it one. Each end needs `AT-SSE=1-SSN1-SSB2-SAD2` before the call, which `AT&W` does not
+store. `AT-$` lists these commands.
+
 The first board has no ring detector, but hears the ringing current through its codec; how much
 of it gets there is a guess. Its lamps are on port 8059, low to light: bit 7 AA, 6 ARQ.
 
@@ -213,6 +218,19 @@ Tones, playing and recording work on the line and locally, in IMA ADPCM, GSM and
 G.721 is louder than others have it: ffmpeg overloads on a strong recording. An `AT#VLS=2` recording comes from the first codec, which here
 is always the line. Between two of them, and with a 403, calls run at 33600. With an I-modem
 (`courier_isdn`) they connected at 49333 with x2 and 45333 with V.90.
+
+### With messages
+
+The Sportster MessagePlus, or 56K Message Modem, firmware 12.1.12, is an answering machine with
+the computer off. It has the 33600's processor and mask ROM, the voice models' second AC01, and
+2 MB of flash for greetings, messages and faxes: a byte at each data address from 8000h, in 64
+pages chosen by port c000h. The Am29F016 there is a guess, but the firmware sends AMD's commands
+to anything that is not Intel's. `courier_messages()` and `courier_set_messages()` are for the
+host to save it, along with the settings.
+
+`AT+MCS=1` starts it, `AT+MVR=0` records the greeting until a key is pressed, `AT+MSI` lists what
+came and `AT+MVP=1` plays the first. A steady tone from a caller is a dial tone to it, and it
+hangs up. Receiving faxes this way, fetching messages by telephone, and its own lamps and buttons have not been tested.
 
 ## The 3453, the V.92 model
 

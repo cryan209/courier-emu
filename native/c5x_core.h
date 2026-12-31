@@ -288,6 +288,8 @@ public:
     // Flash where the program is: its writes, from `first` up, are the board's to
     // act on, and change nothing here.
     void set_program_write_callback(uint16_t first, IoWrite write);
+    // A board's own memory in external data space, from `first` up.
+    void set_data_callbacks(uint16_t first, IoRead read, IoWrite write);
     void set_io(uint16_t port, uint16_t value);
     void queue_io_rx(uint16_t port, const uint16_t *words, std::size_t count);
     void configure_host_mailbox(bool enabled) { m_host_mailbox = enabled; }
@@ -582,6 +584,9 @@ private:
     IoRead m_io_read;
     IoWrite m_io_write, m_program_write;
     void (*m_b0_map_hook)(C5xCore &) = nullptr;
+    IoRead m_board_data_read;
+    IoWrite m_board_data_write;
+    uint16_t m_board_data_first = 0;
     uint16_t m_program_write_first = 0;
     uint16_t m_io_rx_port = 0xffff;
     std::deque<uint16_t> m_io_rx;
@@ -670,11 +675,12 @@ private:
     struct MapKey {
         unsigned modes; unsigned greg; uint16_t shared_first, shared_last;
         bool rom_present, separate;
+        uint32_t board_first;
         bool operator==(const MapKey &o) const
         {
             return modes == o.modes && greg == o.greg && shared_first == o.shared_first
                 && shared_last == o.shared_last && rom_present == o.rom_present
-                && separate == o.separate;
+                && separate == o.separate && board_first == o.board_first;
         }
     };
     struct MapSet {
@@ -1043,8 +1049,10 @@ inline __attribute__((always_inline)) uint16_t C5xCore::DM_READ16(uint16_t addre
             ++m_map.data_registers;
             return cpuregs_r(address);
         }
-        ++(&m_map.data_registers)[kind & 7];
-        return data_cell(kind, address);
+        if (!(kind & 0x20)) {
+            ++(&m_map.data_registers)[kind & 7];
+            return data_cell(kind, address);
+        }
     }
     return dm_read_slow(address);
 }
@@ -1059,7 +1067,7 @@ inline __attribute__((always_inline)) void C5xCore::DM_WRITE16(uint16_t address,
             m_data[address] = value;
             return;
         }
-        if (kind != 0) {
+        if (kind != 0 && !(kind & 0x20)) {
             ++m_data_write_counts[address];
             data_cell(kind, address) = value;
             return;

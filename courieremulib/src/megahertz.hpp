@@ -16,7 +16,8 @@
 //
 // The external Sportster 33600 Fax, model 839, is the same design with a serial port of
 // its own in place of the PC's bus, eight option switches, a 93C66 for its settings
-// and a processor with more ROM. Its addresses below, marked S, are V4.3.179's.
+// and a processor with more ROM. The Sportster MessagePlus, or 56K Message, is that with
+// the Voice models' second codec, and 2 MB of flash for what it records. Its addresses below, marked S, are V4.3.179's.
 #pragma once
 
 #include "amd_flash.hpp"
@@ -53,18 +54,21 @@ public:
         bool voice; // a second AC01
         bool detector; // of ringing, on port 8056
         bool si3034; // the 3453s' line side, in place of the AC01
+        bool messages; // flash for them, byte by byte at data 8000-ffff. Port c000 has the page.
     };
-    static constexpr Card XJ5560{AmdFlash::F400_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false, true, false};
-    static constexpr Card XJ1560{AmdFlash::F200_TOP, 0x3a000, 48'000'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false, true, false}; // 1:ee94
+    static constexpr Card XJ5560{AmdFlash::F400_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false, true, false, false};
+    static constexpr Card XJ1560{AmdFlash::F200_TOP, 0x3a000, 48'000'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false, true, false, false}; // 1:ee94
     // Its boot block, below page 0's a002, is not in the updates. It has no settings here.
-    static constexpr Card SPORTSTER{AmdFlash::F200_TOP, 0x40000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, false, false};
+    static constexpr Card SPORTSTER{AmdFlash::F200_TOP, 0x40000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, false, false, false};
     // Firmware V5.6.1 and V5.11.2, the second a 56K Fax: "DAA FAILURE" with an AC01.
-    static constexpr Card SPORTSTER_SI{AmdFlash::F200_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, false, true};
+    static constexpr Card SPORTSTER_SI{AmdFlash::F200_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, false, true, false};
     // The external 56K Fax with firmware 11.1.17: the 33600's processor and a bigger flash.
-    static constexpr Card SPORTSTER_56K{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, true, false};
+    static constexpr Card SPORTSTER_56K{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false, true, false, false};
     // The external 56K Voice Sportsters. They have RAM where the 33600 has more of its ROM,
     // and a ring detector, as the cards do, and do not look at the switches.
-    static constexpr Card SPORTSTER_VOICE{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0xa002, true, true, true, false};
+    static constexpr Card SPORTSTER_VOICE{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0xa002, true, true, true, false, false};
+    // The 56K Message (12.1.12): the 33600's processor, whose ROM it calls at 31a4.
+    static constexpr Card SPORTSTER_MESSAGE{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, true, true, false, true};
     const Card &card;
     // The voice models' microphone and earpiece, or telephone, on the second codec.
     // Only voice mode uses them.
@@ -72,6 +76,7 @@ public:
 
     std::deque<uint8_t> from_host, to_host;
     std::vector<uint8_t> flash; // low byte first
+    std::vector<uint8_t> messages; // if it keeps them
     uint64_t firmware_changes = 0; // writes to the flash but for the settings
     bool ringing = false;
     // The external modem's switches, a bit for each that is ON, 1 first (S 3:8e23),
@@ -87,7 +92,7 @@ public:
     // the core fetches the RAM there, where the firmware keeps a copy of the
     // vectors. That does for commands but not for calls.
     Megahertz(const Card &which, std::vector<uint8_t> image, const std::vector<uint16_t> &rom = {})
-        : card(which), flash(std::move(image)), chip_(card.flash, flash.data()), core_(which.processor) {
+        : card(which), flash(std::move(image)), messages(which.messages ? AmdFlash::F016.size : 0, 0xff), chip_(card.flash, flash.data()), store_(AmdFlash::F016, messages.data()), core_(which.processor) {
         if (flash.size() != card.flash.size) throw std::invalid_argument("not the size of the card's flash");
         if (!rom.empty()) {
             if (rom.size() < card.rom_words) throw std::invalid_argument("the mask ROM is too short");
@@ -101,12 +106,17 @@ public:
                                [this](uint16_t port, uint16_t v) { write(port, v); });
         if (card.voice) core_.set_slave_codec([this](int16_t sample) { earpiece_ = sample; return microphone_; });
         core_.set_program_write_callback(0x8000, [this](uint16_t a, uint16_t v) { program(a, v); });
+        if (card.messages)
+            core_.set_data_callbacks(0x8000, [this](uint16_t a) { const uint32_t at = stored(a); return store_.array() ? messages[at] : store_.read(at); },
+                                     [this](uint16_t a, uint16_t v) { store_.write(stored(a), v); });
         reset();
     }
     Megahertz(const Megahertz &) = delete;
 
     void reset() {
         chip_.reset();
+        store_.reset();
+        store_page_ = 0;
         uart_ = {};
         speed_ = {};
         clock_ = {};
@@ -179,6 +189,7 @@ public:
     double sample_rate() const { return double(core_.codec_sample_rate_millihz()) / 1000 / courier_cycle_; }
     const courier::C5xCore &core() const { return core_; }
     unsigned page() const { return page_; }
+    uint64_t message_changes() const { return store_.changes; }
 
 private:
     static constexpr unsigned INT2 = 1; // its bit in IFR and IMR
@@ -224,7 +235,9 @@ private:
     // Port 805f bit 2. It comes with the UART's interrupt, whose handler (1132) takes it
     // back with 8058 bit 5 and has the socket looked at (19bc).
     bool cable_moved_ = false;
-    AmdFlash chip_;
+    AmdFlash chip_, store_;
+    unsigned store_page_ = 0;
+    uint32_t stored(uint16_t address) const { return uint32_t(store_page_ * PAGE + address - 0x8000); }
     courier::C5xCore core_;
     std::array<uint16_t, 0x20> latch_{}; // ports 8050-806f
     unsigned page_ = 0;
@@ -438,6 +451,7 @@ private:
     }
 
     void write(uint16_t port, uint16_t v) {
+        if (port == 0xc000) store_page_ = v % unsigned(AmdFlash::F016.size / PAGE);
         if (port < 0x8050 || port > 0x806f) return;
         latch_[port - 0x8050] = v;
         v &= 0xff;

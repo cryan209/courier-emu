@@ -289,6 +289,14 @@ void C5xCore::set_program_write_callback(uint16_t first, IoWrite write)
     m_program_write = std::move(write);
 }
 
+void C5xCore::set_data_callbacks(uint16_t first, IoRead read, IoWrite write)
+{
+    m_board_data_first = first;
+    m_board_data_read = std::move(read);
+    m_board_data_write = std::move(write);
+    invalidate_maps();
+}
+
 // The board's 40.320 MHz source reaches the C5x through the ASIC and the
 // external X2/CLKIN path. In divide-by-two mode the C50/51/52 would halve it
 // for CLKOUT1 (SPRU056D 9.2.1); the model assumes the PLL x1 strap instead,
@@ -1238,6 +1246,7 @@ uint8_t C5xCore::data_kind(uint16_t address) const
     case Region::Reserved: return 3;
     case Region::Shared: return 4 | 3 << 3;
     case Region::Global: return 5 | 2 << 3;
+    case Region::External: return m_board_data_read && address >= m_board_data_first ? 5 | 4 << 3 : 5;
     default: return 5;
     }
 }
@@ -1253,7 +1262,8 @@ void C5xCore::rebuild_maps()
 {
     // GREG only matters once it is a boundary the board decodes.
     const MapKey key{map_modes(), m_separate_global_memory && m_greg >= 0x80 ? m_greg : 0u,
-        m_shared_first, m_shared_last, m_rom_present, m_separate_global_memory};
+        m_shared_first, m_shared_last, m_rom_present, m_separate_global_memory,
+        m_board_data_read ? m_board_data_first : 0x10000u};
     m_maps_dirty = false;
     MapSet *set = nullptr;
     for (const auto &candidate : m_map_sets)
@@ -1344,6 +1354,7 @@ uint16_t C5xCore::dm_read_slow(uint16_t address)
     else if (address < 0x60) value = cpuregs_r(address);
     else if (kind == (2 | 1 << 3)) value = m_saram[address - C5X_SARAM_DATA_FIRST];
     else if (kind == (5 | 2 << 3)) value = m_global_data[address];
+    else if (kind == (5 | 4 << 3)) value = m_board_data_read(address);
     else value = m_program[address];
     // The read side traces a fixed set of cells. A caller watching one cell
     // wants only that cell, and these reads otherwise flood the buffer.
@@ -1374,10 +1385,11 @@ void C5xCore::dm_write_slow(uint16_t address, uint16_t value)
     if (address < 0x60) cpuregs_w(address, value);
     else {
         if (__builtin_expect(m_maps_dirty, 0)) rebuild_maps();
-        switch ((m_dmap[address] >> 3) & 3) {
+        switch ((m_dmap[address] >> 3) & 7) {
         case 0: m_data[address] = value; break;
         case 1: m_saram[address - C5X_SARAM_DATA_FIRST] = value; break;
         case 2: m_global_data[address] = value; break;
+        case 4: m_board_data_write(address, value); break;
         default: m_program[address] = value; break;
         }
     }

@@ -29,6 +29,7 @@ struct courier_modem {
     virtual unsigned status() const = 0;
     virtual const uint8_t *settings() const = 0;
     virtual const uint8_t *rom(uint64_t &changes) const = 0;
+    virtual uint8_t *messages(uint64_t &) { return nullptr; }
     virtual uint8_t peek(uint32_t address) const = 0;
     virtual void stats(courier_stats_t &s) const = 0;
     // Characters to and from the computer.

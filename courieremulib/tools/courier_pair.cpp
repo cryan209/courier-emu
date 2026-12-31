@@ -365,7 +365,7 @@ int main(int argc, char **argv) {
         const int model = courier_rom_model(end.second->data(), end.second->size());
         if (!connected || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 ||
             model == COURIER_MODEL_IMODEM || model == COURIER_MODEL_PCMCIA || model == COURIER_MODEL_SPORTSTER || model == COURIER_MODEL_SPORTSTER_VOICE ||
-            model == COURIER_MODEL_SPORTSTER_56K || model == COURIER_MODEL_SPORTSTER_SI) continue;
+            model == COURIER_MODEL_SPORTSTER_56K || model == COURIER_MODEL_SPORTSTER_SI || model == COURIER_MODEL_SPORTSTER_MESSAGE) continue;
         const std::string &said = end.first->connect; // plain CONNECT is 300
         const bool fast = said.size() > 8 && std::atoi(said.c_str() + 8) >= 4800;
         if (fast != !!(courier_lamps(end.first->modem) & COURIER_LAMP_HS)) { ++bad; std::printf("%s HS is %s\n", end.first->name, fast ? "out" : "lit"); }

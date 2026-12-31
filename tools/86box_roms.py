@@ -41,6 +41,7 @@ EXTERNAL = {
     "fax56k_11_1_17.bin": (0x80000, "sportster-external-20261231/04207600ud.bin"),
     "voice56k_10_1_29.bin": (0x80000, "sportster-voice-20261231/x2v.flash"),
     "voice56k_12_1_0.bin": (0x80000, "sportster-voice-20261231/v90v.flash"),
+    "message56k_12_1_12.bin": (0x80000, "sportster-messageplus-20261231/message_v12_1_12.flash"),
     "tms320c5x.bin": (0x9A6C, "sportster-external-20261231/sportster-839-dsp-rom.bin"),
 }
 UPDATE_AT = 0x4004
@@ -75,6 +76,10 @@ def main() -> None:
     with zipfile.ZipFile(ROOT / SPORTSTER) as archive:
         image, _ = sportster.extract(archive.read("SDL.EXE"))
         images[target / "sportster" / "vi33600.bin"] = (image, "Sportster Vi")
+    # No dump of the voice processor's ROM is known: this is the other's, with the one routine
+    # it lacks made up. The modem does without the file, but has no handset then.
+    voice = sportster.experimental_dsp_pair((ROOT / DSP).read_bytes())[-0x4000:]
+    images[target / "sportster" / "vi_voice.bin"] = (voice, "Sportster Vi speech, partly made up")
     for name, (size, source) in EXTERNAL.items():
         if (file := ROOT / ".artifact-archives" / source).exists():
             image = file.read_bytes()

@@ -30,16 +30,17 @@ public:
     static_assert(COURIER_MEGAHERTZ_ROM_SIZE == Megahertz::XJ5560.flash.size && COURIER_XJ1560_ROM_SIZE == Megahertz::XJ1560.flash.size &&
                   COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE && COURIER_SPORTSTER_ROM_SIZE == Megahertz::SPORTSTER.flash.size &&
                   COURIER_SPORTSTER_DSP_ROM_SIZE == Megahertz::SPORTSTER.rom_words * 2 &&
-                  COURIER_SPORTSTER_VOICE_ROM_SIZE == Megahertz::SPORTSTER_VOICE.flash.size && COURIER_SPORTSTER_56K_ROM_SIZE == Megahertz::SPORTSTER_56K.flash.size);
+                  COURIER_SPORTSTER_VOICE_ROM_SIZE == Megahertz::SPORTSTER_VOICE.flash.size && COURIER_SPORTSTER_56K_ROM_SIZE == Megahertz::SPORTSTER_56K.flash.size &&
+                  COURIER_SPORTSTER_MESSAGE_ROM_SIZE == Megahertz::SPORTSTER_MESSAGE.flash.size && COURIER_MESSAGES_SIZE == AmdFlash::F016.size);
 
     // It starts with `mar *, ar1` and `ldp #0`, then sets its wait states. The
     // firmware's own file leaves out the empty end of the flash. NULL if not a card's.
     static const Megahertz::Card *recognise(const uint8_t *rom, size_t size) {
         // USRobotics' update for a Sportster is what goes at 4004h, and starts likewise.
-        for (const auto *card : {&Megahertz::SPORTSTER_SI, &Megahertz::SPORTSTER, &Megahertz::SPORTSTER_56K, &Megahertz::SPORTSTER_VOICE}) {
+        for (const auto *card : {&Megahertz::SPORTSTER_SI, &Megahertz::SPORTSTER, &Megahertz::SPORTSTER_56K, &Megahertz::SPORTSTER_VOICE, &Megahertz::SPORTSTER_MESSAGE}) {
             const size_t start = size == card->flash.size ? UPDATE : 0;
             if (size <= start + 6 || size > card->flash.size || std::memcmp(rom + start, "\x89\x8b\x00\xbc\x2a\xae", 6)) continue;
-            if (card->si3034 ? says(rom, size, "DAA FAILURE") : card == &Megahertz::SPORTSTER ? says(rom, size, "33600 FAX EXT)") : card == &Megahertz::SPORTSTER_56K ? says(rom, size, "56K FAX EXT Rev.") : says(rom, size, "Sportster Voice 56000") || says(rom, size, "56K Voice EXT")) return card;
+            if (card->si3034 ? says(rom, size, "DAA FAILURE") : card == &Megahertz::SPORTSTER ? says(rom, size, "33600 FAX EXT)") : card == &Megahertz::SPORTSTER_MESSAGE ? says(rom, size, "56K Message Rev.") : card == &Megahertz::SPORTSTER_56K ? says(rom, size, "56K FAX EXT Rev.") : says(rom, size, "Sportster Voice 56000") || says(rom, size, "56K Voice EXT")) return card;
         }
         if (size < 6 || std::memcmp(rom, "\x89\x8b\x00\xbc\x2a\xae", 6)) return nullptr;
         for (const auto *card : {&Megahertz::XJ5560, &Megahertz::XJ1560})
@@ -126,6 +127,10 @@ public:
     const uint8_t *rom(uint64_t &changes) const override {
         changes = card_.firmware_changes;
         return card_.flash.data();
+    }
+    uint8_t *messages(uint64_t &changes) override {
+        changes = card_.message_changes();
+        return card_.card.messages ? card_.messages.data() : nullptr;
     }
     uint8_t peek(uint32_t) const override { return 0xff; }
     void stats(courier_stats_t &s) const override {

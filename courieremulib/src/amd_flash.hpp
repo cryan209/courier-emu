@@ -16,10 +16,13 @@ public:
         uint32_t size;
         uint16_t device;
         uint32_t small, blocks[5]; // where the small blocks are; the others have 64 KB
+        unsigned width; // in bytes, and so of an address
     };
-    static constexpr Part F400_BOTTOM{0x80000, 0x22ab, 0, {0, 0x4000, 0x6000, 0x8000, 0x10000}};
-    static constexpr Part F200_BOTTOM{0x40000, 0x2257, 0, {0, 0x4000, 0x6000, 0x8000, 0x10000}};
-    static constexpr Part F200_TOP{0x40000, 0x2251, 0x30000, {0x30000, 0x38000, 0x3a000, 0x3c000, 0x40000}};
+    static constexpr Part F400_BOTTOM{0x80000, 0x22ab, 0, {0, 0x4000, 0x6000, 0x8000, 0x10000}, 2};
+    static constexpr Part F200_BOTTOM{0x40000, 0x2257, 0, {0, 0x4000, 0x6000, 0x8000, 0x10000}, 2};
+    static constexpr Part F200_TOP{0x40000, 0x2251, 0x30000, {0x30000, 0x38000, 0x3a000, 0x3c000, 0x40000}, 2};
+    // The Sportster MessagePlus keeps its messages in one of these, or in Intel's.
+    static constexpr Part F016{0x200000, 0xad, 0xffffffff, {}, 1};
     uint64_t changes = 0;
 
     AmdFlash(const Part &part, uint8_t *data) : part_(part), data_(data) {}
@@ -30,7 +33,7 @@ public:
 
     // Programming and erasing take no time here.
     void write(uint32_t word, uint16_t v) {
-        const uint32_t a = word % (part_.size / 2) * 2;
+        const uint32_t a = word % (part_.size / part_.width) * part_.width;
         const unsigned low = word & 0x7ff; // the address lines that the chip compares
         const uint8_t c = uint8_t(v);
         const State was = state_;
@@ -38,7 +41,7 @@ public:
         switch (was) {
         case PROGRAM:
             data_[a] &= uint8_t(v);
-            data_[a + 1] &= uint8_t(v >> 8);
+            if (part_.width == 2) data_[a + 1] &= uint8_t(v >> 8);
             ++changes;
             return;
         case UNLOCKING: if (low == 0x2aa && c == 0x55) state_ = UNLOCKED; break;
@@ -51,16 +54,19 @@ public:
             break;
         case ERASE: if (low == 0x555 && c == 0xaa) state_ = ERASE_UNLOCKING; break;
         case ERASE_UNLOCKED:
-            if (c == 0x30) erase(a);
+            if (c == 0x30) { erase(a); state_ = ERASING; }
             else if (low == 0x555 && c == 0x10) { std::fill(data_, data_ + part_.size, uint8_t(0xff)); ++changes; }
             break;
+        case ERASING: // more blocks can follow
+            if (c == 0x30) { erase(a); state_ = ERASING; break; }
+            [[fallthrough]];
         case READ: if (low == 0x555 && c == 0xaa) state_ = UNLOCKING; break;
         }
         if (c == 0xf0) reset();
     }
 
 private:
-    enum State { READ, UNLOCKING, UNLOCKED, PROGRAM, ERASE, ERASE_UNLOCKING, ERASE_UNLOCKED } state_ = READ;
+    enum State { READ, UNLOCKING, UNLOCKED, PROGRAM, ERASE, ERASE_UNLOCKING, ERASE_UNLOCKED, ERASING } state_ = READ;
     bool identity_ = false;
     const Part &part_;
     uint8_t *data_;

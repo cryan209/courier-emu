@@ -558,7 +558,7 @@ static const uint8_t *country_entry(const uint8_t *rom, size_t size, int country
     const size_t entry = model == COURIER_MODEL_V92 ? 128 : model == COURIER_MODEL_IMODEM ? 114 : 121;
     if (model < 0 || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 ||
         model == COURIER_MODEL_HST || model == COURIER_MODEL_PCMCIA || model == COURIER_MODEL_SPORTSTER || model == COURIER_MODEL_SPORTSTER_VOICE ||
-        model == COURIER_MODEL_SPORTSTER_56K || model == COURIER_MODEL_SPORTSTER_SI || country < 0 || country > 0xff) return nullptr;
+        model == COURIER_MODEL_SPORTSTER_56K || model == COURIER_MODEL_SPORTSTER_SI || model == COURIER_MODEL_SPORTSTER_MESSAGE || country < 0 || country > 0xff) return nullptr;
     const uint8_t *at = std::search(rom, rom + size, first, first + sizeof first - 1);
     if (size_t(rom + size - at) < entry * size_t(country + 1)) return nullptr;
     if (country && at[entry] != 'J' && at[entry] != 'U') return nullptr; // Japan or UK is the second
@@ -594,7 +594,7 @@ int courier_rom_model(const uint8_t *rom, size_t size) {
     if (rom && HstBoard::recognises(rom, size)) return COURIER_MODEL_HST;
     if (rom && IsdnBoard::recognises(rom, size)) return COURIER_MODEL_IMODEM;
     if (const auto *card = rom ? MegahertzBoard::recognise(rom, size) : nullptr)
-        return card == &Megahertz::SPORTSTER ? COURIER_MODEL_SPORTSTER : card == &Megahertz::SPORTSTER_SI ? COURIER_MODEL_SPORTSTER_SI : card == &Megahertz::SPORTSTER_56K ? COURIER_MODEL_SPORTSTER_56K :
+        return card == &Megahertz::SPORTSTER ? COURIER_MODEL_SPORTSTER : card == &Megahertz::SPORTSTER_SI ? COURIER_MODEL_SPORTSTER_SI : card == &Megahertz::SPORTSTER_56K ? COURIER_MODEL_SPORTSTER_56K : card == &Megahertz::SPORTSTER_MESSAGE ? COURIER_MODEL_SPORTSTER_MESSAGE :
             card == &Megahertz::SPORTSTER_VOICE ? COURIER_MODEL_SPORTSTER_VOICE : card == &Megahertz::XJ1560 ? COURIER_MODEL_XJ1560 : COURIER_MODEL_MEGAHERTZ;
     if (rom && size == COURIER_V92_ROM_SIZE && !std::memcmp(rom + size - 16, "\xfa\xba\xa4\xff", 4)) return COURIER_MODEL_V92;
     // Every one opens the reset vector with CLI and MOV DX,0FFA4h.
@@ -808,6 +808,19 @@ const uint8_t *courier_rom(const courier_t *m, uint64_t *changes) {
     const uint8_t *image = m->rom(count);
     if (changes) *changes = count;
     return image;
+}
+const uint8_t *courier_messages(const courier_t *m, uint64_t *changes) {
+    uint64_t count = 0;
+    const uint8_t *stored = const_cast<courier_t *>(m)->messages(count);
+    if (changes) *changes = count;
+    return stored;
+}
+int courier_set_messages(courier_t *m, const uint8_t *messages, size_t size) {
+    uint64_t count;
+    uint8_t *stored = m->messages(count);
+    if (!stored || !messages || size != COURIER_MESSAGES_SIZE) return -1;
+    std::memcpy(stored, messages, size);
+    return 0;
 }
 uint8_t courier_peek(const courier_t *m, uint32_t a) { return m->peek(a & 0xfffff); }
 }

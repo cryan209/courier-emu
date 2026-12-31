@@ -41,6 +41,8 @@ typedef struct courier_modem courier_t;
  * processor has the early 3453B's ROM, of COURIER_DSP_ROM_SIZE bytes. */
 #define COURIER_SPORTSTER_VOICE_ROM_SIZE 0x80000u
 #define COURIER_SPORTSTER_56K_ROM_SIZE   0x80000u /* the 56K Fax, with the 33600's DSP ROM */
+#define COURIER_SPORTSTER_MESSAGE_ROM_SIZE 0x80000u /* the 56K Message, likewise */
+#define COURIER_MESSAGES_SIZE 0x200000u /* what it keeps its messages in */
 
 /* The Courier HST Dual Standard of 1991. */
 #define COURIER_HST_ROM_SIZE      0x10000u
@@ -132,6 +134,11 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
  * the flash as a Megahertz card's are: COURIER_MEGAHERTZ_SETTINGS_SIZE bytes, those in the
  * ROM if NULL. */
 #define COURIER_MODEL_SPORTSTER_SI 11
+/* The Sportster MessagePlus, or 56K Message Modem (firmware 12.1.12), which after AT+MCS=1
+ * and AT+MCA=1 answers by itself and keeps voice messages and faxes. As
+ * COURIER_MODEL_SPORTSTER_VOICE, with its microphone and earpiece, but it has the 33600's
+ * DSP ROM. See courier_messages(). */
+#define COURIER_MODEL_SPORTSTER_MESSAGE 12
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 /* Whether an I-modem's firmware agrees with the CRC at its end. After an update that
  * was broken off it does not, and as the loader that would wait for another is not in
@@ -278,6 +285,13 @@ size_t courier_settings_size(int model);
  * goes up when it does, but not for the settings. Save it only when that has
  * been still for a few seconds: until then the firmware is not all there. */
 const uint8_t *courier_rom(const courier_t *modem, uint64_t *changes);
+
+/* A COURIER_MODEL_SPORTSTER_MESSAGE's messages, greeting and password, a flash of
+ * COURIER_MESSAGES_SIZE bytes. NULL for the others. `changes`, if not NULL, gets a number
+ * that goes up when it is written. A new modem's is empty: set it, before the first
+ * courier_run(), to what was saved. That returns 0, or -1 if there is none to set. */
+const uint8_t *courier_messages(const courier_t *modem, uint64_t *changes);
+int courier_set_messages(courier_t *modem, const uint8_t *messages, size_t size);
 
 /* Reading and changing a settings image without running the modem. `size` says
  * which model it is for, and nothing is done if it is of none. `name` is an
