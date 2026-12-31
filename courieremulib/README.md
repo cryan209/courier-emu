@@ -245,7 +245,12 @@ With `AT+MCD=1` and a password, `AT+MCP=2718`, its owner can telephone. Pressed 
 password gives a beep for each new message. Then 1 plays those, 2 all, 0 counts again and * hangs up; a
 key pressed during or after playback can just end it. A third wrong password ends the call.
 
-Its own lamps and buttons have not been tested.
+`COURIER_LAMP_MESSAGE` is its green lamp: steady with no messages, blinking once for each new one, and out
+with `AT+MCS=0`. It blinks fast from about 92% of the memory used. That holds some 19 minutes of speech:
+then the modem ends the call, and later callers hear the message of `AT+MVR=1`.
+`courier_set_buttons()` has its two buttons. Together they start playing or end it, and then up is the next
+message and down the one before; otherwise they are the volume of the loudspeaker. The sound of playing is
+on the earpiece.
 
 ## The 3453, the V.92 model
 

@@ -74,6 +74,8 @@ typedef struct courier_modem courier_t;
 /* High speed, 4800 or more: of the last call too, until the next one connects.
  * Not on the I-modem. */
 #define COURIER_LAMP_HS  0x400
+/* The Sportster MessagePlus's, in the place of ARQ's and green where that is red. */
+#define COURIER_LAMP_MESSAGE 0x800
 
 /* `rom` is the whole flash and `settings` the settings EEPROM, or NULL for a new
  * modem's. In a V.92 modem they are a part of the flash; there, NULL keeps the
@@ -212,6 +214,12 @@ size_t courier_voice_read(courier_t *modem, int16_t *samples, size_t count);
 unsigned courier_voice_rate(courier_t *modem);
 int    courier_off_hook(const courier_t *modem);
 void   courier_set_ring(courier_t *modem, int ringing);
+/* The Sportster MessagePlus's buttons, those that are held down now. For both together
+ * one has to come some milliseconds first, as with fingers: the firmware ignores two
+ * that move at once. */
+#define COURIER_BUTTON_UP   0x01
+#define COURIER_BUTTON_DOWN 0x02
+void   courier_set_buttons(courier_t *modem, unsigned pressed);
 
 /* The XJ5560's cable to a cellular telephone, which may come and go at any time. The
  * modem says whose it is and takes up ETC, its protocol for such calls. While it is in,

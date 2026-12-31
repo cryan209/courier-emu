@@ -1,6 +1,6 @@
 // The Sportster MessagePlus on its own when the caller is a fax machine, or its owner
-// collecting messages by tone.
-//   sportster_message_calls_test FIRMWARE DSP_ROM fax SPEED | dial
+// collecting messages by tone, and its message lamp and buttons.
+//   sportster_message_calls_test FIRMWARE DSP_ROM fax SPEED | dial | buttons | full
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -23,7 +23,7 @@ static int now = 0, failures = 0;
 struct Modem {
     courier_t *m = nullptr;
     std::string said, to_send; // to_send is for data, no faster than it takes it
-    Sound sent; // to the line
+    Sound sent, earpiece, speaker; // sent is to the line
     int16_t out[8]{}, in[8]{}, microphone[8]{};
     void run() {
         if (!to_send.empty() && (courier_lamps(m) & COURIER_LAMP_CS))
@@ -33,6 +33,9 @@ struct Modem {
         courier_run(m, 1000);
         courier_line_read(m, out, 8);
         sent.insert(sent.end(), out, out + 8);
+        int16_t e[64];
+        earpiece.insert(earpiece.end(), e, e + courier_voice_read(m, e, 64));
+        speaker.insert(speaker.end(), e, e + courier_speaker_read(m, e, 64));
         uint8_t c[256];
         for (size_t n; (n = courier_read(m, c, sizeof c));) said.append(reinterpret_cast<char *>(c), n);
     }
@@ -185,6 +188,134 @@ static void dial() {
     CHECK(hung_up(5000)); // after the third
 }
 
+// Hold buttons down and give what the earpiece says until `ms` later.
+static std::string push(unsigned which, int ms) {
+    plus.earpiece.clear();
+    if (which == 3) { courier_set_buttons(plus.m, COURIER_BUTTON_UP); run(30); } // no two fingers are exact
+    courier_set_buttons(plus.m, which);
+    run(200);
+    courier_set_buttons(plus.m, 0);
+    run(ms);
+    const std::string s = heard(plus.earpiece);
+    std::printf("%7.3f  buttons %u: %s\n", now / 1000.0, which, s.c_str());
+    return s;
+}
+// How often the message lamp comes on in two rounds of its blinking, which end with a second of dark.
+// 0 is steady, -1 out, FAST if it blinks with no such second.
+static constexpr int FAST = 1000;
+static int blinks() {
+    int on = 0, dark = 0, rounds = 0, lit = 0;
+    for (int i = 0; i < 9000 && rounds < 3; ++i) {
+        const bool now_on = courier_lamps(plus.m) & COURIER_LAMP_MESSAGE;
+        lit += now_on;
+        if (now_on && dark) { if (dark > 700) ++rounds; if (rounds == 1 || rounds == 2) ++on; }
+        dark = now_on ? 0 : dark + 1;
+        run();
+    }
+    return !lit ? -1 : lit == 9000 ? 0 : rounds ? on : FAST;
+}
+// The power goes, and there is no computer when it is back.
+static void power_cut(const Bytes &rom, const Bytes &dsp) {
+    ask(plus, "AT+MCW");
+    run(500);
+    const uint8_t *stored = courier_messages(plus.m, nullptr);
+    const Bytes messages(stored, stored + COURIER_MESSAGES_SIZE), settings(courier_settings(plus.m), courier_settings(plus.m) + COURIER_SETTINGS_SIZE);
+    courier_free(plus.m);
+    plus.m = courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), settings.data(), 0);
+    courier_set_messages(plus.m, messages.data(), messages.size());
+    run(3000);
+}
+// The computer again.
+static void attach() {
+    courier_set_line(plus.m, 57600, 8, 'N', 1);
+    courier_set_signals(plus.m, COURIER_DTR | COURIER_RTS);
+    run(500);
+    ask(plus, "AT");
+}
+static void buttons(const Bytes &rom, const Bytes &dsp) {
+    CHECK(blinks() == 0);
+    leave_message();
+    CHECK(blinks() == 2);
+    leave_message();
+    CHECK(blinks() == 4);
+    power_cut(rom, dsp);
+    CHECK(blinks() == 4);
+    CHECK(push(COURIER_BUTTON_UP, 1000).find("sound") == std::string::npos); // the volume
+    CHECK(count(push(COURIER_BUTTON_UP | COURIER_BUTTON_DOWN, 5000), "sound") > 3); // plays the first
+    CHECK(count(push(COURIER_BUTTON_UP, 4000), "sound") > 3);   // the next
+    CHECK(count(push(COURIER_BUTTON_DOWN, 4000), "sound") > 3); // the one before
+    push(COURIER_BUTTON_UP | COURIER_BUTTON_DOWN, 2000);        // ends that
+    CHECK(count(push(COURIER_BUTTON_DOWN, 2000), "sound") == 0);
+    std::printf("the lamp after that: %d\n", blinks());
+    attach();
+    ask(plus, "AT+MEA", 10000);
+    CHECK(blinks() == 0);
+    ask(plus, "AT+MCS=0");
+    CHECK(blinks() == -1);
+    // The volume, by the sound of dialling.
+    double loud[2];
+    for (unsigned way : {0, 1}) {
+        for (int i = 0; i < 40; ++i) push(way ? COURIER_BUTTON_DOWN : COURIER_BUTTON_UP, 150);
+        plus.speaker.clear();
+        command(plus, "ATX0M2DT5551234567890123");
+        run(3500);
+        double sum = 0;
+        for (int16_t v : plus.speaker) sum += double(v) * v;
+        loud[way] = std::sqrt(sum / double(plus.speaker.size() + 1));
+        command(plus, ""); // a key ends the call
+        run(2500);
+    }
+    std::printf("dialling at %.0f, then %.0f\n", loud[0], loud[1]);
+    CHECK(loud[0] > 500 && loud[1] < loud[0] / 50);
+}
+
+// One caller who talks until the 2 MB are used up, some 17 minutes at 13 kbit/s.
+static void fill(const Bytes &rom, const Bytes &dsp) {
+    ask(plus, "AT+MVD=0"); // for as long as they like
+    // What later callers are told.
+    command(plus, "AT+MVR=1");
+    wait(plus, "VCON", 3000);
+    run(900);
+    Sound tone;
+    tones(tone, 1260, 0, 3000);
+    for (size_t i = 0; i < tone.size(); i += 8) { std::copy_n(&tone[i], 8, plus.microphone); run(); }
+    std::fill_n(plus.microphone, 8, int16_t(0));
+    courier_write(plus.m, reinterpret_cast<const uint8_t *>(" "), 1);
+    wait(plus, "OK\r\n", 3000);
+    run(2500);
+
+    CHECK(ring());
+    run(5000);
+    const Sound words = talk(60000);
+    int minutes = 0;
+    for (; minutes < 25 && courier_off_hook(plus.m); ++minutes) {
+        line = words;
+        for (int s = 0; s < 60 && courier_off_hook(plus.m); ++s) run(1000);
+        plus.sent.clear();
+        plus.earpiece.clear();
+        plus.speaker.clear();
+    }
+    line.clear();
+    std::printf("%7.3f  hung up in minute %d\n", now / 1000.0, minutes);
+    CHECK(minutes > 15 && minutes < 25);
+    run(3000);
+    CHECK(ask(plus, "AT+MSR=0").find("002,100,001,001,000,000,001,001") != std::string::npos);
+    CHECK(blinks() == FAST);
+    power_cut(rom, dsp);
+    CHECK(blinks() == FAST);
+    CHECK(ring());
+    run(12000);
+    CHECK(count(heard(plus.sent), "1260x") == 1);
+    CHECK(hung_up(30000));
+    run(2000);
+    attach();
+    CHECK(ask(plus, "AT+MSR=0").find("002,100,001,001,") != std::string::npos);
+    ask(plus, "AT+MEA", 60000);
+    CHECK(blinks() == 0);
+    leave_message();
+    CHECK(blinks() == 2);
+}
+
 // Class 1: a frame ends with DLE ETX, and a DLE in it is doubled.
 static void data(const std::string &d) {
     for (char c : d) fax.to_send.append(c == 0x10 ? 2 : 1, c);
@@ -318,7 +449,10 @@ int main(int argc, char **argv) {
     courier_write(plus.m, reinterpret_cast<const uint8_t *>(" "), 1);
     wait(plus, "OK\r\n", 3000);
     run(2500);
-    if (is_fax) send_fax(argv[4]); else dial();
+    if (is_fax) send_fax(argv[4]);
+    else if (!std::strcmp(argv[3], "buttons")) buttons(rom, dsp);
+    else if (!std::strcmp(argv[3], "full")) fill(rom, dsp);
+    else dial();
     for (Modem *e : {&plus, &fax}) if (e->m) courier_free(e->m);
     std::printf("%s\n", failures ? "FAILED" : "passed");
     return failures != 0;

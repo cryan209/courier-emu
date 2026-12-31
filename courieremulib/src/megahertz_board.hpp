@@ -106,6 +106,7 @@ public:
         if (ready_) lines();
     }
     void ring(bool on) override { card_.ringing = on; }
+    void buttons(unsigned pressed) override { card_.press(pressed); }
     bool cable(int kind) override {
         // As the firmware knows them (0:cbe9-cc6b). There are more for Nokia and Ericsson.
         static constexpr uint32_t ids[] = {0, 0x200000, 0x1e0000, 0x210000, 0x0c0a0d};
@@ -118,7 +119,7 @@ public:
     bool off_hook() const override { return card_.off_hook(); }
     unsigned lamps() const override {
         return (card_.off_hook() ? COURIER_LAMP_OH : 0) | (card_.clear_to_send() ? COURIER_LAMP_CS : 0) | (card_.carrier() ? COURIER_LAMP_CD : 0) |
-               (card_.auto_answer() ? COURIER_LAMP_AA : 0) | (card_.arq() ? COURIER_LAMP_ARQ : 0);
+               (card_.auto_answer() ? COURIER_LAMP_AA : 0) | (card_.arq() ? COURIER_LAMP_ARQ : 0) | (card_.message_lamp() ? COURIER_LAMP_MESSAGE : 0);
     }
     unsigned status() const override {
         return (card_.clear_to_send() ? COURIER_CTS : 0) | (card_.data_set_ready() ? COURIER_DSR : 0) | (card_.carrier() ? COURIER_DCD : 0);

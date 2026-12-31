@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <deque>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace courier_board {
@@ -126,7 +127,7 @@ public:
         core_.set_line_input_rate(LINE_RATE * courier_cycle_, 4, false);
         core_.clear_line_tx();
         transmit_ = monitor_ = {};
-        earpiece_ = microphone_ = loudspeaker_ = 0;
+        earpiece_ = microphone_ = 0;
         latch_ = {};
         latch_[9] = card.external ? 0xff : 0x08; // on hook
         latch_[15] = 0x20;
@@ -181,6 +182,18 @@ public:
     bool clear_to_send() const { return uart_.modem & 0x02; } // the firmware's RTS is the PC's CTS
     // Lamps of the external modem, low on 8059 to light.
     bool auto_answer() const { return card.external && !(latch_[9] & 0x80); }
+    // The MessagePlus's green one, which 805f bit 3 puts out. With no messages it is steady,
+    // or it blinks as many times as there are new ones (0:a9a7).
+    bool message_lamp() const { return card.messages && !(latch_[15] & 0x08); }
+    // Its two buttons, down and up, are low on 805f bits 4 and 5, and bits 0 and 1 are their
+    // changes until read (0:b2bb, ac54, ad0d). `which` has up first.
+    void press(unsigned which) {
+        which = (which & 1) << 1 | (which >> 1 & 1);
+        if (!card.messages || which == buttons_) return;
+        moved_ |= which ^ buttons_;
+        buttons_ = which;
+        uart_.changes |= CHANGE_BUTTON;
+    }
     bool arq() const { return card.external && !(latch_[9] & 0x40); }
     bool off_hook() const { return !(latch_[9] & 0x08); } // port 8059, low to close the relay
     // As a 16550's modem control register, seen from the other end.
@@ -202,7 +215,7 @@ private:
     static constexpr double TRANSMIT_LOSS = 0.2692, RING_HEARD = 6000;
     // Port 805b, as the handler takes its bits apart (114e-11bb).
     enum : uint16_t { EVENT_RECEIVED = 0x01, EVENT_SENT = 0x02, EVENT_LINES = 0x08, EVENT_SPEED = 0x10, EVENT_START = 0x20, EVENT_CHANGE = 0x80 };
-    enum : uint16_t { CHANGE_LINE = 0x01 }; // port 805c: the PC's line control or divisor
+    enum : uint16_t { CHANGE_LINE = 0x01, CHANGE_BUTTON = 0x08 }; // port 805c: the PC's line control or divisor, or a button
     // Port 8056: RTS and DTR arrive as a 16550's CTS and DCD, their changes in
     // the low four bits (1677-1693). The ring detector is on DSR's (16ac), for
     // which the firmware has no other use.
@@ -241,11 +254,11 @@ private:
     courier::C5xCore core_;
     std::array<uint16_t, 0x20> latch_{}; // ports 8050-806f
     unsigned page_ = 0;
+    unsigned buttons_ = 0, moved_ = 0;
     bool interrupt_ = false;
     Resampler transmit_, monitor_;
     // As the second codec has them now. In voice mode it runs at the line's rate, 8000 Hz.
     int16_t earpiece_ = 0, microphone_ = 0;
-    int16_t loudspeaker_ = 0; // a converter besides the codec, on 805a and 805b
     uint64_t next_line_ = 0;
     double spacing_ = courier::AC01_POWERUP_FRAME_PERIOD_CYCLES;
 
@@ -260,7 +273,7 @@ private:
         for (size_t i = 0; i < n; ++i) {
             const double when = (latest - spacing_ * double(n - 1 - i)) * courier_cycle_;
             transmit_.put(when, int16_t(sent[i]));
-            monitor_.put(when, heard[i]);
+            if (!card.voice) monitor_.put(when, heard[i]);
         }
         core_.clear_line_tx();
     }
@@ -274,9 +287,10 @@ private:
             if (!local.line_in.empty()) { microphone_ = local.line_in.front(); local.line_in.pop_front(); }
         }
         const uint16_t mute = card.external ? latch_[9] : latch_[15]; // port 805f, or 8059, low for sound
-        // M0 mutes only the codec's own way out, though 805a and 805b go on. Voice mode uses
-        // these and leaves the mute as it was: so they are taken to be heard only there.
-        push(speaker_out, core_.codecs_split() ? loudspeaker_ : mute & 0x20 ? int16_t(0) : heard);
+        // The voice models' loudspeaker is on 805a and 805b, by way of L and the volume buttons.
+        // M0 is not applied there, and voice mode leaves the mute as it was: so that is taken to
+        // work only outside it.
+        push(speaker_out, mute & 0x20 && !core_.codecs_split() ? int16_t(0) : heard);
         // Ringing current is 20 cycles a second.
         const bool high = card.detector && ringing && core_.cycle_count() / (card.clock_hz / 40) % 2;
         if (high != bool(uart_.lines & RING)) {
@@ -444,7 +458,7 @@ private:
         case 0x805d: return card.external ? speed_.count() >> 8 & 0xff : latch_[13];
         case 0x805e: return card.external ? speed_.count() & 0xff : latch_[14];
         case 0x805f:
-            if (card.external) return uint16_t(0x70 | (eeprom.out() ? 0x80 : 0));
+            if (card.external) return uint16_t(0x40 | (3 ^ buttons_) << 4 | std::exchange(moved_, 0u) | (eeprom.out() ? 0x80 : 0));
             return uint16_t((cable_.present ? 0 : 0x40) | (cable_data() && cable_.out() ? 0x80 : 0) | (cable_moved_ ? 0x04 : 0)); // bit 6 is low with a cable in (0:c241)
         default: return latch_[port - 0x8050];
         }
@@ -490,7 +504,7 @@ private:
             cable_.pins(v & 0x40, cable_data());
             break;
         case 0x805a: // the high byte, last
-            loudspeaker_ = int16_t(v << 8 | (latch_[11] & 0xff));
+            if (card.voice) monitor_.put(double(core_.cycle_count()) * courier_cycle_, int16_t(v << 8 | (latch_[11] & 0xff)));
             break;
         case 0x805e:
             if (card.external && speed_.state == Speed::STARTED) {
