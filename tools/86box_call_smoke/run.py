@@ -11,6 +11,8 @@ An I-modem answers only with S0=1. Between two of them give --setup '*V2=1' as w
 The ROM directory needs modem/courier/ as well as the machine's own.
 Use --firmware sportster or --called-firmware sportster for the internal Vi,
 which also needs modem/sportster/vi33600.bin and a build with Sportster support.
+The external Sportsters' names are those of 86Box's settings, as 839_v4_11_3 or
+voice_v12_1_0, and need modem/sportster/ and a build that has them.
 Use pcmcia for the Courier V.Everything PC Card (courier716_pcmcia.bin).
 It needs --at, --port-speed 115200 and an 86Box build with the card.
 """
@@ -33,7 +35,9 @@ hdc_1 = ide_isa
 hdd_01_fn = hd.img
 hdd_01_ide_channel = 0:0
 hdd_01_parameters = 63, 16, 130, 0, ide"""  # the CMOS file has it, and the BIOS waits for it
-DEVICES = (("courier", "USRobotics Courier V.Everything"), ("courier_hst", "USRobotics Courier HST Dual Standard (1991)"))
+DEVICES = (("courier", "USRobotics Courier V.Everything"), ("courier_hst", "USRobotics Courier HST Dual Standard (1991)"),
+           ("sportster", "US Robotics Sportster"))
+SPORTSTERS = ("839_", "5686_", "56k_", "voice_")  # the external ones
 OUTSIDE = {None: 0, "tone": 1, "busy": 1, "pulse": 2, "incoming": 3}  # as in call.S
 
 
@@ -77,7 +81,7 @@ base = {('03f8', '02f8')[port - 1]}
 irq = {(4, 3)[port - 1]}
 {lines}""")
         else:
-            driver, name = DEVICES[version == "hst"]
+            driver, name = DEVICES[2 if version.startswith(SPORTSTERS) else version == "hst"]
             ports.append(f"serial{port}_device = {driver}")
             devices.append(f"""[{name} #{port}]
 direct = {int(direct)}

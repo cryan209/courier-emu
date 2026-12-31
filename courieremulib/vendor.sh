@@ -53,6 +53,9 @@ copy "$here/src/megahertz.hpp"           "the Megahertz cards' processor and wha
 copy "$here/src/megahertz_board.hpp"     "the Megahertz cards"
 copy "$here/src/modem.hpp"               "what the interface needs of a board"
 copy "$here/src/settings.cpp"            "its stored settings"
+copy "$here/src/voice_level.hpp"         "the Sportster Vi's handset level"
+copy "$here/src/voice_lpc.hpp"           "a check on the Sportster Vi's speech decoder"
+copy "$here/src/voice_trace.hpp"         "what a test can see of the Sportster Vi's speech"
 copy "$here/src/telephone.hpp"           "the tones of a telephone exchange"
 for file in c5x_core.cpp c5x_core.h c5x_ops.ipp c5x_optable.ipp; do
     copy "$here/../native/$file"

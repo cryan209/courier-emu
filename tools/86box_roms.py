@@ -2,7 +2,8 @@
 """Make the Courier's files for 86Box's ROM directory.   86box_roms.py ROMS
 
 They come from the board dumps and update files here, and go in ROMS/modem/courier,
-and the Sportster Vi's in ROMS/modem/sportster.
+and the Sportsters' in ROMS/modem/sportster. Those of the external ones are USRobotics'
+updates, which are not in this repository: they are made if .artifact-archives has them.
 """
 from __future__ import annotations
 
@@ -31,6 +32,18 @@ SOURCES = {
 }
 PCMCIA = "docs/usrdl/sdl0716.exe"
 SPORTSTER = "docs/usrdl/dsvd-sdl.exe"
+# What is in the external Sportsters' flash from UPDATE_AT up, or all of it.
+EXTERNAL = {
+    "fax33600_4_3_179.bin": (0x40000, "sportster-external-20261231/00083907ud.bin"),
+    "fax33600_4_11_3.bin": (0x40000, "sportster-external-20261231/00083908ud.bin"),
+    "fax33600_5_6_1.bin": (0x40000, "sportster-external-20261231/00083909ud.bin"),
+    "fax56k_5_11_2.bin": (0x40000, "sportster-external-20261231/22222222ud.bin"),
+    "fax56k_11_1_17.bin": (0x80000, "sportster-external-20261231/04207600ud.bin"),
+    "voice56k_10_1_29.bin": (0x80000, "sportster-voice-20261231/x2v.flash"),
+    "voice56k_12_1_0.bin": (0x80000, "sportster-voice-20261231/v90v.flash"),
+    "tms320c5x.bin": (0x9A6C, "sportster-external-20261231/sportster-839-dsp-rom.bin"),
+}
+UPDATE_AT = 0x4004
 DSP = "dumps/dsp-onchip-rom-20mhz-8k/c5x-onchip-rom-8k.bin"
 
 
@@ -62,6 +75,12 @@ def main() -> None:
     with zipfile.ZipFile(ROOT / SPORTSTER) as archive:
         image, _ = sportster.extract(archive.read("SDL.EXE"))
         images[target / "sportster" / "vi33600.bin"] = (image, "Sportster Vi")
+    for name, (size, source) in EXTERNAL.items():
+        if (file := ROOT / ".artifact-archives" / source).exists():
+            image = file.read_bytes()
+            if len(image) != size:
+                image = (b"\xff" * UPDATE_AT + image).ljust(size, b"\xff")
+            images[target / "sportster" / name] = (image, "external Sportster")
     for path, (image, description) in images.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists() and path.read_bytes() != image:

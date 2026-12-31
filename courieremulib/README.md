@@ -194,6 +194,10 @@ Two later boards with the same mask ROM work as well:
 
 With an I-modem (`courier_isdn`) V5.11.2 connected at 49333 with V.90 and 11.1.17 at 38666.
 
+A new 56K one starts from the factory settings, whatever `AT&W` saved, until `ATY0&W` tells
+it to use them. In 86Box all of these are the serial device "US Robotics Sportster".
+Class 1 faxes pass between two of each at 9600 and 14400 bps.
+
 The first board has no ring detector, but hears the ringing current through its codec; how much
 of it gets there is a guess. Its lamps are on port 8059, low to light: bit 7 AA, 6 ARQ.
 
