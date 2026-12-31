@@ -1,5 +1,6 @@
 // Voice mode of the 56K Voice Sportsters: tones, playing and recording, on the line and on
 // the microphone and earpiece, in 4-bit IMA ADPCM. GSM and G.721 by playing what it recorded.
+// And the speakerphone, a telephone in the modem's socket, and the volume buttons.
 //   sportster_voice_test UPDATE_OR_FLASH DSP_ROM
 #include <algorithm>
 #include <cmath>
@@ -55,12 +56,17 @@ struct Bench {
     Sound line, earpiece, speaker;
     double line_hz = 0, microphone_hz = 0;
     long at = 0;
+    bool syllables = false; // the speakerphone takes a steady tone for noise
     void run(int ms) {
         while (ms--) {
             int16_t a[8], b[8], got[16];
             for (int i = 0; i < 8; ++i, ++at) {
                 a[i] = int16_t(line_hz ? 4000 * std::sin(2 * M_PI * line_hz * double(at) / 8000) : 0);
                 b[i] = int16_t(microphone_hz ? 4000 * std::sin(2 * M_PI * microphone_hz * double(at) / 8000) : 0);
+            }
+            for (int i = 0; syllables && i < 8; ++i) {
+                const double loud = std::pow(std::sin(M_PI * double(at - 8 + i) / 1600), 2);
+                a[i] = int16_t(a[i] * loud), b[i] = int16_t(b[i] * loud);
             }
             courier_line_write(m, a, 8);
             courier_voice_write(m, b, 8);
@@ -108,7 +114,9 @@ struct Bench {
         send("\x10\x03");
         for (int i = 0; i < 40 && said.find("VCON\r\n") == said.npos; ++i) run(50);
         CHECK(said.find("VCON\r\n") != said.npos);
+        played = earpiece;
     }
+    Sound played; // on the earpiece
     std::string tape; // the bytes of the last recording
     Sound record() {
         CHECK(command("AT#VRX", "CONNECT\r\n"));
@@ -140,8 +148,9 @@ static std::vector<uint8_t> load(const char *path) {
 int main(int argc, char **argv) {
     if (argc < 3) return 2;
     const auto rom = load(argv[1]), dsp = load(argv[2]);
-    CHECK(courier_rom_model(rom.data(), rom.size()) == COURIER_MODEL_SPORTSTER_VOICE);
-    CHECK(courier_settings_size(COURIER_MODEL_SPORTSTER_VOICE) == COURIER_SETTINGS_SIZE);
+    const int model = courier_rom_model(rom.data(), rom.size());
+    CHECK(model == COURIER_MODEL_SPORTSTER_VOICE || model == COURIER_MODEL_SPORTSTER_MESSAGE);
+    CHECK(courier_settings_size(model) == COURIER_SETTINGS_SIZE);
     Bench b{courier_new(rom.data(), rom.size(), dsp.data(), dsp.size(), nullptr, 0), {}, {}, {}, {}};
     if (!b.m) { std::printf("not a Voice Sportster's ROMs\n"); return 2; }
     courier_set_line(b.m, 115200, 8, 'N', 1);
@@ -164,13 +173,15 @@ int main(int argc, char **argv) {
         CHECK(b.command(format, "OK\r\n"));
         b.record();
         CHECK(b.tape.size() > (format[9] == '8' ? 2000u : 5000u)); // 33 bytes in 20 ms, or 80
-        b.line_hz = b.microphone_hz = 0; // the loudspeaker has these too
-        b.play(b.tape); // there, with #VLS=3
+        b.line_hz = b.microphone_hz = 0;
+        CHECK(b.command("AT#VLS=2", "VCON\r\n"));
+        b.play(b.tape);
+        CHECK(b.command("AT#VLS=3", "VCON\r\n"));
         b.line_hz = 700, b.microphone_hz = 1100;
         // Of half a second in the middle, the tone is at least nine tenths.
-        CHECK(b.speaker.size() > 8000);
-        if (b.speaker.size() <= 8000) continue;
-        const Sound middle(b.speaker.begin() + 3000, b.speaker.begin() + 7000);
+        CHECK(b.played.size() > 8000);
+        if (b.played.size() <= 8000) continue;
+        const Sound middle(b.played.begin() + 3000, b.played.begin() + 7000);
         double all = 0;
         for (int16_t s : middle) all += double(s) * s;
         all = std::sqrt(2 * all / double(middle.size()));
@@ -180,10 +191,23 @@ int main(int argc, char **argv) {
     CHECK(b.command("AT#VSM=130,8000", "OK\r\n"));
     b.line_hz = b.microphone_hz = 0;
 
-    // The loudspeaker.
+    // The loudspeaker. 12.1.0 lifts its mute, and the others play on the earpiece.
     CHECK(b.command("AT#VLS=4", "OK\r\n"));
     b.play(1500);
-    CHECK(tone(b.speaker, 1500) > 1000); // 10.1.29 plays on the earpiece too
+    CHECK(tone(b.speaker, 1500) > 1000 || tone(b.earpiece, 1500) > 1000);
+
+    // A telephone in the socket is on the second codec as well, with a call on the line or not.
+    for (bool call : {false, true}) {
+        CHECK(b.command("AT#VLS=1", "VCON\r\n"));
+        if (call) CHECK(b.command("ATA", "VCON\r\n"));
+        CHECK(bool(courier_off_hook(b.m)) == call);
+        b.play(1500);
+        CHECK(tone(b.earpiece, 1500) > 1000 && tone(b.line, 1500) < 1 && tone(b.speaker, 1500) < 1);
+        b.line_hz = 700, b.microphone_hz = 1100;
+        heard = b.record();
+        CHECK(tone(heard, 1100) > 20 * tone(heard, 700) && tone(heard, 1100) > 1000);
+        b.line_hz = b.microphone_hz = 0;
+    }
 
     // The line, once it is off the hook.
     CHECK(b.command("AT#VLS=0", "OK\r\n"));
@@ -196,9 +220,55 @@ int main(int argc, char **argv) {
     heard = b.record();
     CHECK(tone(heard, 700) > 20 * tone(heard, 1100) && tone(heard, 700) > 1000);
     CHECK(b.command("ATH", "OK\r\n"));
+    // The speakerphone, each end alone and then both. Nobody hears themselves.
+    CHECK(b.command("AT#CLS=8", "OK\r\n")); // ATH ended that
+    b.command("AT#VLS=6", "\r\n"); // VCON, but OK from 10.1.29
+    b.run(500);
+    CHECK(b.said.find("ERROR") == b.said.npos);
+    CHECK(b.command("ATA", "VCON\r\n"));
+    CHECK(b.command("AT#VGR=128", "OK\r\n")); // 12.1.12 has neither until it is told
+    CHECK(b.command("AT#VGT=128", "OK\r\n"));
+    b.syllables = true;
+    for (int who : {1, 2, 3}) {
+        b.line_hz = who & 1 ? 700 : 0, b.microphone_hz = who & 2 ? 1100 : 0;
+        b.run(1600);
+        b.listen();
+        b.run(1600);
+        const double far = tone(b.earpiece, 700), near = tone(b.line, 1100);
+        std::printf("speakerphone: far %.0f, near %.0f\n", far, near);
+        CHECK(who == 3 || (who == 1 ? far > 500 && near < 5 : near > 100 && far < 5));
+        CHECK(who != 3 || far > 100 || near > 100);
+        CHECK(who == 3 || (tone(b.earpiece, 1100) < 100 && tone(b.line, 700) < 100)); // 10.1.29 lets some by when both talk
+        CHECK(tone(b.speaker, 700) < 1 && tone(b.speaker, 1100) < 1);
+    }
+    b.syllables = false;
+    b.line_hz = b.microphone_hz = 0;
+    CHECK(b.command("ATH", "OK\r\n"));
     CHECK(b.command("AT#CLS=0", "OK\r\n")); // one codec again
     CHECK(b.command("ATI4", "OK\r\n"));
     CHECK(!courier_off_hook(b.m));
+    // The volume buttons, by the sound of dialling. The MessagePlus's have a test of their own.
+    if (model == COURIER_MODEL_SPORTSTER_VOICE) {
+        double loud[3];
+        b.run(1500);
+        for (int way : {0, 1, 2}) {
+            for (int i = 0; way && i < 40; ++i) {
+                courier_set_buttons(b.m, way == 1 ? COURIER_BUTTON_DOWN : COURIER_BUTTON_UP);
+                b.run(100);
+                courier_set_buttons(b.m, 0);
+                b.run(100);
+            }
+            b.listen();
+            CHECK(b.command("ATM1X1DT5551234;", "OK\r\n"));
+            double sum = 0;
+            for (int16_t s : b.speaker) sum += double(s) * s;
+            loud[way] = std::sqrt(sum / double(b.speaker.size() + 1));
+            CHECK(b.command("ATH", "OK\r\n"));
+            b.run(1000);
+        }
+        std::printf("dialling at %.0f, %.0f and %.0f\n", loud[0], loud[1], loud[2]);
+        CHECK(loud[0] > 200 && loud[1] < loud[0] / 20 && loud[2] > loud[0] / 2);
+    }
     // M0 is silence there.
     for (const char *dial : {"ATM1X1DT5551234;", "ATM0X1DT5551234;"}) {
         b.run(1000);

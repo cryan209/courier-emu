@@ -214,9 +214,10 @@ size_t courier_voice_read(courier_t *modem, int16_t *samples, size_t count);
 unsigned courier_voice_rate(courier_t *modem);
 int    courier_off_hook(const courier_t *modem);
 void   courier_set_ring(courier_t *modem, int ringing);
-/* The Sportster MessagePlus's buttons, those that are held down now. For both together
- * one has to come, and go, some milliseconds first, as with fingers: the firmware ignores
- * two that move at once. It looks whether both are down after 200 ms. */
+/* The volume buttons of the Sportsters with voice, those that are held down now. The
+ * MessagePlus has uses for both together. Then one has to come, and go, some milliseconds
+ * first, as with fingers: the firmware ignores two that move at once. It looks whether both
+ * are down after 200 ms. */
 #define COURIER_BUTTON_UP   0x01
 #define COURIER_BUTTON_DOWN 0x02
 void   courier_set_buttons(courier_t *modem, unsigned pressed);

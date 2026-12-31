@@ -185,11 +185,11 @@ public:
     // The MessagePlus's green one, which 805f bit 3 puts out. With no messages it is steady,
     // or it blinks as many times as there are new ones (0:a9a7).
     bool message_lamp() const { return card.messages && !(latch_[15] & 0x08); }
-    // Its two buttons, down and up, are low on 805f bits 4 and 5, and bits 0 and 1 are their
+    // Two buttons, down and up, are low on 805f bits 4 and 5, and bits 0 and 1 are their
     // changes until read (0:b2bb, ac54, ad0d). `which` has up first.
     void press(unsigned which) {
         which = (which & 1) << 1 | (which >> 1 & 1);
-        if (!card.messages || which == buttons_) return;
+        if (!card.voice || which == buttons_) return;
         moved_ |= which ^ buttons_;
         buttons_ = which;
         uart_.changes |= CHANGE_BUTTON;
@@ -288,9 +288,9 @@ private:
         }
         const uint16_t mute = card.external ? latch_[9] : latch_[15]; // port 805f, or 8059, low for sound
         // The voice models' loudspeaker is on 805a and 805b, by way of L and the volume buttons.
-        // M0 is not applied there, and voice mode leaves the mute as it was: so that is taken to
-        // work only outside it.
-        push(speaker_out, mute & 0x20 && !core_.codecs_split() ? int16_t(0) : heard);
+        // The mute is all that keeps a speakerphone's own microphone out of it: 12.1.0 lifts it
+        // for #VLS=4 and not for 6, which has its loudspeaker on the second codec.
+        push(speaker_out, mute & 0x20 ? int16_t(0) : heard);
         // Ringing current is 20 cycles a second.
         const bool high = card.detector && ringing && core_.cycle_count() / (card.clock_hz / 40) % 2;
         if (high != bool(uart_.lines & RING)) {

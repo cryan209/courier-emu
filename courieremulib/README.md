@@ -212,12 +212,19 @@ The Voice 56000 (10.1.29, x2) and 56K Voice (12.1.0, V.90) are nearer to the car
 early 3453B's DSP ROM and a ring detector. They look at no switches. `AT#CLS=8` starts a second AC01
 as slave on the first one's serial port, and the low bit of each received word says whose
 it is. The master has the telephone line, the slave the microphone and earpiece, and
-ports 805ah and 805bh the loudspeaker.
+ports 805ah and 805bh the loudspeaker, which 8059h bit 5 mutes in every mode.
 
 Tones, playing and recording work on the line and locally, in IMA ADPCM, GSM and G.721. The
 G.721 is louder than others have it: ffmpeg overloads on a strong recording. An `AT#VLS=2` recording comes from the first codec, which here
 is always the line. Between two of them, and with a 403, calls run at 33600. With an I-modem
 (`courier_isdn`) they connected at 49333 with x2 and 45333 with V.90.
+
+`AT#VLS=6` and then `ATA`, or a number with no `;`, is the speakerphone, on the second codec. It
+turns one end down while the other talks, and takes a steady tone for noise. The MessagePlus has it
+too, but silent until `AT#VGR=128` and `AT#VGT=128`, though it says they are 128 already.
+`AT#VLS=1` is a telephone in the modem's own socket, for playing and recording, also during a call; it is
+not joined to the line. 12.1.0 and 12.1.12 switch a relay for it, 8059h bit 0 low. No input tells any of
+them whether it is lifted. `courier_set_buttons()` has the volume buttons of all three.
 
 ### With messages
 
