@@ -58,6 +58,8 @@ struct BoardLaneTrace {
 // Default Courier TMS320C51 on-chip memory: 1056 words of DARAM, 1K of SARAM and 8K of ROM.
 // The map is confirmed by the board probes in artifacts/dsp-memory-test-2806.
 // Model::C53 instead selects 16K ROM and 3K SARAM at program 4000/data 0800.
+// Model::SPORTSTER is the external Sportster's, whose part number is not known: at
+// least 4d36 words of ROM and, as far as its firmware shows, no SARAM.
 //
 // The guide's three maps, checked region by region against what follows:
 //
@@ -265,7 +267,7 @@ public:
     using IoRead = std::function<uint16_t(uint16_t)>;
     using IoWrite = std::function<void(uint16_t, uint16_t)>;
 
-    enum class Model { C51, C52, C53 };
+    enum class Model { C51, C52, C53, SPORTSTER };
     explicit C5xCore(Model model = Model::C51);
     void set_separate_global_memory(bool enabled) { m_separate_global_memory = enabled; invalidate_maps(); }
     void reset();
@@ -369,6 +371,12 @@ public:
     void set_si3034_line(bool connected, bool off_hook, bool ringing);
     uint16_t codec_register(unsigned index) const { return m_codec.registers[index & 31]; }
     void set_codec_mclk(uint32_t hz);
+    // A second AC01, a slave on the first one's serial port, as in the Sportsters with
+    // voice. At each of its conversions it gives the callback what its DAC gets and takes
+    // what its ADC hears. Until register 7 is written, both take the same commands.
+    using SlaveCodec = std::function<int16_t(int16_t)>;
+    void set_slave_codec(SlaveCodec convert) { m_slave_convert = std::move(convert); }
+    bool codecs_split() const { return m_codecs_split; }
     CodecState codec_state() const;
     std::array<uint64_t, 3> line_input_counts() const
     {
@@ -544,7 +552,7 @@ private:
     // registers even where they share a C51 port number.
     std::array<uint16_t, 16> m_asic_output{};
     std::array<uint64_t, 6> m_data_busy_writes{};
-    std::array<uint16_t, 0x4000> m_rom{};
+    std::array<uint16_t, 0x4d36> m_rom{};
     const uint16_t m_rom_words, m_saram_program_first, m_saram_words;
     // 0x0c00 words. The rest is so that a mask keeps every index in it.
     std::array<uint16_t, 0x1000> m_saram{};
@@ -817,6 +825,12 @@ private:
         // DXR is empty out of reset, so the first write need not wait.
         bool tx_ready = true;
     } m_codec;
+    SlaveCodec m_slave_convert;
+    Ac01 m_slave;
+    bool m_codecs_split = false;
+    enum : uint8_t { SLAVE_IDLE, SLAVE_PRIMARY, SLAVE_SECONDARY } m_slave_due = SLAVE_IDLE;
+    uint64_t m_slave_cycle = 0;
+    void split_frame(bool slave, bool secondary);
     void codec_frame(bool secondary);
     void si3034_serial_frame(bool secondary);
     void codec_transmit(uint16_t word);

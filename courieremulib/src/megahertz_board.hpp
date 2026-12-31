@@ -1,22 +1,46 @@
-// The Megahertz cards as the library's interface has it.
+// The Megahertz cards, and the external Sportsters, as the library's interface has it.
 #pragma once
 #include <algorithm>
 #include <cstring>
 #include <initializer_list>
 
+#include "factory_settings.hpp"
 #include "megahertz.hpp"
 #include "modem.hpp"
 
 namespace courier_board {
 
+// What a new Sportster's chip holds: V4.3.179 wrote it itself, for AT&F1Y0S0=1&W0&W1. The
+// manual has &F1 as what they are sold with, and an answer on the first ring if switch 5
+// lets it. The rest is empty, but for the sum at FEh and the word before it.
+constexpr uint8_t SPORTSTER_SETTINGS[] = {
+    0x00, 0x00, 0x00, 0x01, 0x02, 0x01, 0x04, 0x01, 0x00, 0x0a, 0x03, 0x08, 0x00, 0x01, 0x00, 0x01,
+    0x04, 0x01, 0x00, 0x00, 0x00, 0x02, 0x01, 0x05, 0x00, 0x72, 0x2b, 0x01, 0x0a, 0x0d, 0x02, 0x08,
+    0x02, 0x3c, 0x0e, 0x06, 0x32, 0x46, 0x00, 0x00, 0x0a, 0x00, 0x13, 0x11, 0x00, 0x05, 0x14, 0x08,
+    0x00, 0x0e, 0x80, 0x00, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x01,
+    0x04, 0x01, 0x00, 0x0a, 0x03, 0x08, 0x00, 0x01, 0x00, 0x01, 0x04, 0x01, 0x00, 0x00, 0x00, 0x02,
+    0x01, 0x05, 0x00, 0x72, 0x2b, 0x01, 0x0a, 0x0d, 0x02, 0x08, 0x02, 0x3c, 0x0e, 0x06, 0x32, 0x46,
+    0x00, 0x00, 0x0a, 0x00, 0x13, 0x11, 0x00, 0x05, 0x14, 0x08, 0x00, 0x0e, 0x80, 0x00, 0x00, 0x02,
+    0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+};
+constexpr uint8_t SPORTSTER_SUM[] = {0x00, 0x00, 0xd0, 0x43};
+
 class MegahertzBoard final : public courier_modem {
 public:
     static_assert(COURIER_MEGAHERTZ_ROM_SIZE == Megahertz::XJ5560.flash.size && COURIER_XJ1560_ROM_SIZE == Megahertz::XJ1560.flash.size &&
-                  COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE);
+                  COURIER_MEGAHERTZ_SETTINGS_SIZE == Megahertz::SETTINGS_SIZE && COURIER_SPORTSTER_ROM_SIZE == Megahertz::SPORTSTER.flash.size &&
+                  COURIER_SPORTSTER_DSP_ROM_SIZE == Megahertz::SPORTSTER.rom_words * 2 &&
+                  COURIER_SPORTSTER_VOICE_ROM_SIZE == Megahertz::SPORTSTER_VOICE.flash.size);
 
     // It starts with `mar *, ar1` and `ldp #0`, then sets its wait states. The
     // firmware's own file leaves out the empty end of the flash. NULL if not a card's.
     static const Megahertz::Card *recognise(const uint8_t *rom, size_t size) {
+        // USRobotics' update for a Sportster is what goes at 4004h, and starts likewise.
+        for (const auto *card : {&Megahertz::SPORTSTER, &Megahertz::SPORTSTER_VOICE}) {
+            const size_t start = size == card->flash.size ? UPDATE : 0;
+            if (size <= start + 6 || size > card->flash.size || std::memcmp(rom + start, "\x89\x8b\x00\xbc\x2a\xae", 6)) continue;
+            if (!card->voice ? says(rom, size, "33600 FAX EXT)") : says(rom, size, "Sportster Voice 56000") || says(rom, size, "56K Voice EXT")) return card;
+        }
         if (size < 6 || std::memcmp(rom, "\x89\x8b\x00\xbc\x2a\xae", 6)) return nullptr;
         for (const auto *card : {&Megahertz::XJ5560, &Megahertz::XJ1560})
             if (size > card->flash.size - 0x8000 && size <= card->flash.size) return card;
@@ -24,12 +48,31 @@ public:
     }
 
     MegahertzBoard(const Megahertz::Card &card, const uint8_t *rom, size_t size, const uint8_t *dsp_rom, const uint8_t *settings)
-        : card_(card, whole(card, rom, size, settings), words(dsp_rom)) {}
+        : card_(card, whole(card, rom, size, settings), words(card, dsp_rom)) {
+        if (!card.external) return;
+        // A new Courier's settings, of the same size, would be nonsense to it.
+        uint8_t *chip = card_.eeprom.data.data();
+        if (settings && std::memcmp(settings, FACTORY_SETTINGS, COURIER_SETTINGS_SIZE)) std::memcpy(chip, settings, COURIER_SETTINGS_SIZE);
+        else {
+            card_.eeprom.data.fill(0xff);
+            if (card.voice) return; // laid out otherwise, and blank they take &F0
+            std::memcpy(chip, SPORTSTER_SETTINGS, sizeof SPORTSTER_SETTINGS);
+            std::memcpy(chip + 0xfc, SPORTSTER_SUM, sizeof SPORTSTER_SUM);
+        }
+    }
+    // Switches 1 to 8. A Sportster has no switch for the two that are left out.
+    void set_switches(unsigned closed) override {
+        static constexpr unsigned order[] = {COURIER_SWITCH_DTR_OVERRIDE, COURIER_SWITCH_NUMERIC, COURIER_SWITCH_RESULT_CODES, COURIER_SWITCH_NO_ECHO,
+                                             COURIER_SWITCH_NO_AUTO_ANSWER, COURIER_SWITCH_CARRIER_OVERRIDE, COURIER_SWITCH_FACTORY, COURIER_SWITCH_COMMANDS};
+        card_.switches = 0;
+        for (unsigned i = 0; i < 8; ++i) if (closed & order[i]) card_.switches |= uint8_t(1u << i);
+    }
 
     void reset() override {
         stopped_ = false;
         card_.reset();
         card_.to_host.clear();
+        card_.local = {};
         now_ = 0;
         part_ = 0;
         ready_ = false;
@@ -66,19 +109,20 @@ public:
         // As the firmware knows them (0:cbe9-cc6b). There are more for Nokia and Ericsson.
         static constexpr uint32_t ids[] = {0, 0x200000, 0x1e0000, 0x210000, 0x0c0a0d};
         if (kind == COURIER_CABLE_NONE) { card_.unplug_cable(); return true; }
-        // The XJ1560's firmware does not look for one.
-        if (kind < 0 || kind > COURIER_CABLE_TEST || &card_.card == &Megahertz::XJ1560) return false;
+        // The XJ1560's firmware does not look for one, and the Sportster has no socket.
+        if (kind < 0 || kind > COURIER_CABLE_TEST || &card_.card != &Megahertz::XJ5560) return false;
         card_.plug_cable(ids[kind]);
         return true;
     }
     bool off_hook() const override { return card_.off_hook(); }
     unsigned lamps() const override {
-        return (card_.off_hook() ? COURIER_LAMP_OH : 0) | (card_.clear_to_send() ? COURIER_LAMP_CS : 0) | (card_.carrier() ? COURIER_LAMP_CD : 0);
+        return (card_.off_hook() ? COURIER_LAMP_OH : 0) | (card_.clear_to_send() ? COURIER_LAMP_CS : 0) | (card_.carrier() ? COURIER_LAMP_CD : 0) |
+               (card_.auto_answer() ? COURIER_LAMP_AA : 0) | (card_.arq() ? COURIER_LAMP_ARQ : 0);
     }
     unsigned status() const override {
         return (card_.clear_to_send() ? COURIER_CTS : 0) | (card_.data_set_ready() ? COURIER_DSR : 0) | (card_.carrier() ? COURIER_DCD : 0);
     }
-    const uint8_t *settings() const override { return card_.flash.data() + card_.card.settings; }
+    const uint8_t *settings() const override { return card_.card.external ? card_.eeprom.data.data() : card_.flash.data() + card_.card.settings; }
     const uint8_t *rom(uint64_t &changes) const override {
         changes = card_.firmware_changes;
         return card_.flash.data();
@@ -94,8 +138,10 @@ public:
     std::deque<uint8_t> &sending() override { return card_.from_host; }
     std::deque<uint8_t> &received() override { return card_.to_host; }
     Telephone *telephone() override { return &card_; }
+    Telephone *local() override { return card_.card.voice ? &card_.local : nullptr; }
 
 private:
+    static constexpr size_t UPDATE = 0x4004;
     Megahertz card_;
     uint64_t now_ = 0, part_ = 0;
     uint32_t baud_ = 2400;
@@ -103,15 +149,29 @@ private:
     unsigned signals_ = 0;
     bool ready_ = false, stopped_ = false;
 
+    // Two characters to a word, the first one high.
+    static bool says(const uint8_t *rom, size_t size, const char *name) {
+        const size_t length = std::strlen(name);
+        for (size_t at = 0, same = 0; at + length <= (size & ~size_t(1)); ++at, same = 0) {
+            while (same < length && rom[(at + same) ^ 1] == uint8_t(name[same])) ++same;
+            if (same == length) return true;
+        }
+        return false;
+    }
     void lines() { card_.set_lines(signals_ & COURIER_DTR, signals_ & COURIER_RTS); }
     static std::vector<uint8_t> whole(const Megahertz::Card &card, const uint8_t *rom, size_t size, const uint8_t *settings) {
         std::vector<uint8_t> flash(rom, rom + size);
+        if (card.external) {
+            if (size != card.flash.size) flash.insert(flash.begin(), UPDATE, 0xff);
+            flash.resize(card.flash.size, 0xff);
+            return flash;
+        }
         flash.resize(card.flash.size, 0xff);
         if (settings) std::memcpy(flash.data() + card.settings, settings, COURIER_MEGAHERTZ_SETTINGS_SIZE);
         return flash;
     }
-    static std::vector<uint16_t> words(const uint8_t *rom) {
-        std::vector<uint16_t> w(rom ? COURIER_DSP_ROM_SIZE / 2 : 0);
+    static std::vector<uint16_t> words(const Megahertz::Card &card, const uint8_t *rom) {
+        std::vector<uint16_t> w(rom ? card.rom_words : 0);
         for (size_t i = 0; i < w.size(); ++i) w[i] = uint16_t(rom[i * 2] | rom[i * 2 + 1] << 8);
         return w;
     }

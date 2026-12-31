@@ -37,5 +37,7 @@ struct courier_modem {
     // The telephone line, and the ISDN line's network, if it has them.
     virtual courier_board::SignalProcessor *voice() { return nullptr; }
     virtual courier_board::Telephone *telephone() { return nullptr; }
+    // A Sportster's microphone and earpiece, if it has no voice() for them.
+    virtual courier_board::Telephone *local() { return nullptr; }
     virtual courier_board::IsdnExchange *exchange() { return nullptr; }
 };

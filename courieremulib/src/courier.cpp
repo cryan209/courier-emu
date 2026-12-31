@@ -509,7 +509,8 @@ static const uint8_t *country_entry(const uint8_t *rom, size_t size, int country
     static const char first[] = "US/Canada!";
     const int model = courier_rom_model(rom, size);
     const size_t entry = model == COURIER_MODEL_V92 ? 128 : model == COURIER_MODEL_IMODEM ? 114 : 121;
-    if (model < 0 || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 || model == COURIER_MODEL_HST || country < 0 || country > 0xff) return nullptr;
+    if (model < 0 || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 || model == COURIER_MODEL_HST ||
+        model == COURIER_MODEL_SPORTSTER || model == COURIER_MODEL_SPORTSTER_VOICE || country < 0 || country > 0xff) return nullptr;
     const uint8_t *at = std::search(rom, rom + size, first, first + sizeof first - 1);
     if (size_t(rom + size - at) < entry * size_t(country + 1)) return nullptr;
     if (country && at[entry] != 'J' && at[entry] != 'U') return nullptr; // Japan or UK is the second
@@ -545,7 +546,7 @@ int courier_rom_model(const uint8_t *rom, size_t size) {
     if (rom && HstBoard::recognises(rom, size)) return COURIER_MODEL_HST;
     if (rom && IsdnBoard::recognises(rom, size)) return COURIER_MODEL_IMODEM;
     if (const auto *card = rom ? MegahertzBoard::recognise(rom, size) : nullptr)
-        return card == &Megahertz::XJ1560 ? COURIER_MODEL_XJ1560 : COURIER_MODEL_MEGAHERTZ;
+        return card == &Megahertz::SPORTSTER ? COURIER_MODEL_SPORTSTER : card == &Megahertz::SPORTSTER_VOICE ? COURIER_MODEL_SPORTSTER_VOICE : card == &Megahertz::XJ1560 ? COURIER_MODEL_XJ1560 : COURIER_MODEL_MEGAHERTZ;
     if (rom && size == COURIER_V92_ROM_SIZE && !std::memcmp(rom + size - 16, "\xfa\xba\xa4\xff", 4)) return COURIER_MODEL_V92;
     // Every one opens the reset vector with CLI and MOV DX,0FFA4h.
     if (!rom || size != COURIER_ROM_SIZE || std::memcmp(rom + size - 16, "\xfa\xba\xa4\xff", 4) ||
@@ -596,8 +597,11 @@ courier_t *courier_new(const uint8_t *rom, size_t size, const uint8_t *dsp_rom, 
     }
     // The 403's ROM, of the same size, has another library.
     const bool rom_3453b = dsp_rom && dsp_size == COURIER_DSP_ROM_SIZE && !std::memcmp(dsp_rom, "\x80\x79\xd5\x0d", 4);
-    if (const auto *card = MegahertzBoard::recognise(rom, size))
-        return dsp_rom && !rom_3453b ? nullptr : new MegahertzBoard(*card, rom, size, dsp_rom, settings);
+    if (const auto *card = MegahertzBoard::recognise(rom, size)) {
+        // The Sportster 33600's starts as the 3453B's does, and has more after it.
+        const bool its_own = card == &Megahertz::SPORTSTER ? dsp_rom && dsp_size == COURIER_SPORTSTER_DSP_ROM_SIZE && !std::memcmp(dsp_rom, "\x80\x79", 2) : rom_3453b;
+        return dsp_rom && !its_own ? nullptr : new MegahertzBoard(*card, rom, size, dsp_rom, settings);
+    }
     const bool v92 = model == COURIER_MODEL_V92;
     if (v92 && !dsp_rom) return nullptr;
     // 2.1.1 and 2.2.05 start their high-memory resident at XMF offset 02f0.
@@ -670,11 +674,16 @@ size_t courier_line_write(courier_t *m, const int16_t *samples, size_t count) {
     return m->telephone() ? queue_pcm(m->telephone(), samples, count) : count;
 }
 void courier_set_handset(courier_t *m, int lifted) { m->handset(lifted != 0); }
+static Telephone *local_audio(courier_t *m) { return m->voice() ? m->voice() : m->local(); }
 size_t courier_voice_write(courier_t *m, const int16_t *samples, size_t count) {
-    return m->voice() ? queue_pcm(m->voice(), samples, count) : 0;
+    Telephone *local = local_audio(m);
+    return local ? queue_pcm(local, samples, count) : 0;
 }
-size_t courier_voice_read(courier_t *m, int16_t *s, size_t n) { return m->voice() ? take(m->voice()->line_out, s, n) : 0; }
-unsigned courier_voice_rate(courier_t *m) { return m->voice() ? m->voice()->sample_rate() : 0; }
+size_t courier_voice_read(courier_t *m, int16_t *s, size_t n) {
+    Telephone *local = local_audio(m);
+    return local ? take(local->line_out, s, n) : 0;
+}
+unsigned courier_voice_rate(courier_t *m) { return m->voice() ? m->voice()->sample_rate() : m->local() ? COURIER_LINE_RATE : 0; }
 size_t courier_line_read(courier_t *m, int16_t *s, size_t n) { return m->telephone() ? take(m->telephone()->line_out, s, n) : 0; }
 size_t courier_speaker_read(courier_t *m, int16_t *s, size_t n) { return m->telephone() ? take(m->telephone()->speaker_out, s, n) : 0; }
 int courier_off_hook(const courier_t *m) { return m->off_hook(); }

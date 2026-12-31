@@ -33,6 +33,14 @@ typedef struct courier_modem courier_t;
 #define COURIER_XJ1560_ROM_SIZE         0x40000u
 #define COURIER_MEGAHERTZ_SETTINGS_SIZE 0x2000u /* of either */
 
+/* The external Sportster: a whole flash, or USRobotics' update as it comes, and its
+ * signal processor's ROM. Its settings are COURIER_SETTINGS_SIZE bytes. */
+#define COURIER_SPORTSTER_ROM_SIZE     0x40000u
+#define COURIER_SPORTSTER_DSP_ROM_SIZE 0x9a6cu
+/* The external 56K Voice Sportsters, likewise a flash or an update. Their signal
+ * processor has the early 3453B's ROM, of COURIER_DSP_ROM_SIZE bytes. */
+#define COURIER_SPORTSTER_VOICE_ROM_SIZE 0x80000u
+
 /* The Courier HST Dual Standard of 1991. */
 #define COURIER_HST_ROM_SIZE      0x10000u
 #define COURIER_HST_DSP_ROM_SIZE  0x20000u /* its DSP's two chips as one: a byte of LO, a byte of HI, and so on */
@@ -101,6 +109,18 @@ courier_t *courier_new(const uint8_t *rom, size_t rom_size,
  * the older ones. It finds the computer's speed up to 38400 and no higher. It has no
  * board_id, and of its settings the library knows only the factory's. */
 #define COURIER_MODEL_HST 6
+/* The external Sportster 33600 Fax, model 839 (firmware V4.3.179 and V4.11.3; V5.6.1
+ * runs but makes no call). On the front it has the switches of the Courier but for
+ * QUIET_ANSWER and ESCAPE, and until courier_set_switches() they are as it was sold:
+ * RESULT_CODES, NO_AUTO_ANSWER and COMMANDS. Of the lamps AA, CD, CS and ARQ are
+ * here, and OH, which it has no lamp for. Its settings are its own: start with NULL, as
+ * the functions below give a Courier's, which it does not take. courier_rom() has COURIER_SPORTSTER_ROM_SIZE bytes. */
+#define COURIER_MODEL_SPORTSTER 8
+/* The external Sportster Voice 56000 with x2 (firmware 10.1.29) and 56K Voice with V.90
+ * (12.1.0). In voice mode, AT#CLS=8, courier_voice_*() is the microphone and earpiece. They
+ * look at no switches. The rest is as with COURIER_MODEL_SPORTSTER, but courier_rom() has
+ * COURIER_SPORTSTER_VOICE_ROM_SIZE bytes, and with NULL settings they start as AT&F0. */
+#define COURIER_MODEL_SPORTSTER_VOICE 9
 int        courier_rom_model(const uint8_t *rom, size_t rom_size);
 /* Whether an I-modem's firmware agrees with the CRC at its end. After an update that
  * was broken off it does not, and as the loader that would wait for another is not in
@@ -160,7 +180,8 @@ size_t courier_speaker_read(courier_t *modem, int16_t *samples, size_t count);
 void courier_set_handset(courier_t *modem, int lifted);
 /* Experimental Sportster Vi local voice codec. Write microphone and read
  * earpiece PCM at 8000 Hz, separately from the telephone line. The rate
- * query reports the DSP's native codec rate. All return zero without a Vi. */
+ * query reports the DSP's native codec rate. COURIER_MODEL_SPORTSTER_VOICE has
+ * these too. All return zero with the other models. */
 size_t courier_voice_write(courier_t *modem, const int16_t *samples, size_t count);
 size_t courier_voice_read(courier_t *modem, int16_t *samples, size_t count);
 unsigned courier_voice_rate(courier_t *modem);

@@ -175,6 +175,33 @@ flow control. Use `--require-hst-rate 14400` to reject fallback.
 See [reproduction commands and data checks for 14400 and 9600](../docs/hst-1991-binary-duplex.md)
 and [codec timing](../docs/hst-1991-native-variable-codec.md).
 
+## The external Sportster 33600 Fax
+
+`courier_new()` also runs model 839, firmware V4.3.179 and V4.11.3, from USRobotics' own
+update files. It is the Megahertz cards' design with a serial port, eight switches, a 93C66
+and a bigger mask ROM. `tools/sportster_dsp_rom.py` makes that ROM from two updates; past
+0de3h it has not been compared with a chip's.
+
+Calls between two of them, and with a 403, 7.6.7 and a Megahertz card, bring every byte,
+up to 33600. V5.6.1 obeys commands but makes no call: `ATI6` says "DAA Failure", so it
+wants another board. The 56K Fax models are not done.
+
+The modem has no ring detector, but hears the ringing current through its codec; how much
+of it gets there is a guess. Its lamps are on port 8059, low to light: bit 7 AA, 6 ARQ.
+
+### With voice
+
+The Voice 56000 (10.1.29, x2) and 56K Voice (12.1.0, V.90) are nearer to the cards: the
+early 3453B's DSP ROM and a ring detector. They look at no switches. `AT#CLS=8` starts a second AC01
+as slave on the first one's serial port, and the low bit of each received word says whose
+it is. The master has the telephone line, the slave the microphone and earpiece, and
+ports 805ah and 805bh the loudspeaker.
+
+Tones, playing and recording in IMA ADPCM work on the line and locally; GSM, G.721 and
+`#VLS` relays are not tested. An `AT#VLS=2` recording comes from the first codec, which here
+is always the line. Between two of them, and with a 403, calls run at 33600. With an I-modem
+(`courier_isdn`) they connected at 49333 with x2 and 45333 with V.90.
+
 ## The 3453, the V.92 model
 
 `tools/flash_3453.py` puts its 1 MB flash image and its C52's ROM together from the

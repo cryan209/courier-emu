@@ -13,11 +13,16 @@
 // The processor's own mask ROM shows at 0000-0fff once PMST's MP/MC is cleared.
 // The card's has not been dumped, but the early 3453B Courier's is its library:
 // each routine that the card's firmware calls there starts at that very address.
+//
+// The external Sportster 33600 Fax, model 839, is the same design with a serial port of
+// its own in place of the PC's bus, eight option switches, a 93C66 for its settings
+// and a processor with more ROM. Its addresses below, marked S, are V4.3.179's.
 #pragma once
 
 #include "amd_flash.hpp"
 #include "c5x_core.h"
 #include "dsp.hpp"
+#include "eeprom.hpp"
 #include "phone_cable.hpp"
 
 #include <algorithm>
@@ -41,35 +46,53 @@ public:
         // rate from this. That the processor runs at it too is an assumption, but
         // ATI7 has twice this for "Clock Freq": 92.0 and 96.0 MHz.
         uint32_t clock_hz;
+        courier::C5xCore::Model processor;
+        size_t rom_words;
+        uint16_t start;
+        bool external;
+        bool voice; // a second AC01
     };
-    static constexpr Card XJ5560{AmdFlash::F400_BOTTOM, 0x6000, 46'080'000};
-    static constexpr Card XJ1560{AmdFlash::F200_TOP, 0x3a000, 48'000'000}; // 1:ee94
+    static constexpr Card XJ5560{AmdFlash::F400_BOTTOM, 0x6000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false};
+    static constexpr Card XJ1560{AmdFlash::F200_TOP, 0x3a000, 48'000'000, courier::C5xCore::Model::C52, 0x1000, 0x8000, false, false}; // 1:ee94
+    // Its boot block, below page 0's a002, is not in the updates. It has no settings here.
+    static constexpr Card SPORTSTER{AmdFlash::F200_TOP, 0x40000, 46'080'000, courier::C5xCore::Model::SPORTSTER, 0x4d36, 0xa002, true, false};
+    // The external 56K Voice Sportsters. They have RAM where the 33600 has more of its ROM,
+    // and a ring detector, as the cards do, and do not look at the switches.
+    static constexpr Card SPORTSTER_VOICE{AmdFlash::F400_BOTTOM, 0x80000, 46'080'000, courier::C5xCore::Model::C52, 0x1000, 0xa002, true, true};
     const Card &card;
+    // The voice models' microphone and earpiece, or telephone, on the second codec.
+    // Only voice mode uses them.
+    Telephone local;
 
     std::deque<uint8_t> from_host, to_host;
     std::vector<uint8_t> flash; // low byte first
     uint64_t firmware_changes = 0; // writes to the flash but for the settings
     bool ringing = false;
+    // The external modem's switches, a bit for each that is ON, 1 first (S 3:8e23),
+    // as it is sold: 3, 5 and 8. And its settings.
+    uint8_t switches = 0x94;
+    Eeprom eeprom{};
     // What is in the socket for a cellular telephone. The card's sound then goes
     // that way, with its relay to the telephone line open.
     void plug_cable(uint32_t id) { cable_.plug(id); cable_moved_ = true; }
     void unplug_cable() { cable_moved_ |= cable_.present; cable_.unplug(); }
 
-    // `rom` is the 3453B's, of which this takes the first 4K words. Without it
+    // A card's `rom` is the 3453B's, of which this takes the first 4K words. Without it
     // the core fetches the RAM there, where the firmware keeps a copy of the
     // vectors. That does for commands but not for calls.
     Megahertz(const Card &which, std::vector<uint8_t> image, const std::vector<uint16_t> &rom = {})
-        : card(which), flash(std::move(image)), chip_(card.flash, flash.data()), core_(courier::C5xCore::Model::C52) {
+        : card(which), flash(std::move(image)), chip_(card.flash, flash.data()), core_(which.processor) {
         if (flash.size() != card.flash.size) throw std::invalid_argument("not the size of the card's flash");
         if (!rom.empty()) {
-            if (rom.size() < 0x1000) throw std::invalid_argument("the mask ROM is 4K words");
-            core_.load_rom(rom.data(), 0x1000);
+            if (rom.size() < card.rom_words) throw std::invalid_argument("the mask ROM is too short");
+            core_.load_rom(rom.data(), card.rom_words);
         }
         core_.configure_rom_codec(true);
         core_.set_mpmc_pin(1);
         core_.set_shared_window(0x0800, 0x7fff); // below it data is on the chip
         core_.set_io_callbacks([this](uint16_t port) { return read(port); },
                                [this](uint16_t port, uint16_t v) { write(port, v); });
+        if (card.voice) core_.set_slave_codec([this](int16_t sample) { earpiece_ = sample; return microphone_; });
         core_.set_program_write_callback(0x8000, [this](uint16_t a, uint16_t v) { program(a, v); });
         reset();
     }
@@ -78,6 +101,7 @@ public:
     void reset() {
         chip_.reset();
         uart_ = {};
+        speed_ = {};
         clock_ = {};
         interrupt_ = false;
         core_.reset();
@@ -85,8 +109,9 @@ public:
         core_.set_line_input_rate(LINE_RATE * courier_cycle_, 4, false);
         core_.clear_line_tx();
         transmit_ = monitor_ = {};
+        earpiece_ = microphone_ = loudspeaker_ = 0;
         latch_ = {};
-        latch_[9] = 0x08; // on hook
+        latch_[9] = card.external ? 0xff : 0x08; // on hook
         latch_[15] = 0x20;
         int16_t none;
         core_.take_monitor(&none, 0);
@@ -94,11 +119,16 @@ public:
         page_ = 0;
         show();
         // Page 0's first instructions clear 0000-7fff, so they run up here.
-        core_.set_pc(0x8000);
+        core_.set_pc(card.start);
     }
 
     // The PC's side of the UART. `format` is a 16550's line control register.
     void set_line(unsigned bps, uint8_t format) {
+        if (card.external) { // here the modem has to find it out
+            speed_.bps = std::max(bps, 1u);
+            speed_.format = format;
+            return;
+        }
         uart_.divisor = uint16_t(std::clamp(115200u / std::max(bps, 1u), 1u, 0xffffu));
         uart_.control = uint16_t((uart_.control & 0x80) | (format & 0x7f));
         uart_.changes |= CHANGE_LINE;
@@ -115,6 +145,10 @@ public:
     void advance(uint64_t target) {
         while (core_.cycle_count() < target) {
             serve_uart();
+            if (speed_.state == Speed::TIMING && core_.cycle_count() >= speed_.done) {
+                speed_.state = Speed::FOUND;
+                uart_.events |= EVENT_SPEED;
+            }
             // An interrupt is the edge of any event. The handler (1124) reads the
             // events until there are none, so the next one makes an edge again.
             if ((events() || cable_moved_) && !interrupt_) {
@@ -128,6 +162,9 @@ public:
     }
 
     bool clear_to_send() const { return uart_.modem & 0x02; } // the firmware's RTS is the PC's CTS
+    // Lamps of the external modem, low on 8059 to light.
+    bool auto_answer() const { return card.external && !(latch_[9] & 0x80); }
+    bool arq() const { return card.external && !(latch_[9] & 0x40); }
     bool off_hook() const { return !(latch_[9] & 0x08); } // port 8059, low to close the relay
     // As a 16550's modem control register, seen from the other end.
     bool data_set_ready() const { return uart_.modem & 0x01; }
@@ -144,9 +181,9 @@ private:
     // The core's codec and the resampler reckon in the Courier's 40.32 MHz.
     const double courier_cycle_ = 40'320'000.0 / card.clock_hz;
     // The Courier's, which has the same codec; the card's has not been measured.
-    static constexpr double TRANSMIT_LOSS = 0.2692;
+    static constexpr double TRANSMIT_LOSS = 0.2692, RING_HEARD = 6000;
     // Port 805b, as the handler takes its bits apart (114e-11bb).
-    enum : uint16_t { EVENT_RECEIVED = 0x01, EVENT_SENT = 0x02, EVENT_LINES = 0x08, EVENT_CHANGE = 0x80 };
+    enum : uint16_t { EVENT_RECEIVED = 0x01, EVENT_SENT = 0x02, EVENT_LINES = 0x08, EVENT_SPEED = 0x10, EVENT_START = 0x20, EVENT_CHANGE = 0x80 };
     enum : uint16_t { CHANGE_LINE = 0x01 }; // port 805c: the PC's line control or divisor
     // Port 8056: RTS and DTR arrive as a 16550's CTS and DCD, their changes in
     // the low four bits (1677-1693). The ring detector is on DSR's (16ac), for
@@ -162,6 +199,18 @@ private:
         std::deque<uint8_t> received, sending;
         uint64_t next_in = 0, next_out = 0;
     } uart_;
+    // The external modem's speed detector. 8058 bit 7 and the interrupt enable's bit 5
+    // arm it. It times a start bit in 1/3.6864 us for 805d and 805e. What the firmware
+    // writes there is the divisor for the UART, which then takes the rest of the
+    // character, of which 805a says what it was (S 0:a175).
+    struct Speed {
+        enum { IDLE, STARTED, TIMING, FOUND } state = IDLE;
+        unsigned bps = 9600;
+        uint8_t format = 3;
+        uint16_t what = 0;
+        uint64_t done = 0;
+        unsigned count() const { return (3'686'400u + bps / 2) / bps; }
+    } speed_;
     struct Clock { uint16_t high = 0, low = 0, part = 0, of = 0; } clock_;
 
     PhoneCable cable_;
@@ -174,6 +223,9 @@ private:
     unsigned page_ = 0;
     bool interrupt_ = false;
     Resampler transmit_, monitor_;
+    // As the second codec has them now. In voice mode it runs at the line's rate, 8000 Hz.
+    int16_t earpiece_ = 0, microphone_ = 0;
+    int16_t loudspeaker_ = 0; // the voice models' own converter, on 805a and 805b
     uint64_t next_line_ = 0;
     double spacing_ = courier::AC01_POWERUP_FRAME_PERIOD_CYCLES;
 
@@ -196,15 +248,25 @@ private:
         next_line_ += cycles_per_line_;
         const int16_t sent = transmit_.take(spacing_ * courier_cycle_), heard = monitor_.take(spacing_ * courier_cycle_);
         push(line_out, off_hook() || on_phone() ? int16_t(std::lround(sent * TRANSMIT_LOSS)) : int16_t(0));
-        push(speaker_out, latch_[15] & 0x20 ? int16_t(0) : heard); // port 805f, low for sound
+        if (card.voice) {
+            push(local.line_out, core_.codecs_split() ? earpiece_ : int16_t(0));
+            microphone_ = 0;
+            if (!local.line_in.empty()) { microphone_ = local.line_in.front(); local.line_in.pop_front(); }
+        }
+        const uint16_t mute = card.external ? latch_[9] : latch_[15]; // port 805f, or 8059, low for sound
+        push(speaker_out, card.voice ? loudspeaker_ : mute & 0x20 ? int16_t(0) : heard);
         // Ringing current is 20 cycles a second.
-        const bool high = ringing && core_.cycle_count() / (card.clock_hz / 40) % 2;
+        const bool high = (!card.external || card.voice) && ringing && core_.cycle_count() / (card.clock_hz / 40) % 2;
         if (high != bool(uart_.lines & RING)) {
             uart_.lines = uint16_t((uart_.lines ^ RING) | RING >> 4);
             uart_.events |= EVENT_LINES;
         }
         int16_t in = 0;
         if (!line_in.empty()) { in = line_in.front(); line_in.pop_front(); }
+        // The 33600 has no detector: it listens for the current itself, by the
+        // way that leads past its open relay. How much comes through is a guess.
+        if (card.external && !card.voice && ringing && !off_hook())
+            in = int16_t(std::lround(RING_HEARD * std::sin(6.283185307179586 * 20 * double(core_.cycle_count() % card.clock_hz) / card.clock_hz)));
         // As the Courier's. A telephone's microphone and earpiece are apart.
         core_.set_hybrid_return(off_hook() ? 26 : on_phone() ? 0 : 256, 0);
         const uint16_t word = uint16_t(in);
@@ -258,6 +320,41 @@ private:
     unsigned ready_pages_ = 0; // a bit for each page
     bool shown_ = false;
 
+    // In the external modem, the time of one that the computer sends. Its UART has to be
+    // at the same speed or, as on a real line, what it takes in is nonsense.
+    uint64_t incoming() const {
+        if (!card.external) return character();
+        const unsigned bits = 7 + (speed_.format & 3) + (speed_.format & 4 ? 1 : 0) + (speed_.format & 8 ? 1 : 0);
+        return uint64_t(card.clock_hz) * bits / speed_.bps;
+    }
+    bool same_speed() const {
+        const double bps = 115200.0 / std::max<uint16_t>(uart_.divisor, 1);
+        return std::abs(bps / speed_.bps - 1) < 0.04;
+    }
+    // The eight bits that follow a start bit: with seven of data the last is parity.
+    uint8_t on_wire(uint8_t c) const {
+        if ((speed_.format & 3) != 2 || !(speed_.format & 8)) return c;
+        unsigned odd = c & 0x7f;
+        odd ^= odd >> 4;
+        odd ^= odd >> 2;
+        odd ^= odd >> 1;
+        return uint8_t((c & 0x7f) | ((odd & 1) ^ (speed_.format & 0x10 ? 0 : 1)) << 7);
+    }
+    void hear(uint8_t c) {
+        // 8058 bit 1 joins what it hears to what it says: E1's echo, while it waits.
+        if (card.external && latch_[8] & 0x02) to_host.push_back(c);
+        if (card.external) c = on_wire(c);
+        if (speed_.state == Speed::IDLE && latch_[8] & 0x80 && uart_.enable & 0x20) {
+            speed_.state = Speed::STARTED;
+            // 20h for an A, with 40h for a small one and 80h for its parity bit.
+            speed_.what = (c & 0x5f) == 'A' ? uint16_t(0x20 | (c & 0x20) << 1 | (c & 0x80)) : uint16_t(0);
+            uart_.events |= EVENT_START;
+        }
+        if (card.external && speed_.state == Speed::IDLE && !same_speed()) c = uint8_t(~c << 1);
+        if (card.external && (uart_.control & 3) == 2) c &= 0x7f;
+        uart_.received.push_back(c);
+    }
+
     uint64_t character() const {
         const unsigned bits = 7 + (uart_.control & 3) + (uart_.control & 4 ? 1 : 0) + (uart_.control & 8 ? 1 : 0);
         return uint64_t(card.clock_hz) * bits * std::max<uint16_t>(uart_.divisor, 1) / 115200;
@@ -266,12 +363,12 @@ private:
     void serve_uart() {
         const uint64_t now = core_.cycle_count();
         if (!from_host.empty() && now >= uart_.next_in && uart_.received.size() < FIFO) {
-            uart_.received.push_back(from_host.front());
+            hear(from_host.front());
             from_host.pop_front();
-            uart_.next_in = now + character();
+            uart_.next_in = now + incoming();
         }
         if (!uart_.sending.empty() && now >= uart_.next_out) {
-            to_host.push_back(uart_.sending.front());
+            to_host.push_back(card.external && (speed_.format & 3) == 2 ? uint8_t(uart_.sending.front() & 0x7f) : uart_.sending.front());
             uart_.sending.pop_front();
             uart_.next_out = now + character();
             if (uart_.sending.empty()) uart_.sent = true;
@@ -311,10 +408,17 @@ private:
         case 0x8057: return uart_.scratch;
         // Bit 0 is line current, by which 0:8500 and others tell a line is there. Bit 6
         // is what a telephone says on its cable, and high while it is silent.
-        case 0x8059: return cable_.present ? 0x41 : 0x01;
+        case 0x8059:
+            if (card.external) return uint8_t(~switches);
+            return cable_.present ? 0x41 : 0x01;
         case 0x805b: { const uint16_t v = events(); uart_.events = 0; return v; }
         case 0x805c: { const uint16_t v = uart_.changes; uart_.changes = 0; return v; } // written, a mask
-        case 0x805f: return uint16_t((cable_.present ? 0 : 0x40) | (cable_data() && cable_.out() ? 0x80 : 0) | (cable_moved_ ? 0x04 : 0)); // bit 6 is low with a cable in (0:c241)
+        case 0x805a: return card.external ? speed_.what : latch_[10];
+        case 0x805d: return card.external ? speed_.count() >> 8 & 0xff : latch_[13];
+        case 0x805e: return card.external ? speed_.count() & 0xff : latch_[14];
+        case 0x805f:
+            if (card.external) return uint16_t(0x70 | (eeprom.out() ? 0x80 : 0));
+            return uint16_t((cable_.present ? 0 : 0x40) | (cable_data() && cable_.out() ? 0x80 : 0) | (cable_moved_ ? 0x04 : 0)); // bit 6 is low with a cable in (0:c241)
         default: return latch_[port - 0x8050];
         }
     }
@@ -350,9 +454,26 @@ private:
         case 0x8067: clock_.of = v; break;
         case 0x8064: clock_.high = v; codec_clock(); break;
         case 0x8058:
+            if (card.external) {
+                if (!(v & 0x80)) speed_.state = Speed::IDLE;
+                break;
+            }
             if (v & 0x20) cable_moved_ = false;
-            [[fallthrough]];
-        case 0x805f: cable_.pins(latch_[8] & 0x40, cable_data()); break;
+            cable_.pins(v & 0x40, cable_data());
+            break;
+        case 0x805a: // the high byte, last
+            if (card.voice) loudspeaker_ = int16_t(v << 8 | (latch_[11] & 0xff));
+            break;
+        case 0x805e:
+            if (card.external && speed_.state == Speed::STARTED) {
+                speed_.state = Speed::TIMING;
+                uart_.divisor = uint16_t((latch_[13] & 0xff) << 8 | v);
+                speed_.done = core_.cycle_count() + incoming() * 9 / 10;
+            }
+            break;
+        case 0x805f:
+            if (card.external) { eeprom.pins(v & 0x40, v & 0x20, v & 0x80); break; }
+            cable_.pins(latch_[8] & 0x40, cable_data()); break;
         case 0x806f: select(v); break;
         default: break;
         }

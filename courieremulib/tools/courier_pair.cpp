@@ -138,10 +138,11 @@ int main(int argc, char **argv) {
     }
     if (finished) std::printf("the data took %.1f s\n", finished - connected - 1);
     std::printf("%.1f s of telephone call in %.1f s\n", ms / 1000.0 + 7, std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
-    // The cards have no such lamp.
+    // The cards and the external Sportsters have no such lamp.
     for (const auto &end : {std::pair(&a, &roms.first), std::pair(&b, &roms.second)}) {
         const int model = courier_rom_model(end.second->data(), end.second->size());
-        if (!connected || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 || model == COURIER_MODEL_IMODEM) continue;
+        if (!connected || model == COURIER_MODEL_MEGAHERTZ || model == COURIER_MODEL_XJ1560 ||
+            model == COURIER_MODEL_IMODEM || model == COURIER_MODEL_SPORTSTER || model == COURIER_MODEL_SPORTSTER_VOICE) continue;
         const std::string &said = end.first->connect; // plain CONNECT is 300
         const bool fast = said.size() > 8 && std::atoi(said.c_str() + 8) >= 4800;
         if (fast != !!(courier_lamps(end.first->modem) & COURIER_LAMP_HS)) { ++bad; std::printf("%s HS is %s\n", end.first->name, fast ? "out" : "lit"); }
