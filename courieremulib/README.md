@@ -230,7 +230,13 @@ host to save it, along with the settings.
 
 `AT+MCS=1` starts it, `AT+MVR=0` records the greeting until a key is pressed, `AT+MSI` lists what
 came and `AT+MVP=1` plays the first. A steady tone from a caller is a dial tone to it, and it
-hangs up. Receiving faxes this way, fetching messages by telephone, and its own lamps and buttons have not been tested.
+hangs up, as it does after about four seconds of silence.
+
+In 86Box it is a model of the "US Robotics Sportster", and keeps its messages in the machine's nvr
+folder, `sportster_com1_message_v12_1_12_messages.bin` on COM1. With the local exchange another
+modem or machine can leave one. To the software modem it connected at 50666 with V.90.
+
+Receiving faxes this way, fetching messages by telephone, and its own lamps and buttons have not been tested.
 
 ## The 3453, the V.92 model
 

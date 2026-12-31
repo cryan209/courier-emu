@@ -37,7 +37,7 @@ hdd_01_ide_channel = 0:0
 hdd_01_parameters = 63, 16, 130, 0, ide"""  # the CMOS file has it, and the BIOS waits for it
 DEVICES = (("courier", "USRobotics Courier V.Everything"), ("courier_hst", "USRobotics Courier HST Dual Standard (1991)"),
            ("sportster", "US Robotics Sportster"))
-SPORTSTERS = ("839_", "5686_", "56k_", "voice_")  # the external ones
+SPORTSTERS = ("839_", "5686_", "56k_", "voice_", "message_")  # the external ones
 OUTSIDE = {None: 0, "tone": 1, "busy": 1, "pulse": 2, "incoming": 3}  # as in call.S
 
 
