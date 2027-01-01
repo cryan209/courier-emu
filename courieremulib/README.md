@@ -222,6 +222,10 @@ is always the line. Between two of them, and with a 403, calls run at 33600. Wit
 `AT#VLS=6` and then `ATA`, or a number with no `;`, is the speakerphone, on the second codec. It
 turns one end down while the other talks, and takes a steady tone for noise. The MessagePlus has it
 too, but silent until `AT#VGR=128` and `AT#VGT=128`, though it says they are 128 already.
+They tell touch-tones, fax and data calling tones and busy tones on the line. Caller ID is not in 11.1.17,
+10.1.29, 12.1.0 and 12.1.12, whose `AT#CID=?` answers 0 whatever the settings; the other Sportsters have it.
+The first three also come with S0=1.
+
 `AT#VLS=1` is a telephone in the modem's own socket, for playing and recording, also during a call; it is
 not joined to the line. 12.1.0 and 12.1.12 switch a relay for it, 8059h bit 0 low. No input tells any of
 them whether it is lifted. `courier_set_buttons()` has the volume buttons of all three.

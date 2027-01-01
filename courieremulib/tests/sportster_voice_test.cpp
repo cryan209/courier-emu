@@ -1,6 +1,6 @@
 // Voice mode of the 56K Voice Sportsters: tones, playing and recording, on the line and on
 // the microphone and earpiece, in 4-bit IMA ADPCM. GSM and G.721 by playing what it recorded.
-// And the speakerphone, a telephone in the modem's socket, and the volume buttons.
+// What it hears on the line and tells, the speakerphone, a telephone in the modem's socket, and the volume buttons.
 //   sportster_voice_test UPDATE_OR_FLASH DSP_ROM
 #include <algorithm>
 #include <cmath>
@@ -54,7 +54,7 @@ struct Bench {
     courier_t *m;
     std::string said;
     Sound line, earpiece, speaker;
-    double line_hz = 0, microphone_hz = 0;
+    double line_hz = 0, line_hz2 = 0, microphone_hz = 0;
     long at = 0;
     bool syllables = false; // the speakerphone takes a steady tone for noise
     void run(int ms) {
@@ -62,6 +62,7 @@ struct Bench {
             int16_t a[8], b[8], got[16];
             for (int i = 0; i < 8; ++i, ++at) {
                 a[i] = int16_t(line_hz ? 4000 * std::sin(2 * M_PI * line_hz * double(at) / 8000) : 0);
+                if (line_hz2) a[i] = int16_t(a[i] + 4000 * std::sin(2 * M_PI * line_hz2 * double(at) / 8000));
                 b[i] = int16_t(microphone_hz ? 4000 * std::sin(2 * M_PI * microphone_hz * double(at) / 8000) : 0);
             }
             for (int i = 0; syllables && i < 8; ++i) {
@@ -86,6 +87,19 @@ struct Bench {
         const bool ok = said.find(want) != said.npos;
         if (!ok) std::printf("%s: %s\n", s.c_str(), said.c_str());
         return ok;
+    }
+    // The caller sends one tone, or two, and what follows a DLE is what it says of them.
+    std::string hears(double hz, double hz2, int on, int off, int times) {
+        said.clear();
+        for (int i = 0; i < times; ++i) {
+            line_hz = hz, line_hz2 = hz2;
+            run(on);
+            line_hz = line_hz2 = 0;
+            run(off);
+        }
+        std::string told;
+        for (size_t i = 0; i + 1 < said.size(); ++i) if (said[i] == 16) told += said[++i];
+        return told;
     }
     void listen() { line.clear(); earpiece.clear(); speaker.clear(); }
     // Play a second of a tone.
@@ -219,6 +233,13 @@ int main(int argc, char **argv) {
     b.line_hz = 700, b.microphone_hz = 1100;
     heard = b.record();
     CHECK(tone(heard, 700) > 20 * tone(heard, 1100) && tone(heard, 700) > 1000);
+    b.line_hz = b.microphone_hz = 0;
+    b.run(1000);
+    static constexpr double rows[] = {697, 770, 852, 941}, columns[] = {1209, 1336, 1477, 1633};
+    for (int i = 0; i < 16; ++i) CHECK(b.hears(rows[i / 4], columns[i % 4], 100, 150, 1) == std::string(1, "123A456B789C*0#D"[i]));
+    const std::string data = b.hears(1300, 0, 600, 1500, 3), busy = b.hears(480, 620, 500, 500, 9), fax = b.hears(1100, 0, 500, 3000, 2);
+    std::printf("data calling %s, busy %s, fax calling %s\n", data.c_str(), busy.c_str(), fax.c_str());
+    CHECK(data.find('e') != data.npos && busy.find('b') != busy.npos && fax.find('c') != fax.npos);
     CHECK(b.command("ATH", "OK\r\n"));
     // The speakerphone, each end alone and then both. Nobody hears themselves.
     CHECK(b.command("AT#CLS=8", "OK\r\n")); // ATH ended that

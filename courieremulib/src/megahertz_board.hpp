@@ -24,6 +24,15 @@ constexpr uint8_t SPORTSTER_SETTINGS[] = {
     0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
 };
 constexpr uint8_t SPORTSTER_SUM[] = {0x00, 0x00, 0xd0, 0x43};
+// And a new MessagePlus's: 02 00, this twice, and the sum, as 12.1.12 wrote them for
+// AT&F0S0=0&W0&W1. It has S0 from here even after AT&F, so a blank chip would make that 255.
+constexpr uint8_t MESSAGE_PROFILE[] = {
+    0x00, 0x01, 0x02, 0x01, 0x04, 0x01, 0x00, 0x09, 0x01, 0x08, 0x00, 0x00, 0x00, 0x00, 0x04, 0x01,
+    0x00, 0x00, 0x00, 0x01, 0x01, 0x05, 0x00, 0x72, 0x2b, 0x00, 0x0a, 0x0d, 0x02, 0x08, 0x02, 0x3c,
+    0x0e, 0x06, 0x32, 0x46, 0x00, 0x00, 0x0a, 0x00, 0x13, 0x11, 0x00, 0x05, 0x14, 0x08, 0x00, 0x0e,
+    0x80, 0x00, 0x00, 0x02, 0x00, 0x00, 0x01, 0x00, 0x00, 0x04, 0x70, 0x00,
+};
+constexpr uint8_t MESSAGE_SUM[] = {0x00, 0x00, 0xf0, 0x44};
 
 class MegahertzBoard final : public courier_modem {
 public:
@@ -56,6 +65,12 @@ public:
         if (settings && std::memcmp(settings, FACTORY_SETTINGS, COURIER_SETTINGS_SIZE)) std::memcpy(chip, settings, COURIER_SETTINGS_SIZE);
         else {
             card_.eeprom.data.fill(0xff);
+            if (card.messages) {
+                chip[0] = 0x02;
+                chip[1] = 0x00;
+                for (size_t i : {0, 1}) std::memcpy(chip + 2 + i * sizeof MESSAGE_PROFILE, MESSAGE_PROFILE, sizeof MESSAGE_PROFILE);
+                std::memcpy(chip + 0xfc, MESSAGE_SUM, sizeof MESSAGE_SUM);
+            }
             if (card.flash.size != Megahertz::SPORTSTER.flash.size) return; // laid out otherwise, and blank they take &F0
             std::memcpy(chip, SPORTSTER_SETTINGS, sizeof SPORTSTER_SETTINGS);
             std::memcpy(chip + 0xfc, SPORTSTER_SUM, sizeof SPORTSTER_SUM);

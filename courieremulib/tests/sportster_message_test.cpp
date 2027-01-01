@@ -88,7 +88,10 @@ int main(int argc, char **argv) {
     courier_set_line(b.m, 57600, 8, 'N', 1);
     courier_set_signals(b.m, COURIER_DTR | COURIER_RTS);
     b.run(1500);
+    CHECK(b.command("ATS0?", "000")); // as its manual has it, and AT&F leaves it
+    CHECK(!(courier_lamps(b.m) & COURIER_LAMP_AA));
     CHECK(b.command("AT&F1"));
+    CHECK(b.command("ATS0?", "000"));
     CHECK(b.command("AT+MCS=1"));
     CHECK(b.command("AT+MCC"));
     CHECK(b.command("AT+MCR=3"));
