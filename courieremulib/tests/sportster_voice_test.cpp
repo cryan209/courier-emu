@@ -240,6 +240,23 @@ int main(int argc, char **argv) {
     const std::string data = b.hears(1300, 0, 600, 1500, 3), busy = b.hears(480, 620, 500, 500, 9), fax = b.hears(1100, 0, 500, 3000, 2);
     std::printf("data calling %s, busy %s, fax calling %s\n", data.c_str(), busy.c_str(), fax.c_str());
     CHECK(data.find('e') != data.npos && busy.find('b') != busy.npos && fax.find('c') != fax.npos);
+    // A caller who has stopped talking. 10.1.29 never runs its detector for ADPCM.
+    CHECK(b.command("ATI3", "OK\r\n"));
+    const bool deaf = b.said.find("10.1.29") != b.said.npos;
+    CHECK(b.command("AT#VSP=30", "OK\r\n")); // tenths of a second
+    for (const char *format : {"AT#VSM=128,8000", "AT#VSM=130,8000"}) {
+        CHECK(b.command(format, "OK\r\n"));
+        CHECK(b.command("AT#VRX", "CONNECT\r\n"));
+        b.syllables = true;
+        b.hears(700, 0, 1500, 0, 1);
+        const bool told = b.hears(0, 0, 4500, 0, 1).find('q') != std::string::npos;
+        b.syllables = false;
+        CHECK(told == !(deaf && format[9] == '0'));
+        b.said.clear();
+        b.send("x");
+        b.run(500);
+        CHECK(b.said.find("VCON\r\n") != b.said.npos);
+    }
     CHECK(b.command("ATH", "OK\r\n"));
     // The speakerphone, each end alone and then both. Nobody hears themselves.
     CHECK(b.command("AT#CLS=8", "OK\r\n")); // ATH ended that
